@@ -1,0 +1,35 @@
+name: Recover optimization benchmark summary
+on:
+  workflow_run:
+    workflows: ['Korf50 optimization ablation']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Optimization ablation run ID
+        required: true
+        default: '47547374794'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  summarize:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id || github.event.workflow_run.id }}
+          pattern: optimization-shard-*
+          path: results
+          merge-multiple: true
+      - run: |
+          python3 tools/score_optimizations.py results > results/summary.md
+          cat results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: optimization-results-recovered
+          path: results/

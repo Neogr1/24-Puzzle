@@ -1,0 +1,5 @@
+group,raw_bytes,gzip_bytes,generation_seconds,max_md_residual,layout,width
+0_1_2_5_6_7,127512000,3278722,77.6023,5,bitplane,3
+3_4_8_9_13_14,127512000,3477146,83.2933,5,bitplane,3
+10_11_15_16_20_21,127512000,3709135,73.6135,5,bitplane,3
+12_17_18_19_22_23,127512000,5158939,68.9431,5,byte,8

@@ -4,9 +4,9 @@
 | --- | --- | --- |
 | 1 | 독립 BFS 최적 거리 검증 및 재현 가능한 벤치마크 | 완료 (깊이 14) |
 | 2 | Incremental Heuristic Evaluation | 완료 |
-| 3 | 6666 PDB 생성 및 55554 비교 | 워크플로 구성 |
-| 4 | Anytime 탐색 정보 재사용 (OPEN 및 best-g) | 다음 단계 |
-| 5 | 1bit Zero-Aware PDB | 연구 및 구현 |
+| 3 | 6666 PDB 생성 및 55554 비교 | 완료 |
+| 4 | Anytime 탐색 정보 재사용 (OPEN 및 best-g) | 구현 및 1차 벤치마크 완료, 선택 옵션 |
+| 5 | 1bit Zero-Aware PDB 및 메모리 효율 | 다음 단계 |
 | 6 | 공개 최적해 코퍼스 추가 | 예정 |
 | 7 | 대규모 가치 신경망 학습 및 GPU batch K-Focal | 예정 |
 

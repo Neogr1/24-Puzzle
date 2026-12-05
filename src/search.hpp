@@ -1,5 +1,7 @@
 #pragma once
 #include "incremental.hpp"
+#include "anytime.hpp"
+#include <memory>
 #include "learned.hpp"
 #include <chrono>
 #include <cmath>
@@ -11,7 +13,7 @@
 namespace p24 {
 using Clock=std::chrono::steady_clock;
 struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;};
-struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;size_t focal=0;const Learned* model=nullptr;};
+struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;size_t focal=0;const Learned* model=nullptr;};
 struct Node {Key key;uint32_t parent;uint16_t g,h;uint8_t move;};
 struct Item {double f;uint16_t h;uint32_t id;bool operator<(const Item& o)const{return f!=o.f?f>o.f:(h!=o.h?h>o.h:id<o.id);}};
 struct Phase {bool exhausted=false;int lower=0;};
@@ -76,6 +78,26 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
  Result r;auto t=Clock::now();r.lower=h(b);if(b==goal()){r.found=r.optimal=true;return r;}
  auto end=t+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(o.seconds));
  std::vector<double> weights=o.weight>0?std::vector<double>{o.weight}:std::vector<double>{4.,2.5,1.7,1.3,1.1,1.};if(!o.anytime)weights.resize(1);
+ if(o.reuse && o.anytime && o.weight==0 && !o.focal){
+  std::unique_ptr<AnytimeWorkspace> workspace;
+  for(size_t i=0;i<weights.size();++i){
+   auto now=Clock::now();if(now>=end)break;
+   auto stop=i+1==weights.size()?end:now+(end-now)/int(weights.size()-i);
+   if(!workspace)workspace=std::make_unique<AnytimeWorkspace>(b,h,o.nodes,o.incremental);
+   workspace->reweight(weights[i]);
+   // At the last weight, continue after an incumbent until proof or budget.
+   auto status=workspace->advance(stop,r);
+   while(i+1==weights.size() && status==AnytimeWorkspace::Stop::goal && Clock::now()<stop)
+    status=workspace->advance(stop,r);
+   int upper=r.found?int(r.path.size()):INT_MAX;
+   int lb=workspace->lower(upper);if(lb!=INT_MAX)r.lower=std::max(r.lower,lb);
+   if(r.found&&r.lower>=upper){r.optimal=true;r.lower=upper;break;}
+   if(status==AnytimeWorkspace::Stop::exhausted)break;
+   // At the record cap, restart at the next weight; keep incumbent and certificate.
+   if(status==AnytimeWorkspace::Stop::capacity)workspace.reset();
+  }
+  r.seconds=std::chrono::duration<double>(Clock::now()-t).count();return r;
+ }
  for(size_t i=0;i<weights.size();i++){
   auto now=Clock::now();if(now>=end)break;auto stop=i+1==weights.size()?end:now+(end-now)/int(weights.size()-i);
   auto phase=weighted(b,h,weights[i],stop,o.nodes,r,o.focal,o.model,o.incremental);r.lower=std::max(r.lower,phase.lower);

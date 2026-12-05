@@ -13,7 +13,7 @@
 namespace p24 {
 using Clock=std::chrono::steady_clock;
 struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;};
-struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;size_t focal=0;const Learned* model=nullptr;};
+struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;size_t focal=0;const Learned* model=nullptr;};
 struct Node {Key key;uint32_t parent;uint16_t g,h;uint8_t move;};
 struct Item {double f;uint16_t h;uint32_t id;bool operator<(const Item& o)const{return f!=o.f?f>o.f:(h!=o.h?h>o.h:id<o.id);}};
 struct Phase {bool exhausted=false;int lower=0;};
@@ -78,6 +78,48 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
  Result r;auto t=Clock::now();r.lower=h(b);if(b==goal()){r.found=r.optimal=true;return r;}
  auto end=t+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(o.seconds));
  std::vector<double> weights=o.weight>0?std::vector<double>{o.weight}:std::vector<double>{4.,2.5,1.7,1.3,1.1,1.};if(!o.anytime)weights.resize(1);
+ if(o.adaptive && o.anytime && o.weight==0 && !o.focal){
+  std::unique_ptr<AnytimeWorkspace> workspace;
+  double weight=2.2;
+  unsigned stalls=0, attempts=0;
+  while(Clock::now()<end){
+   auto now=Clock::now();
+   double remaining=std::chrono::duration<double>(end-now).count();
+   double elapsed=std::chrono::duration<double>(now-t).count()/o.seconds;
+   // Control intervals and smoothed weights limit heap rebuild overhead.
+   double interval=std::min(remaining,std::clamp(o.seconds*(r.found?0.13:0.08),0.08,1.5));
+   auto stop=now+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(interval));
+   if(!workspace)workspace=std::make_unique<AnytimeWorkspace>(b,h,o.nodes,o.incremental);
+   workspace->reweight(weight);
+   size_t previous=r.found?r.path.size():SIZE_MAX;
+   int old_lower=r.lower;
+   auto status=workspace->advance(stop,r);
+   int upper=r.found?int(r.path.size()):INT_MAX;
+   int lb=workspace->lower(upper);if(lb!=INT_MAX)r.lower=std::max(r.lower,lb);
+   if(r.found&&r.lower>=upper){r.optimal=true;r.lower=upper;break;}
+   if(status==AnytimeWorkspace::Stop::exhausted)break;
+   bool improved=r.found&&r.path.size()<previous;
+   bool capped=status==AnytimeWorkspace::Stop::capacity;
+   if(capped)workspace.reset();
+   if(improved||r.lower>old_lower)stalls=0;else ++stalls;
+   if(!r.found){
+    // If finding the first solution is difficult, prioritize goal proximity.
+    if(capped||stalls>=2)weight=std::min(4.0,weight+0.3);
+   }else{
+    double gap=double(upper)/std::max(1,r.lower)-1.0;
+    // The gap is a certified upper bound, not the reference optimal distance.
+    double target=std::clamp(1.05+1.7*gap*(1.0-0.55*elapsed),1.05,2.5);
+    if(capped){
+     ++attempts;
+     static constexpr double offsets[]={0.0,0.20,-0.10,0.35,-0.20,0.10};
+     weight=std::clamp(target+offsets[attempts%6],1.02,2.6);
+    }else if(improved||stalls>=2||std::abs(weight-target)>=0.15){
+     weight=std::clamp(0.45*weight+0.55*target,1.0,4.0);
+    }
+   }
+  }
+  r.seconds=std::chrono::duration<double>(Clock::now()-t).count();return r;
+ }
  if(o.reuse && o.anytime && o.weight==0 && !o.focal){
   std::unique_ptr<AnytimeWorkspace> workspace;
   for(size_t i=0;i<weights.size();++i){

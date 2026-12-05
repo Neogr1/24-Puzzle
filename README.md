@@ -6,6 +6,32 @@ C++20 anytime solver for the 5×5 sliding puzzle. Finds short feasible paths und
 
 ## Benchmarks
 
+### Known-optimum benchmark: Korf50 (pilot)
+
+Target: solve all 50 reference boards within roughly 10 s per board, with mean actual error at most 5%. The optimal distances are used only for evaluation. Local pilot, first 3 boards, 6666 PDB, 1.5M search records, single-threaded AMD EPYC 9V74:
+
+| Metric | Fixed schedule | Adaptive weight |
+| --- | ---: | ---: |
+| Solved | 3/3 | 3/3 |
+| Mean solution length | 113.33 | 101.33 |
+| Mean actual error | 18.00% | **5.56%** |
+| Mean search time | 5.318 s | 10.037 s |
+| Mean expanded nodes | 2,075,407 | 4,343,814 |
+
+| Korf case | Optimal | Fixed | Adaptive |
+| ---: | ---: | ---: | ---: |
+| 1 | 95 | 103 | 103 |
+| 2 | 96 | 116 | 98 |
+| 3 | 97 | 121 | 103 |
+
+The pilot uses three cases, not all 50. Actual error = mean of (solution length / known optimum − 1). The adaptive mode uses more of the available time; this is a quality comparison under the same budget, not a speedup. The 5% target remains open.
+
+[Reference corpus](benchmarks/korf50.txt) · [Pilot data](benchmarks/korf50_pilot.csv) · [Full benchmark workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-korf50.yml)
+
+```sh
+./build/puzzle24 bench --pdb 6666 --corpus benchmarks/korf50.txt --count 50 --seconds 10 --nodes 1500000 --adaptive
+```
+
 ### Uniform solvable boards
 
 GitHub Actions [run 47541531730](https://github.com/Neogr1/24-Puzzle/actions/runs/47541531730), 10 identical boards, seed 42, 10 s and 1.5M search-record limit per case, diagonal symmetry, single-threaded search. Times exclude PDB loading.
@@ -58,18 +84,18 @@ CI results from the same 6666 run, one million legal moves:
 
 ### Anytime workspace reuse
 
-Local comparison, five identical uniform boards, 6666, seed 42, 2 s / 300,000 search records.
+GitHub Actions [run 47542921916](https://github.com/Neogr1/24-Puzzle/actions/runs/47542921916), 6666, 10 paired uniform boards, 10 s / 1.5M records.
 
 | Metric | Restart | Reuse |
 | --- | ---: | ---: |
-| Solved | 5/5 | 5/5 |
-| Certified optimal | 1/5 | 1/5 |
-| Mean solution length | **109.4** | 110.6 |
-| Mean lower bound | 87.8 | 87.8 |
-| Mean search time | 0.581 s | **0.534 s** |
-| Mean expanded nodes | 368,724 | **352,507** |
+| Solved | 10/10 | 10/10 |
+| Mean length | 109.00 | 109.20 |
+| Mean lower bound | 91.00 | 90.80 |
+| Mean gap upper bound | 18.56% | 19.00% |
+| Mean search time | 4.075 s | 3.502 s |
+| Mean expansions | 1,749,281 | 1,482,613 |
 
-One reused search produced a solution six moves longer; the other four matched. Restart remains the default. [Local results](benchmarks/anytime_reuse.csv) · [Comparison workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-anytime.yml).
+[Experiment artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47542921916/artifacts/15941944100)
 
 ## Build
 ```sh
@@ -118,6 +144,10 @@ python tools/train.py train.csv model.txt
 ./build/puzzle24 bench --pdb 55554 --focal 16 --model model.txt --weight 1.2 --count 3 --steps 40
 ```
 The dataset labels only paths certified optimal; each suffix is also optimal. The shallow CPU MLP uses tile displacement features, is not admissible and only changes search ordering. An exploratory local training run obtained 3.57 moves MAE on a same-distribution validation split; not a test of uniform boards. No trained model is bundled; retrain using the script. A DeepCubeA-style large-scale value network and true batched learned search are not finished.
+
+## Adaptive weight controller
+
+`--adaptive` starts at weight 2.2. Before finding a solution, stalls increase the weight. Once an incumbent U exists, the controller uses the certified gap U/L−1 and elapsed time fraction to set a target weight, then smooths the change. OPEN and best-g are preserved when possible; capacity-limited restarts retain U and L and try nearby weights. The controller continues until the time budget or a proof, rather than stopping after six passes. Reference optimal lengths are never passed to the solver.
 
 ## Validation and comparisons
 

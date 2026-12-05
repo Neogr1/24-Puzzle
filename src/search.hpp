@@ -1,0 +1,86 @@
+#pragma once
+#include "pdb.hpp"
+#include "learned.hpp"
+#include <chrono>
+#include <cmath>
+#include <climits>
+#include <limits>
+#include <queue>
+#include <unordered_map>
+#include <functional>
+namespace p24 {
+using Clock=std::chrono::steady_clock;
+struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;};
+struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;size_t focal=0;const Learned* model=nullptr;};
+struct Node {Key key;uint32_t parent;uint16_t g,h;uint8_t move;};
+struct Item {double f;uint16_t h;uint32_t id;bool operator<(const Item& o)const{return f!=o.f?f>o.f:(h!=o.h?h>o.h:id<o.id);}};
+struct Phase {bool exhausted=false;int lower=0;};
+// Restarted weighted A* with independent admissible lower-bound queue.
+inline Phase weighted(const Board& start,const Heuristic& h,double w,Clock::time_point deadline,size_t cap,Result& best,size_t focal=0,const Learned* model=nullptr){
+ const uint32_t NONE=UINT32_MAX;std::vector<Node> nodes;nodes.reserve(std::min<size_t>(cap,1000000));
+ std::vector<uint8_t> open;open.reserve(std::min<size_t>(cap,1000000));std::unordered_map<Key,uint32_t,Hash> index;index.reserve(std::min<size_t>(cap,1000000));std::priority_queue<Item> q,lowerq;
+ auto add=[&](Key k,uint32_t parent,int g,int hv,int move){uint32_t id=nodes.size();nodes.push_back({k,parent,uint16_t(g),uint16_t(hv),uint8_t(move)});open.push_back(1);index[k]=id;if(!focal)q.push({g+w*hv,uint16_t(hv),id});lowerq.push({double(g+hv),uint16_t(hv),id});};
+ auto live=[&](uint32_t id){auto it=index.find(nodes[id].key);return open[id]&&it!=index.end()&&it->second==id;};
+ auto lower=[&](){while(!lowerq.empty()&&!live(lowerq.top().id))lowerq.pop();int b=lowerq.empty()?std::numeric_limits<int>::max():int(lowerq.top().f);return best.found?std::min(b,int(best.path.size())):b;};
+ add(pack(start),NONE,0,h(start),255);int certified=h(start);bool complete=true;
+ while(focal ? !lowerq.empty() : !q.empty()){
+  if((best.expanded&255)==0&&Clock::now()>=deadline){complete=false;break;}
+  if(best.found&&lower()>=int(best.path.size()))break;
+  uint32_t id;
+  if(focal){
+   int floor=lower();if(lowerq.empty())break;
+   std::vector<Item> candidates; candidates.reserve(focal);
+   while(!lowerq.empty()&&candidates.size()<focal){auto item=lowerq.top();if(!live(item.id)){lowerq.pop();continue;}if(item.f>w*floor)break;lowerq.pop();candidates.push_back(item);}
+   if(candidates.empty()){complete=false;break;}
+   size_t chosen=0;double score=std::numeric_limits<double>::infinity();
+   for(size_t i=0;i<candidates.size();i++){auto& n=nodes[candidates[i].id];double v=model?n.g+(*model)(unpack(n.key)):n.h;if(v<score){score=v;chosen=i;}}
+   id=candidates[chosen].id;
+   for(auto& item:candidates)lowerq.push(item);
+  }else {id=q.top().id;q.pop();if(!live(id))continue;}
+  Node n=nodes[id];
+  if(best.found&&size_t(n.g+n.h)>=best.path.size()){open[id]=0;continue;}
+  if(nodes.size()+4>cap){complete=false;break;}
+  open[id]=0;Board b=unpack(n.key);if(n.h==0&&b==goal()){
+   std::string path;for(uint32_t p=id;nodes[p].parent!=NONE;p=nodes[p].parent)path+=LABEL[nodes[p].move];std::reverse(path.begin(),path.end());
+   if(!replay(start,path))throw std::logic_error("invalid solution");
+   if(!best.found||path.size()<best.path.size()){best.path=path;best.found=true;}
+   complete=false;break;
+  }
+  best.expanded++;int z=blank(b);for(int m=0;m<4;m++){
+   if(n.move!=255&&m==(n.move^1))continue;
+   int p=neighbor(z,m);if(p<0)continue;std::swap(b[z],b[p]);Key k=pack(b);int g=n.g+1;auto it=index.find(k);
+   if(it==index.end()||nodes[it->second].g>g){int hv=h(b);if(!best.found||size_t(g+hv)<best.path.size())add(k,id,g,hv,m);}
+   std::swap(b[z],b[p]);
+  }
+  best.peak_nodes=std::max(best.peak_nodes,nodes.size());
+ }
+ int lb=lower();if(lb!=std::numeric_limits<int>::max())certified=std::max(certified,lb);
+ return {complete,certified};
+}
+inline Result ida(const Board& start,const Heuristic& h,const Options& o){
+ Result r;auto t=Clock::now();auto deadline=t+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(o.seconds));r.lower=h(start);double w=o.weight>0?o.weight:1.;Board b=start;std::string path;int bound=int(std::floor(w*r.lower));bool timeout=false;
+ for(;!timeout;){int next=INT_MAX;std::unordered_map<Key,int,Hash> tt;tt.reserve(std::min<size_t>(o.nodes,200000));
+  std::function<bool(int,int,int)> dfs=[&](int z,int prev,int g){
+   if((r.expanded&255)==0&&Clock::now()>=deadline){timeout=true;return false;}int hv=h(b),f=g+int(std::floor(w*hv));if(f>bound){next=std::min(next,f);return false;}
+   if(hv==0&&b==goal()){r.path=path;r.found=true;return true;}
+   auto k=pack(b);auto it=tt.find(k);if(it!=tt.end()&&it->second<=g)return false;if(tt.size()<o.nodes||it!=tt.end())tt[k]=g;r.peak_nodes=std::max(r.peak_nodes,tt.size());r.expanded++;
+   for(int m=0;m<4;m++){if(prev>=0&&m==(prev^1))continue;int q=neighbor(z,m);if(q<0)continue;std::swap(b[z],b[q]);path+=LABEL[m];bool ok=dfs(q,m,g+1);path.pop_back();std::swap(b[z],b[q]);if(ok)return true;if(timeout)return false;}return false;};
+  if(dfs(blank(b),-1,0)){if(w==1){r.optimal=true;r.lower=r.path.size();}break;}if(timeout||next==INT_MAX)break;if(w==1)r.lower=next;bound=next;
+ }
+ r.seconds=std::chrono::duration<double>(Clock::now()-t).count();return r;
+}
+inline Result solve(const Board& b,const Heuristic& h,const Options& o){
+ if(!solvable(b))throw std::invalid_argument("unsolvable board or invalid permutation");
+ if(!std::isfinite(o.seconds)||o.seconds<=0||o.nodes<5||o.nodes>=UINT32_MAX||!std::isfinite(o.weight)||(o.weight!=0&&o.weight<1))throw std::invalid_argument("positive timeout and node limit >= 5 required");
+ Result r;auto t=Clock::now();r.lower=h(b);if(b==goal()){r.found=r.optimal=true;return r;}
+ auto end=t+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(o.seconds));
+ std::vector<double> weights=o.weight>0?std::vector<double>{o.weight}:std::vector<double>{4.,2.5,1.7,1.3,1.1,1.};if(!o.anytime)weights.resize(1);
+ for(size_t i=0;i<weights.size();i++){
+  auto now=Clock::now();if(now>=end)break;auto stop=i+1==weights.size()?end:now+(end-now)/int(weights.size()-i);
+  auto phase=weighted(b,h,weights[i],stop,o.nodes,r,o.focal,o.model);r.lower=std::max(r.lower,phase.lower);
+  if(r.found&&r.lower>=int(r.path.size())){r.optimal=true;r.lower=r.path.size();break;}
+  if(phase.exhausted&&r.found){r.optimal=true;r.lower=r.path.size();break;}
+ }
+ r.seconds=std::chrono::duration<double>(Clock::now()-t).count();return r;
+}
+}

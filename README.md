@@ -1,5 +1,7 @@
 # 24-Puzzle
 
+[English](README.md) | [한국어](README.ko.md)
+
 C++20 anytime solver for the 5x5 sliding puzzle. Objective: good feasible paths under time and node limits, with a separately maintained admissible lower bound. No claim of DeepCubeA2-level performance.
 
 ## Build

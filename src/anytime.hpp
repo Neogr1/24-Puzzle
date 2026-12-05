@@ -23,21 +23,32 @@ class AnytimeWorkspace {
     const Heuristic& heuristic;
     size_t cap;
     bool incremental;
+    bool compact;
+    std::vector<uint32_t> slots;
     IncrementalHeuristic evaluator;
     std::vector<Record> records;
     std::unordered_map<Key,uint32_t,Hash> best_g;
     Queue weighted_open, admissible_open;
     double weight = 1;
+    size_t slot(Key key) const {
+        size_t i=Hash{}(key)&(slots.size()-1);
+        while(slots[i]!=NONE && !(records[slots[i]].key==key))i=(i+1)&(slots.size()-1);
+        return i;
+    }
+    uint32_t lookup(Key key) const {
+        if(compact)return slots[slot(key)];
+        auto it=best_g.find(key);return it==best_g.end()?NONE:it->second;
+    }
     bool live(uint32_t id) const {
         const auto& r = records[id];
         if (!r.open) return false;
-        auto it = best_g.find(r.key);
-        return it != best_g.end() && it->second == id;
+        return compact || lookup(r.key)==id;
     }
     void add(Key key,uint32_t parent,uint32_t g,int h,uint8_t move) {
         uint32_t id=static_cast<uint32_t>(records.size());
         records.push_back({key,parent,g,static_cast<uint16_t>(h),move,true});
-        best_g[key]=id;
+        if(compact){size_t i=slot(key);if(slots[i]!=NONE)records[slots[i]].open=false;slots[i]=id;}
+        else best_g[key]=id;
         weighted_open.push({g+weight*h,static_cast<uint16_t>(h),id});
         admissible_open.push({double(g+h),static_cast<uint16_t>(h),id});
     }
@@ -50,16 +61,17 @@ class AnytimeWorkspace {
     }
 public:
     enum class Stop { goal, deadline, capacity, exhausted };
-    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc):
-        start(b),heuristic(h),cap(limit),incremental(inc),evaluator(h) {
+    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false):
+        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),evaluator(h) {
         records.reserve(std::min<size_t>(cap,1000000));
-        best_g.reserve(std::min<size_t>(cap,1000000));
+        if(compact){size_t n=1;while(n<cap+cap/2+1)n*=2;slots.assign(n,NONE);}
+        else best_g.reserve(std::min<size_t>(cap,1000000));
         add(pack(start),NONE,0,h(start),255);
     }
     void reweight(double w) {
         if(w==weight)return;
         weight=w;
-        std::vector<Entry> entries; entries.reserve(best_g.size());
+        std::vector<Entry> entries; entries.reserve(compact?records.size():best_g.size());
         for(uint32_t id=0;id<records.size();++id) if(live(id)) {
             const auto& r=records[id]; entries.push_back({r.g+w*r.h,r.h,id});
         }
@@ -97,8 +109,8 @@ public:
                 if(r.move!=255 && m==(r.move^1))continue;
                 int p=neighbor(z,m);if(p<0)continue;
                 int tile=b[p];std::swap(b[z],b[p]);Key k=pack(b);uint32_t g=r.g+1;
-                auto it=best_g.find(k);
-                if(it==best_g.end()||records[it->second].g>g){
+                uint32_t old=lookup(k);
+                if(old==NONE||records[old].g>g){
                     int h=incremental?evaluator.after(b,tile,p,z):heuristic(b);
                     if(g+h<static_cast<uint32_t>(upper))add(k,id,g,h,m);
                 }

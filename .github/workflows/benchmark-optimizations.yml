@@ -1,0 +1,80 @@
+name: Korf50 optimization ablation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/benchmark-optimizations.yml']
+  workflow_dispatch:
+    inputs:
+      pdb_run_id:
+        description: Successful 6666 generation workflow run ID
+        required: true
+        default: '47541531730'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.pdb_run_id || '47541531730' }}
+          pattern: pdb6666-group-*
+          path: db/6666
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+      - run: |
+          mkdir -p results
+          shard=${{ matrix.shard }}
+          if [ "$shard" = 0 ]; then
+            ./build/puzzle24 validate --pdb 6666 --packed-pdb --steps 12 --count 4 > results/validation.txt
+            ./build/puzzle24 heuristic-bench --pdb 6666 --count 1000000 > results/raw_heuristic.csv
+            ./build/puzzle24 heuristic-bench --pdb 6666 --packed-pdb --count 1000000 > results/packed_heuristic.csv
+            python3 - <<'PY'
+          import csv
+          def checks(path):
+              return [r['checksum'] for r in csv.DictReader(open(path))]
+          assert checks('results/raw_heuristic.csv') == checks('results/packed_heuristic.csv')
+          PY
+          fi
+          for mode in adaptive compact packed big opportunistic; do
+            nodes=1500000
+            flags=()
+            case "$mode" in
+              compact) flags=(--compact) ;;
+              packed) flags=(--compact --packed-pdb) ;;
+              big) flags=(--compact --packed-pdb); nodes=3000000 ;;
+              opportunistic) flags=(--compact --opportunistic-refine) ;;
+            esac
+            ./build/puzzle24 bench --pdb 6666 --corpus benchmarks/korf50.txt --offset "$((shard*5))" --count 5 --seconds 10 --nodes "$nodes" --adaptive "${flags[@]}" > "results/${mode}_${shard}.csv"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: optimization-shard-${{ matrix.shard }}
+          path: results/
+          if-no-files-found: error
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: optimization-shard-*
+          path: results
+          merge-multiple: true
+      - run: |
+          python3 tools/score_optimizations.py results > results/summary.md
+          cat results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: optimization-results
+          path: results/

@@ -1,6 +1,7 @@
 #pragma once
 #include "incremental.hpp"
 #include "anytime.hpp"
+#include "refinement.hpp"
 #include <memory>
 #include "learned.hpp"
 #include <chrono>
@@ -13,7 +14,7 @@
 namespace p24 {
 using Clock=std::chrono::steady_clock;
 struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;};
-struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;size_t focal=0;const Learned* model=nullptr;};
+struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;size_t focal=0;const Learned* model=nullptr;};
 struct Node {Key key;uint32_t parent;uint16_t g,h;uint8_t move;};
 struct Item {double f;uint16_t h;uint32_t id;bool operator<(const Item& o)const{return f!=o.f?f>o.f:(h!=o.h?h>o.h:id<o.id);}};
 struct Phase {bool exhausted=false;int lower=0;};
@@ -81,19 +82,24 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
  if(o.adaptive && o.anytime && o.weight==0 && !o.focal){
   std::unique_ptr<AnytimeWorkspace> workspace;
   double weight=2.2;
+  auto search_end=o.refine?t+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(o.seconds*0.85)):end;
   unsigned stalls=0, attempts=0;
-  while(Clock::now()<end){
+  while(Clock::now()<(r.found?search_end:end)){
    auto now=Clock::now();
-   double remaining=std::chrono::duration<double>(end-now).count();
+   double remaining=std::chrono::duration<double>((r.found?search_end:end)-now).count();
    double elapsed=std::chrono::duration<double>(now-t).count()/o.seconds;
    // Control intervals and smoothed weights limit heap rebuild overhead.
    double interval=std::min(remaining,std::clamp(o.seconds*(r.found?0.13:0.08),0.08,1.5));
    auto stop=now+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(interval));
-   if(!workspace)workspace=std::make_unique<AnytimeWorkspace>(b,h,o.nodes,o.incremental);
+   if(!workspace)workspace=std::make_unique<AnytimeWorkspace>(b,h,o.nodes,o.incremental,o.compact);
    workspace->reweight(weight);
    size_t previous=r.found?r.path.size():SIZE_MAX;
    int old_lower=r.lower;
    auto status=workspace->advance(stop,r);
+   if(o.opportunistic&&status==AnytimeWorkspace::Stop::goal&&Clock::now()<end){
+    auto polish_end=std::min(end,Clock::now()+std::chrono::milliseconds(35));
+    r.path=refine_path(b,r.path,polish_end,r.expanded);
+   }
    int upper=r.found?int(r.path.size()):INT_MAX;
    int lb=workspace->lower(upper);if(lb!=INT_MAX)r.lower=std::max(r.lower,lb);
    if(r.found&&r.lower>=upper){r.optimal=true;r.lower=upper;break;}
@@ -118,6 +124,8 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
     }
    }
   }
+  workspace.reset();
+  if(o.refine&&r.found&&!r.optimal&&Clock::now()<end){r.path=refine_path(b,r.path,end,r.expanded);if(r.lower>=int(r.path.size())){r.optimal=true;r.lower=r.path.size();}}
   r.seconds=std::chrono::duration<double>(Clock::now()-t).count();return r;
  }
  if(o.reuse && o.anytime && o.weight==0 && !o.focal){
@@ -125,7 +133,7 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
   for(size_t i=0;i<weights.size();++i){
    auto now=Clock::now();if(now>=end)break;
    auto stop=i+1==weights.size()?end:now+(end-now)/int(weights.size()-i);
-   if(!workspace)workspace=std::make_unique<AnytimeWorkspace>(b,h,o.nodes,o.incremental);
+   if(!workspace)workspace=std::make_unique<AnytimeWorkspace>(b,h,o.nodes,o.incremental,o.compact);
    workspace->reweight(weights[i]);
    // At the last weight, continue after an incumbent until proof or budget.
    auto status=workspace->advance(stop,r);

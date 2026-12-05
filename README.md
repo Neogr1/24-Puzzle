@@ -6,31 +6,38 @@ C++20 anytime solver for the 5×5 sliding puzzle. Finds short feasible paths und
 
 ## Benchmarks
 
-### Known-optimum benchmark: Korf50 (pilot)
+### Korf50: 10-second quality benchmark
 
-Target: solve all 50 reference boards within roughly 10 s per board, with mean actual error at most 5%. The optimal distances are used only for evaluation. Local pilot, first 3 boards, 6666 PDB, 1.5M search records, single-threaded AMD EPYC 9V74:
+[GitHub Actions run 47544676580](https://github.com/Neogr1/24-Puzzle/actions/runs/47544676580). All 50 reference boards, 6666 PDB, 1.5M search records, single-threaded. Reference optimal lengths are used only for evaluation.
 
-| Metric | Fixed schedule | Adaptive weight |
+| Metric | Fixed schedule | Adaptive |
 | --- | ---: | ---: |
-| Solved | 3/3 | 3/3 |
-| Mean solution length | 113.33 | 101.33 |
-| Mean actual error | 18.00% | **5.56%** |
-| Mean search time | 5.318 s | 10.037 s |
-| Mean expanded nodes | 2,075,407 | 4,343,814 |
+| Solved | 50/50 | 50/50 |
+| Exact-length paths | 3/50 | 7/50 |
+| Mean solution length | 110.54 | 104.82 |
+| Mean actual error | 9.52% | **3.95%** |
+| P95 actual error | 23.30% | 9.26% |
+| Mean search time | 4.159 s | 10.013 s |
+| Mean expansions | 1,819,467 | 4,816,688 |
 
-| Korf case | Optimal | Fixed | Adaptive |
-| ---: | ---: | ---: | ---: |
-| 1 | 95 | 103 | 103 |
-| 2 | 96 | 116 | 98 |
-| 3 | 97 | 121 | 103 |
+Mean error target: ≤5%, achieved on this corpus. [Per-case CSV](benchmarks/korf50_full.csv) · [Full artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47544676580/artifacts/15943560963).
 
-The pilot uses three cases, not all 50. Actual error = mean of (solution length / known optimum − 1). The adaptive mode uses more of the available time; this is a quality comparison under the same budget, not a speedup. The 5% target remains open.
+### Optimization ablation (local diagnostic pilot)
 
-[Reference corpus](benchmarks/korf50.txt) · [Pilot data](benchmarks/korf50_pilot.csv) · [Full benchmark workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-korf50.yml)
+Korf cases 1, 8, 27; selected difficult inputs, not a representative sample. 10 s, 1.5M records.
 
-```sh
-./build/puzzle24 bench --pdb 6666 --corpus benchmarks/korf50.txt --count 50 --seconds 10 --nodes 1500000 --adaptive
-```
+| Mode | Mean actual error | Mean search time | Mean expansions |
+| --- | ---: | ---: | ---: |
+| Adaptive | 8.59% | 10.115 s | 4,201,146 |
+| Compact index | **6.74%** | 10.002 s | 5,886,116 |
+| Reserved path refinement | 10.61% | 8.660 s | 3,564,144 |
+| Compact + reserved refinement | 10.64% | 8.509 s | 4,925,660 |
+| Compact + packed PDB | **6.74%** | 10.002 s | 5,651,006 |
+| Compact + packed 6666/55554 | 7.97% | 10.004 s | 4,186,793 |
+
+[Measurements](benchmarks/optimization_pilot.csv). Packed PDB reduces 6666 table storage in RAM from 510.05 MB to 191.27 MB (excluding search and loader buffers); the original compressed files remain unchanged. Reserved path refinement was slower in quality terms and can leave time unused. Opportunistic refinement and a 3M-record compact/packed mode are additional experiments.
+
+[Full ablation workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-optimizations.yml)
 
 ### Uniform solvable boards
 
@@ -148,6 +155,21 @@ The dataset labels only paths certified optimal; each suffix is also optimal. Th
 ## Adaptive weight controller
 
 `--adaptive` starts at weight 2.2. Before finding a solution, stalls increase the weight. Once an incumbent U exists, the controller uses the certified gap U/L−1 and elapsed time fraction to set a target weight, then smooths the change. OPEN and best-g are preserved when possible; capacity-limited restarts retain U and L and try nearby weights. The controller continues until the time budget or a proof, rather than stopping after six passes. Reference optimal lengths are never passed to the solver.
+
+## Experimental search optimizations
+
+| Flag | Function |
+| --- | --- |
+| `--compact` | Open-addressed best-g index with record IDs, replacing the node-based hash map |
+| `--packed-pdb` | Direct three-bit MD residual lookup, with raw-byte fallback for out-of-range groups |
+| `--refine` | Reserve up to 15% of the search budget for bounded path-window shortening |
+| `--opportunistic-refine` | Up to 35 ms of path refinement after each new incumbent; continue global search |
+
+The compact/refinement flags require `--adaptive`. The packed PDB option also works for other search modes. All options are opt-in.
+
+```sh
+./build/puzzle24 bench --pdb 6666 --corpus benchmarks/korf50.txt --count 50 --seconds 10 --nodes 3000000 --adaptive --compact --packed-pdb
+```
 
 ## Validation and comparisons
 

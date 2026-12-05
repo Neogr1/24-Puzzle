@@ -1,0 +1,23 @@
+#pragma once
+#include "search.hpp"
+#include <random>
+namespace p24 {
+// Independent breadth-first enumeration supplies exact distances, without a heuristic.
+inline void validate(const Heuristic& h,int depth,int samples){
+    if(depth<0||depth>18||samples<1)throw std::invalid_argument("validation depth 0..18 and positive sample count required");
+    std::unordered_map<Key,int,Hash> distance;std::vector<Key> layer{pack(goal())};distance.emplace(layer[0],0);
+    IncrementalHeuristic inc(h);std::mt19937_64 rng(42);size_t tested=0,edges=0;
+    for(int d=0;d<=depth;++d){std::vector<Key> next;int checked=0;for(Key k:layer){Board b=unpack(k);int hv=h(b);if(hv>d)throw std::logic_error("inadmissible heuristic");inc.reset(b);if(inc.value()!=hv)throw std::logic_error("incremental reset mismatch");int z=blank(b);
+        for(int m=0;m<4;++m){int p=neighbor(z,m);if(p<0)continue;int tile=b[p];std::swap(b[z],b[p]);if(inc.after(b,tile,p,z)!=h(b))throw std::logic_error("incremental child mismatch");inc.move(b,tile,p,z);if(inc.value()!=h(b))throw std::logic_error("incremental move mismatch");if(d<depth){Key child=pack(b);if(distance.emplace(child,d+1).second)next.push_back(child);}std::swap(b[z],b[p]);inc.move(b,tile,z,p);if(inc.value()!=hv)throw std::logic_error("incremental undo mismatch");++edges;}
+        if(checked<samples){Options o;o.weight=1;o.seconds=5;o.nodes=100000;auto a=solve(b,h,o);auto i=ida(b,h,o);if(!a.optimal||!i.optimal||a.path.size()!=size_t(d)||i.path.size()!=size_t(d)||!replay(b,a.path)||!replay(b,i.path))throw std::logic_error("exact BFS distance mismatch");++checked;}
+        ++tested;
+    }std::cout<<"depth="<<d<<" states="<<layer.size()<<" solver_checks="<<checked<<'\n';layer.swap(next);}
+    Board b=goal();inc.reset(b);int z=BLANK;for(int i=0;i<100000;++i){int p=neighbor(z,rng()%4);if(p<0)continue;int tile=b[p];std::swap(b[z],b[p]);if(inc.after(b,tile,p,z)!=h(b))throw std::logic_error("incremental child mismatch");inc.move(b,tile,p,z);if(inc.value()!=h(b))throw std::logic_error("random incremental mismatch");z=p;}
+    std::cout<<"PASS states="<<tested<<" edges="<<edges<<" random_attempts=100000\n";
+}
+inline void heuristic_bench(const Heuristic& h,int count,uint64_t seed){
+    if(count<1)throw std::invalid_argument("positive move count required");std::mt19937_64 rng(seed);std::vector<int> moves;moves.reserve(count);int z=BLANK;for(int i=0;i<count;++i){int p;do{p=neighbor(z,rng()%4);}while(p<0);moves.push_back(p);z=p;}
+    auto run=[&](bool incremental){Board b=goal();IncrementalHeuristic inc(h);inc.reset(b);int blank_pos=BLANK;uint64_t checksum=0;auto start=Clock::now();for(int p:moves){int tile=b[p];std::swap(b[blank_pos],b[p]);if(incremental){inc.move(b,tile,p,blank_pos);checksum+=inc.value();}else checksum+=h(b);blank_pos=p;}double sec=std::chrono::duration<double>(Clock::now()-start).count();std::cout<<(incremental?"incremental":"full")<<','<<count<<','<<sec<<','<<checksum<<'\n';return checksum;};
+    std::cout<<"mode,moves,seconds,checksum\n";auto a=run(false),b=run(true);if(a!=b)throw std::logic_error("heuristic benchmark mismatch");
+}
+}

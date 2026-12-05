@@ -21,6 +21,8 @@ jobs:
           ./build/puzzle24 verify --pdb 55554
       - run: |
           mkdir -p ci-results
+          ./build/puzzle24 validate --pdb 444444,55554 --steps 14 --count 4 > ci-results/validation.txt
+          ./build/puzzle24 heuristic-bench --pdb 55554 --count 1000000 > ci-results/incremental.csv
           for p in none 444444 55554; do
             for depth in 40 80 -1; do
               ./build/puzzle24 bench --pdb "$p" --steps "$depth" --count 3 --seed 42 --seconds 3 --nodes 300000 > "ci-results/${p}_${depth}.csv"
@@ -33,3 +35,4 @@ jobs:
           path: |
             db/**/*.bin.gz
             ci-results/*.csv
+            ci-results/*.txt

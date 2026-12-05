@@ -2,7 +2,7 @@
 
 [English](README.md) | [한국어](README.ko.md)
 
-5×5 슬라이딩 퍼즐을 위한 C++20 Anytime Solver입니다. 제한된 시간과 탐색 노드 수 안에서 가능한 한 짧은 해를 찾고, 별도로 관리하는 허용적(admissible) 휴리스틱을 통해 최적해의 하한을 제공합니다. 현재 DeepCubeA2 수준의 성능을 달성했다고 주장하지 않습니다.
+5×5 슬라이딩 퍼즐을 위한 C++20 Anytime Solver입니다. 제한된 시간과 탐색 노드 수 안에서 가능한 한 짧은 해를 찾고, 별도로 관리하는 허용적(admissible) 휴리스틱을 통해 최적해의 하한을 제공합니다.
 
 ## 빌드
 
@@ -39,7 +39,7 @@ python tools/compress.py db/444444/*.bin db/55554/*.bin
 ./build/puzzle24 bench --pdb 55554 --steps -1 --count 3 --seed 42 --seconds 10 --nodes 1500000
 ```
 
-Gzip 압축 파일만으로도 원본 바이너리 없이 솔버를 실행할 수 있습니다. 생성기는 6666 PDB와 그룹별 생성 옵션인 `--group 0..3`도 지원합니다. 6666은 생성 시 더 많은 메모리가 필요하며 초기 실험에서는 실제 생성 및 벤치마크를 수행하지 않았습니다. GitHub Actions의 [수동 생성 워크플로](https://github.com/Neogr1/24-Puzzle/actions/workflows/generate-6666.yml)를 통해 생성하고 Artifact로 받을 수 있습니다.
+Gzip 압축 파일만으로도 원본 바이너리 없이 솔버를 실행할 수 있습니다. 생성기는 6666 PDB와 그룹별 생성 옵션인 `--group 0..3`도 지원합니다. 6666은 생성 시 더 많은 메모리가 필요하며 초기 실험에서는 실제 생성 및 벤치마크를 수행하지 않았습니다. [6666 생성 워크플로](https://github.com/Neogr1/24-Puzzle/actions/workflows/generate-6666.yml)는 4개 그룹을 병렬 생성하고 55554와 비교합니다.
 
 ## 탐색 알고리즘
 
@@ -50,7 +50,7 @@ Gzip 압축 파일만으로도 원본 바이너리 없이 솔버를 실행할 �
 - `--weight 1`: A*를 실행합니다. `--ida`: 메모리 제한형 IDA*를 실행하며, 가중치를 지정하면 Weighted IDA*로 동작합니다.
 - `--weight 2 --first`: 첫 번째 해를 찾는 단일 탐색 패스를 실행합니다.
 - `--focal K`: 조건을 만족하는 낮은 f값의 후보 노드 중 최대 K개를 대상으로 선택합니다. `--model PATH`를 지정하면 학습된 점수를 이용해 후보 순서를 정할 수 있습니다. 논문의 K-Focal Search를 완전히 재현한 것이 아니며 GPU 배치 추론도 구현되지 않았습니다.
-- 제한 시간이나 노드 수 안에 해를 찾지 못할 수 있습니다. `optimal=1`은 이 구현에서 최적성이 증명되었음을 뜻합니다. 알려진 최적해 데이터셋에 대한 검증은 아직 수행하지 않았습니다.
+- 제한 시간이나 노드 수 안에 해를 찾지 못할 수 있습니다. `optimal=1`은 이 구현에서 최적성이 증명되었음을 뜻합니다. 독립 역방향 BFS로 생성한 최적 거리 데이터는 validate 명령으로 검증합니다.
 - PDB 생성기는 비용이 0인 빈칸 이동의 연결 영역을 통합하고, 빈칸 위치별 최소 비용을 부분 순열 Ranking으로 저장합니다.
 - 압축기는 원본 거리값 및 정확한 MD 차분 `(PDB-MD)/2`에 대해 Byte, 최소 비트 폭 패킹, Bit Plane 등을 적용하고 Gzip 압축 결과가 가장 작은 형식을 선택합니다. 거리값은 손실 없이 복원됩니다. XZ/Zstd 및 1bit Zero-Aware PDB는 아직 구현되지 않았습니다.
 
@@ -98,3 +98,21 @@ AMD EPYC 9V74 환경에서 단일 스레드로 탐색했습니다. 난수 시드
 - [전체 요약](benchmarks/summary.csv)
 - [완전 무작위 보드 10초 실험](benchmarks/uniform_10s.csv)
 - [압축 결과](benchmarks/compression.csv)
+
+## 증분 휴리스틱 평가
+
+타일 이동 시 Manhattan Distance, 영향을 받은 행·열의 Linear Conflict, 각 분할 및 대칭에서 변경된 PDB 그룹만 갱신합니다. A*는 부모 상태의 계산값을 공유하고 IDA*는 하나의 평가기를 갱신 및 복원합니다. 전체 재계산과 비교하려면 `--full-heuristic`을 사용합니다.
+
+```sh
+./build/puzzle24 validate --pdb 444444,55554 --steps 14 --count 4
+./build/puzzle24 heuristic-bench --pdb 55554 --count 1000000
+```
+
+| 항목 | 전체 재계산 | 증분 평가 |
+| --- | ---: | ---: |
+| 100만 회 휴리스틱 평가 | 0.372초 | 0.134초 |
+| IDA* 80회 스크램블 3개 합계 | 0.935초 | 0.486초 |
+
+독립 BFS 검증 범위: 218,893개 상태, 728,278개 이동, 최적 거리 확인용 솔버 입력 55개. 두 IDA* 모드의 해 길이와 확장 노드 수는 동일합니다.
+
+[벤치마크 결과](benchmarks/incremental_search.csv) · [개발 로드맵](ROADMAP.md)

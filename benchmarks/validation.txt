@@ -1,0 +1,16 @@
+depth=0 states=1 solver_checks=1
+depth=1 states=2 solver_checks=2
+depth=2 states=4 solver_checks=4
+depth=3 states=10 solver_checks=4
+depth=4 states=26 solver_checks=4
+depth=5 states=64 solver_checks=4
+depth=6 states=159 solver_checks=4
+depth=7 states=366 solver_checks=4
+depth=8 states=862 solver_checks=4
+depth=9 states=1904 solver_checks=4
+depth=10 states=4538 solver_checks=4
+depth=11 states=10238 solver_checks=4
+depth=12 states=24098 solver_checks=4
+depth=13 states=53186 solver_checks=4
+depth=14 states=123435 solver_checks=4
+PASS states=218893 edges=728278 random_attempts=100000

@@ -1,0 +1,13 @@
+algorithm,mode,case,found,optimal,length,expanded,seconds
+WA,full,0,1,0,117,21968,0.033357
+WA,full,1,0,0,-1,133452,0.270262
+WA,full,2,1,0,118,37355,0.051254
+WA,incremental,0,1,0,117,21968,0.027498
+WA,incremental,1,0,0,-1,133452,0.261485
+WA,incremental,2,1,0,118,37355,0.048425
+IDA,full,0,1,1,56,11590,0.013080
+IDA,full,1,1,1,62,814300,0.918581
+IDA,full,2,1,1,54,3879,0.003811
+IDA,incremental,0,1,1,56,11590,0.006404
+IDA,incremental,1,1,1,62,814300,0.477413
+IDA,incremental,2,1,1,54,3879,0.002112

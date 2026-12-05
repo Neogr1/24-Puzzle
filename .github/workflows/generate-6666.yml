@@ -1,6 +1,9 @@
 name: Generate 6666 PDB
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/generate-6666.yml']
 permissions:
   contents: read
 jobs:
@@ -27,3 +30,27 @@ jobs:
           name: pdb6666-group-${{ matrix.group }}
           path: db/6666/*.bin.gz
           compression-level: 0
+  benchmark:
+    needs: generate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: pdb6666-group-*
+          path: db/6666
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2
+      - run: |
+          ./build/puzzle24 generate --pdb 55554
+          mkdir -p results
+          ./build/puzzle24 validate --pdb 6666 --steps 12 --count 4 > results/validation.txt
+          for p in 55554 6666; do
+            ./build/puzzle24 heuristic-bench --pdb "$p" --count 1000000 > "results/heuristic_$p.csv"
+            ./build/puzzle24 bench --pdb "$p" --steps -1 --count 10 --seed 42 --seconds 10 --nodes 1500000 > "results/uniform_$p.csv"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: benchmark-6666
+          path: results/

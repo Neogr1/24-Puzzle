@@ -24,7 +24,7 @@ Mean error target: ≤5%, achieved on this corpus. [Per-case CSV](benchmarks/kor
 
 ### Optimization ablation (local diagnostic pilot)
 
-Korf cases 1, 8, 27; selected difficult inputs, not a representative sample. 10 s, 1.5M records.
+Korf cases 1, 8, 27; selected difficult inputs, not a representative sample. 10 s, 1.5M records unless otherwise noted.
 
 | Mode | Mean actual error | Mean search time | Mean expansions |
 | --- | ---: | ---: | ---: |
@@ -34,8 +34,10 @@ Korf cases 1, 8, 27; selected difficult inputs, not a representative sample. 10 
 | Compact + reserved refinement | 10.64% | 8.509 s | 4,925,660 |
 | Compact + packed PDB | **6.74%** | 10.002 s | 5,651,006 |
 | Compact + packed 6666/55554 | 7.97% | 10.004 s | 4,186,793 |
+| Compact + opportunistic refinement | 7.97% | 10.003 s | 6,656,540 |
+| Compact + packed PDB (3M records) | **2.75%** | 10.003 s | 5,215,938 |
 
-[Measurements](benchmarks/optimization_pilot.csv). Packed PDB reduces 6666 table storage in RAM from 510.05 MB to 191.27 MB (excluding search and loader buffers); the original compressed files remain unchanged. Reserved path refinement was slower in quality terms and can leave time unused. Opportunistic refinement and a 3M-record compact/packed mode are additional experiments.
+[Measurements](benchmarks/optimization_pilot.csv). Packed PDB reduces 6666 table storage in RAM from 510.05 MB to 191.27 MB (excluding search and loader buffers); the original compressed files remain unchanged. Reserved path refinement was slower in quality terms and can leave time unused. The 3M-record configuration achieved lengths 99, 108, and 103 for reference optima 95, 108, and 99. It is the strongest candidate in this diagnostic pilot; confirm on the full corpus before changing defaults.
 
 [Full ablation workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-optimizations.yml)
 

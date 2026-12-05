@@ -8,7 +8,7 @@ def main():
     p.add_argument("root",type=Path)
     args=p.parse_args()
     names=("adaptive","compact","packed","big","opportunistic")
-    datasets={m:load(sorted(args.root.rglob(m+"_*.csv"))) for m in names}
+    datasets={m:load(sorted(path for path in args.root.rglob(m+"_*.csv") if path.stem.rsplit("_",1)[-1].isdigit())) for m in names}
     baseline=datasets["adaptive"]
     if set(baseline)!=set(range(1,51)):
         raise ValueError("incomplete reference cases")

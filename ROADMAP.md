@@ -31,3 +31,5 @@
 - 연속 배열 best-g 인덱스, 런타임 3bit PDB, 제한형 구간 경로 개선 구현.
 - 동일 Korf50 전체에서 Compact / Packed / 300만 레코드 / Opportunistic Refinement 비교.
 - 다음 후보: 빈칸 인식 PDB, 추가 6666 분할 및 독립 테스트 코퍼스. 1bit ZPDB는 현재 3bit MD 차분과 별개입니다.
+
+- 300만 레코드 Compact + 3bit PDB: 어려운 사례 3개의 평균 실제 오차 2.75% (기존 8.59%). 전체 표본에서 비교 중.

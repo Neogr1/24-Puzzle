@@ -69,6 +69,21 @@ Quality-v2 기준선 [실험 #47667435449](https://github.com/Neogr1/24-Puzzle/a
 
 CPU 및 컴파일러 [환경 CSV](benchmarks/quality_v2_environment.csv), [원본 Artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47667435449/artifacts/15996456073). 해당 실험의 정확한 OS 이미지 버전, 할당 RAM, 클럭 및 호스트 부하는 미기록이며 물리 CPU 사양으로 추정하지 않습니다. 과거 실험은 서로 다른 호스트에서 실행될 수 있습니다. 새 환경 수집 스크립트 `bash tools/capture_benchmark_env.sh`는 OS·커널, CPU/affinity, 가용 메모리/cgroup 한도, 컴파일러/CMake/빌드 옵션, PDB 파일 크기 및 커밋을 기록합니다. 다른 PC에서 비교할 때는 하드웨어/전원 설정, OS, 컴파일러·최적화 옵션, 사용 스레드, 모델 플래그, 코퍼스·PDB, cold/warm 시작, 탐색 시간과 RSS를 구분해 기록하고 동일한 조건에서 3회 이상 측정하는 것을 권장합니다.
 
+### Walking Distance 결과 및 대형 패턴 상호작용 연구
+
+[방향별 거리 실험 #47671069463](https://github.com/Neogr1/24-Puzzle/actions/runs/47671069463): 5×5 Walking Distance 65,650,495개 전체 구축, 최대 방향 거리 70, 거리 배열 65,650,495바이트, 인덱스 4,662,360바이트. 구축 7.411초, 최대 RSS 91,396KiB. 구체 상태 BFS 42,272개, 이동 141,084개, 무작위 이동 시도 100,000회 검증 통과.
+
+| 코퍼스 | 평균 LC | WD+방향별 LC/Inversion | 기존 PDB | 결합 | PDB 대비 개선 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Korf50 | 78.14 | 79.02 | 81.50 | 81.58 | 2/50 |
+| OwnUniform100 | 78.70 | 79.84 | 81.84 | 82.12 | 11/100 |
+
+[CSV](benchmarks/walking_audit.csv). WD는 경량 독립 휴리스틱으로 가치가 있지만 기존 강한 PDB 대비 초기 하한 이득은 작습니다. 선택적/증분 평가 및 전체 탐색 비교 전에는 모든 노드에 적용하지 않습니다.
+
+12타일 개별 정체성을 유지하는 PDB는 빈칸 연결요소를 제외하고도 P(25,12)=2,490,952,020,480,000개 순위가 필요합니다. 대신 기존 6타일 패턴 두 개의 합을 하한으로 사용하고, 두 패턴이 동시에 점유한 12타일 추상 문제를 제한 깊이로 탐색합니다. 미포함 타일의 이동은 무료이며 빈칸 도달 연결요소를 축약합니다. 공동 점유에서 가능한 단위 비용 이동을 Bellman backup으로 평가하고, 이동한 타일이 속한 패턴의 순위/점유/MD만 갱신합니다. 다른 패턴의 정확한 Zero-Aware 값은 변하지 않습니다. 기본 하한이 0이면 안전하게 0을 반환합니다. 기존 네 그룹을 두 쌍으로 나누는 12+12 조합 세 가지 및 전치 대칭의 최댓값을 사용하고 현재 휴리스틱과 max 결합합니다. 이는 허용적 하한이지 정확한 12타일 전체 테이블은 아닙니다. 13+11, 15+9 등은 다른 부분 패턴이 필요하므로 후속 후보입니다.
+
+`large-pattern-audit`는 Korf50/OwnUniform100에서 깊이 1/2/3의 하한 개선량, 조회 횟수, 계산 시간을 비교합니다. `large-pattern-validate`는 구체 BFS 거리, 홀짝성, 기존 하한 지배 및 무작위 이동 일관성을 검증합니다. 추가 PDB 파일 및 기본 솔버 변경은 없습니다. [Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-large-pattern.yml)
+
 ### 방향별 거리 휴리스틱 연구
 
 Takahashi의 [Inversion Distance / Walking Distance](https://michael.kim/blog/puzzle/)를 5×5로 일반화합니다. 가로 이동은 행 우선 inversion 수를 바꾸지 않고 세로 이동은 최대 4개를 바꿉니다. 열 방향은 위치와 타일 번호를 모두 전치하여 동일 계산을 수행합니다. 방향별 ceil(I/4)를 해당 방향 이동 횟수의 홀짝성에 맞춰 올립니다. MD/PDB와 단순 합산하면 중복 계산되므로 같은 방향 하한은 max, 서로 다른 방향 하한은 합산합니다.

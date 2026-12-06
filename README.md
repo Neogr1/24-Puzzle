@@ -69,6 +69,21 @@ Quality-v2 baseline [run 47667435449](https://github.com/Neogr1/24-Puzzle/action
 
 Actual CPU mix and compiler: [environment CSV](benchmarks/quality_v2_environment.csv); raw lscpu/compiler/commit outputs in the [artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47667435449/artifacts/15996456073). Exact OS image version, allocated RAM, CPU frequency and contention were not recorded in that run; do not infer them from the CPU's physical model or the runner label. Earlier benchmarks may run on different runners. New audit captures OS/kernel, CPU affinity, available memory/cgroup limits, compiler/CMake/build flags, PDB sizes and commit via `bash tools/capture_benchmark_env.sh`. For local comparisons record hardware, power mode, OS, compiler/flags, CPU threads, solver options, corpus, PDB files, cold/warm startup, and separate search time/peak RSS. Compare on the same machine and budget, preferably at least three runs.
 
+### Walking Distance result and large-pattern interaction research
+
+[Directional audit run 47671069463](https://github.com/Neogr1/24-Puzzle/actions/runs/47671069463): complete 5x5 Walking Distance table, 65,650,495 states, maximum axis distance 70, 65,650,495 distance bytes, 4,662,360 index bytes. Build 7.411 s, peak RSS 91,396 KiB. Concrete BFS validation passed for 42,272 states, 141,084 edges and 100,000 random move attempts.
+
+| Corpus | Mean LC | Mean WD+directional LC/inversion | Mean current PDB | Combined | Improved over PDB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Korf50 | 78.14 | 79.02 | 81.50 | 81.58 | 2/50 |
+| OwnUniform100 | 78.70 | 79.84 | 81.84 | 82.12 | 11/100 |
+
+[CSV](benchmarks/walking_audit.csv). WD is useful as a lightweight independent heuristic, but root gains over the current model are small; do not enable it on every node without a selective or incremental evaluator and a paired search benchmark.
+
+A full 12-tile labelled PDB has P(25,12)=2,490,952,020,480,000 rank entries even before blank components. Instead, the new large-pattern interaction probe combines two existing six-tile patterns as an abstract 12-tile problem. The complement's moves are free and the blank's reachable component is collapsed. Starting from the sum of exact six-tile costs, a depth-limited Bellman backup explores each legal unit-cost move of either constituent in the joint occupancy graph. Only the moved tile's constituent rank, occupancy and Manhattan sum need updating; the other exact zero-aware value is invariant. If the base estimate is zero, return zero safely. Three 12+12 pairings of the four existing groups and their transposed views are evaluated; take their maximum, then max with the current heuristic. This is an admissible lower bound, not a fully solved 12-tile table. Larger asymmetric groupings need different constituents and are future candidates.
+
+`large-pattern-audit` compares depths 1/2/3 on Korf50 and OwnUniform100, reporting bound gains, lookup counts and time. `large-pattern-validate` checks exact concrete BFS depths, parity, dominance and consistency including random walks. No additional PDB archives and no default solver changes. [Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-large-pattern.yml).
+
 ### Directional distances (research)
 
 Takahashi's [Inversion and Walking Distance](https://michael.kim/blog/puzzle/) are useful alternatives to Manhattan distance. For width 5, a vertical move changes row-major inversions by at most 4 and a horizontal move leaves them unchanged (transpose both positions and labels for the horizontal analogue). The per-direction ceil(I/4) bound is rounded up to the required directional movement parity. Do not add it directly to MD or PDB; combine same-direction bounds by max, then add the two directions.

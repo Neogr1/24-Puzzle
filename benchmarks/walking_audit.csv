@@ -1,0 +1,3 @@
+suite,cases,mean_md,mean_inversion,mean_lc,mean_walking,mean_walking_lc_inv,mean_pdb,mean_combined,improved_combined_vs_pdb,max_gain
+korf50,50,75.500,70.020,78.140,77.340,79.020,81.500,81.580,2,2
+own_uniform100,100,75.940,70.340,78.700,78.180,79.840,81.840,82.120,11,4

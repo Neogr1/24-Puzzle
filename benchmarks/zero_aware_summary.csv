@@ -1,0 +1,5 @@
+mode,cases,solved,exact_length,mean_length,mean_actual_error_pct,p95_actual_error_pct,mean_seconds,mean_expanded
+baseline,50,50,11,104.10,3.228587,7.692308,10.007978,6688095.20
+zero,50,50,9,104.14,3.268536,7.619048,10.005771,5514507.46
+multi,50,50,12,104.30,3.402786,7.692308,10.009013,5460649.22
+zero_multi,50,50,11,103.82,2.982343,7.339450,9.957198,3907678.80

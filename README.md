@@ -10,7 +10,7 @@ C++20 anytime solver for the 5×5 sliding puzzle. Finds short feasible paths und
 
 | Corpus | Cases | Mean reference length | Purpose |
 | --- | ---: | ---: | --- |
-| Korf50 | 50 | 102.06 | Development |
+| Korf50 | 50 | 100.78 | Development |
 | DeepCubeA holdout | 100 | 88.47 | External evaluation |
 | DeepCubeA reserve | 396 | 89.65 | Independent final evaluation |
 | DeepCubeA full | 496 | 89.41 | Published corpus reproduction |
@@ -61,6 +61,21 @@ An alternate connected six-tile partition (`6666b`) is available. The maximum ac
 ./build/puzzle24 generate --pdb 6666b --zero-aware
 ./build/puzzle24 bench --pdb 6666,6666b --zero-aware --packed-pdb --compact --adaptive --nodes 3000000 --seconds 10 --corpus benchmarks/korf50.txt --count 50
 ```
+
+### Zero-aware and alternate partition results (Korf50)
+
+[Run 47648344624](https://github.com/Neogr1/24-Puzzle/actions/runs/47648344624), 50 boards, 10 s, 3M records, adaptive / compact / packed. All 200 searches completed; the summary job failed due to overlapping filename prefixes. Results below are recomputed from the ten shard artifacts.
+
+| Mode | Mean actual error | P95 error | Exact length | Mean search time | Mean expansions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 3.23% | 7.69% | 11/50 | 10.008 s | 6,688,095 |
+| Zero-aware | 3.27% | 7.62% | 9/50 | 10.006 s | 5,514,507 |
+| Two partitions | 3.40% | 7.69% | 12/50 | 10.009 s | 5,460,649 |
+| Zero-aware + two partitions | **2.98%** | **7.34%** | 11/50 | 9.957 s | 3,907,679 |
+
+All configurations solved 50/50. The best configuration improves mean quality but does not reach the 2% / 5% target. The sparse supplements add 269.57 MB (6666) and 272.07 MB (6666b) of compressed disk storage, in addition to the base tables. The measured one-million-move incremental lookup time was 0.129 s without and 0.278 s with zero-aware lookup, before the block directory optimization. The new block lookup passed an independent local 4-tile test over 6,375,600 abstract states; its 6-tile performance is being evaluated on the external suite.
+
+[Summary CSV](benchmarks/zero_aware_summary.csv) · [Per-case lengths](benchmarks/zero_aware_full.csv)
 
 ### Optimization ablation (local diagnostic pilot)
 

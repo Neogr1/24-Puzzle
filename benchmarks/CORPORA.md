@@ -2,7 +2,7 @@
 
 | Corpus | Cases | Reference mean | Use |
 | --- | ---: | ---: | --- |
-| Korf50 | 50 | 102.06 | Development / tuning |
+| Korf50 | 50 | 100.78 | Development / tuning |
 | DeepCubeA holdout | 100 | 88.47 | Initial external evaluation |
 | DeepCubeA reserve | 396 | 89.65 | Additional independent evaluation |
 | DeepCubeA full | 496 | 89.41 | Reproduction of public test set |

@@ -66,6 +66,25 @@ Grouped 500만은 기존 평균 2% / P95 5% 마일스톤을 달성했으며 실�
 
 신규 최종 목표: 공개 참조 코퍼스 기준 자체 솔버 100% 해결, 최적 길이 일치 ≥99%, 평균 초과 이동 ≤0.02회, 최대 초과 ≤2회, 평균 탐색 ≤5초. 중간 경쟁 목표는 ≥97%, ≤0.08회, ≤4회, ≤10초입니다. [벤치마크 프로토콜 v2](benchmarks/PROTOCOL_V2.md)는 DeepCubeA 논문 비교, 평가 데이터 역할, 측정 조건을 정의합니다. 현재 모델을 공개 496개 전체, 자체 균일 무작위 100개, Korf50 시간별 품질 곡선에서 측정합니다.
 
+### Frontier 보존 실험 결과
+
+[실험 #47665479559](https://github.com/Neogr1/24-Puzzle/actions/runs/47665479559), 320회 전체 해결 및 경로 검증. Korf50 10초 / 500만 레코드.
+
+| 구성 | 평균 오차 | P95 | 평균 확장 노드 | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Grouped 기준선 | 1.993% | 4.35% | 8,326,330 | 965.86 |
+| Fingerprint | 1.955% | 4.44% | 8,795,228 | 963.70 |
+| Reclaim | 2.118% | 5.50% | 7,843,360 | 979.91 |
+| 결합 | 2.116% | 5.71% | 8,860,647 | 979.75 |
+
+Reclaim은 재시작 122 → 61회로 감소했지만 해 품질은 악화되었습니다. Fingerprint는 후속 후보이며 이전 Grouped 평균 1.910% 기록을 추천으로 유지합니다. [CSV](benchmarks/reclaim_summary.csv).
+
+### 목표 지향 역방향 Frontier (실험)
+
+`--reverse-percent 10`, `--reverse-percent 20`은 단일 CPU 탐색 시간과 레코드 예산의 일부를 목표 상태에서 입력 방향으로 진행하는 역방향 Weighted Search에 할당합니다. 임의 목표용 Manhattan/LIS를 사용하고 남은 시간 및 레코드로 정방향 PDB 탐색을 진행합니다. 동일한 전체 상태를 발견하면 저장된 유효 접미 경로를 결합합니다. 역방향 경로는 최적임을 가정하지 않으므로 만남만으로 정방향 상태를 제거하지 않으며 기존 정방향 허용적 하한을 유지합니다. 동시 MM/NBS나 최적 양방향 탐색과 구분되는 비대칭 2단계 실험입니다. [240회 비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-reverse.yml)는 만남 횟수, 역방향 노드·시간 및 해 품질을 기록하고 모드 순서를 교차 배치하며 CPU affinity 및 동일 총 예산을 사용합니다.
+
+Quality-v2 기준선 Workflow의 Bash 샤드 시작 위치/개수 동시 선언 오류를 수정했습니다. 최초 불완전 실행은 유효한 평가로 사용하지 않습니다.
+
 ### Frontier 보존 및 Fingerprint Index (실험)
 
 `--reclaim-open`은 레코드 한도에서 개선 가능성이 남은 모든 OPEN과 부모 경로를 보존하면서 불필요한 중복 검사 레코드를 회수합니다. 20% 이상 회수하지 못하면 기존 재시작으로 돌아갑니다. best-g, Grouped OPEN 및 하한 Bucket을 재구성하고 최선 해와 하한을 유지합니다. `--fingerprint-index`는 32bit 슬롯의 상위 9bit에 해시 태그를 저장해 불필요한 상태 비교를 줄이며, 태그 일치 시 전체 상태를 확인합니다. Compact Index 및 8,388,607개 이하 레코드에서 사용할 수 있습니다. Korf50/Stress30 500만·10초에서 각각 및 결합 효과, RSS, 재시작 및 회수량을 비교합니다. [Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-reclaim.yml)

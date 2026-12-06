@@ -39,7 +39,10 @@ jobs:
           common=(--pdb 6666 --nodes 5000000 --adaptive --compact --portfolio --packed-pdb --zero-aware --zero-direct --lazy-partitions --fast-state --bucket-lower --fast-lines --grouped-open)
           run_suite() {
             local suite=$1 n=$2 budget=$3
-            local begin=$((shard*n/20)) count=$(((shard+1)*n/20-begin))
+            local begin=$((shard*n/20))
+            local count=$(((shard+1)*n/20-begin))
+            test "$count" -gt 0 && test "$((begin+count))" -le "$n"
+            test "$count" -le "$(((n+19)/20))"
             local out="results/${suite}_${budget}s"
             mkdir -p "$out"
             /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "$out/champion_$shard.time" taskset -c "$cpu" ./build/puzzle24 bench "${common[@]}" --seconds "$budget" --corpus "benchmarks/$suite.txt" --offset "$begin" --count "$count" > "$out/champion_$shard.csv"

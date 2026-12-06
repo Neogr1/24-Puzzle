@@ -66,6 +66,25 @@ Grouped 5M meets the former 2% / 5% milestone and becomes the recommended histor
 
 New final objective: independently developed solver with >=99% exact length, <=0.02 mean extra moves, <=2 worst extra moves, <=5 s mean search and 100% coverage on the public reference corpus. Competitive milestone: >=97%, <=0.08 mean extra, <=4 worst extra, <=10 s. See [benchmark protocol v2](benchmarks/PROTOCOL_V2.md) for historical DeepCubeA comparison, fixed corpus roles and measurement rules. The current champion is being measured on the full 496-case reference, new OwnUniform100 and Korf50 time curve.
 
+### Frontier retention results
+
+[Run 47665479559](https://github.com/Neogr1/24-Puzzle/actions/runs/47665479559), all 320 paths replay-validated. Korf50, 10 s / 5M records.
+
+| Mode | Mean error | P95 | Mean expansions | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Grouped baseline | 1.993% | 4.35% | 8,326,330 | 965.86 |
+| Fingerprint | 1.955% | 4.44% | 8,795,228 | 963.70 |
+| Reclaim | 2.118% | 5.50% | 7,843,360 | 979.91 |
+| Combined | 2.116% | 5.71% | 8,860,647 | 979.75 |
+
+Reclaim reduced restarts from 122 to 61 but did not improve path quality. Fingerprint is promising but the earlier grouped 1.910% record remains the recommendation. [CSV](benchmarks/reclaim_summary.csv).
+
+### Target-directed reverse frontier (experimental)
+
+`--reverse-percent 10` or `--reverse-percent 20` reserves a fraction of the single-thread wall-clock budget and record cap for a reverse weighted search from the goal toward the input, using target-specific Manhattan and LIS line conflict. Forward PDB search uses the remaining budget and record capacity and joins exact full-state matches to stored feasible suffixes. A match does not prove the suffix optimal and never closes the forward node solely because a match was found. The ordinary forward admissible lower bound is preserved. This is an asymmetric two-phase bidirectional pilot, not simultaneous MM/NBS or an exact bidirectional algorithm. [Paired 240-search benchmark](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-reverse.yml) records meetings, reverse nodes/time and total quality. Counterbalanced mode order, CPU affinity, equal total record/time budgets.
+
+The full quality-v2 baseline workflow was corrected to compute shard offsets before counts (Bash local assignment evaluation); the original incomplete run is not a valid result.
+
 ### Frontier retention and fingerprint index (experimental)
 
 `--reclaim-open` retains all improving live OPEN records and their immutable ancestor chains at the record cap, forgetting only unneeded duplicate-table entries. A compaction must recover at least 20% of records or the original restart is used. Rebuild best-g, grouped OPEN and lower buckets; preserve the incumbent and certified lower bound. `--fingerprint-index` stores a 9-bit hash tag in the unused upper bits of a 32-bit slot and still verifies full key equality on tag matches. It is limited to compact indices with <=8,388,607 records. Compare each option and their combination at 5M/10 s on Korf50 and Stress30, with RSS, restart and reclaimed-record counters. [Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-reclaim.yml).

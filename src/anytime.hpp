@@ -2,6 +2,7 @@
 #include "incremental.hpp"
 #include "perimeter.hpp"
 #include "grouped_open.hpp"
+#include "reverse_frontier.hpp"
 #include <chrono>
 #include <cmath>
 #include <limits>
@@ -28,6 +29,7 @@ class AnytimeWorkspace {
     bool compact;
     unsigned move_offset;
     const Perimeter* perimeter;
+    const ReverseFrontier* reverse_frontier;
     bool fast_state, bucket_lower, grouped_open, fingerprint_index;
     static constexpr uint32_t ID_MASK=(1u<<23)-1;
     std::vector<uint32_t> f_counts;
@@ -109,8 +111,8 @@ class AnytimeWorkspace {
     }
 public:
     enum class Stop { goal, deadline, capacity, exhausted };
-    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false):
-        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),fingerprint_index(fingerprint),evaluator(h) {
+    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false,const ReverseFrontier* reverse=nullptr):
+        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),reverse_frontier(reverse),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),fingerprint_index(fingerprint),evaluator(h) {
         if(fingerprint_index&&(!compact||cap>ID_MASK))throw std::invalid_argument("fingerprint index requires compact index and <=8388607 records");
         records.reserve(std::min<size_t>(cap,1000000));
         if(compact){size_t n=1;while(n<cap+cap/2+1)n*=2;slots.assign(n,NONE);}
@@ -213,6 +215,17 @@ public:
             uint32_t id=open_top();
             Record r=records[id];
             if(r.g+r.h>=static_cast<uint32_t>(upper)){open_pop();close(id);continue;}
+            // A reverse meeting gives only a feasible suffix. Keep this node
+            // OPEN: unlike an exact perimeter, the suffix cannot justify pruning.
+            if(reverse_frontier&&unsigned(r.h)<=reverse_frontier->depth_bound()){
+                int d=reverse_frontier->distance(r.key);
+                if(d>=0&&size_t(r.g)+d<size_t(upper)){
+                    auto p=path(id)+reverse_frontier->suffix(r.key);
+                    if(p.size()!=size_t(r.g)+d||!replay(start,p))throw std::logic_error("invalid bidirectional meeting");
+                    result.path=std::move(p);result.found=true;++result.meetings;
+                    return Stop::goal;
+                }
+            }
             // An exact suffix closes this record safely: every continuation
             // through it is at least as long as g + exact distance.
             // A later lower-g arrival still reopens the state.
@@ -258,7 +271,7 @@ public:
                 }
                 std::swap(b[z],b[p]);
             }
-            result.peak_nodes=std::max(result.peak_nodes,records.size());
+            result.peak_nodes=std::max(result.peak_nodes,records.size()+(reverse_frontier?reverse_frontier->size():0));
         }
     }
 };

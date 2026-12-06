@@ -13,8 +13,8 @@
 #include <functional>
 namespace p24 {
 using Clock=std::chrono::steady_clock;
-struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;uint64_t reclaimed=0,reclaims=0,restarts=0;};
-struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;bool grouped_open=false;bool fingerprint_index=false;bool reclaim_open=false;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
+struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;uint64_t reclaimed=0,reclaims=0,restarts=0,reverse_expanded=0,meetings=0;double reverse_seconds=0;size_t reverse_records=0;};
+struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;bool grouped_open=false;bool fingerprint_index=false;bool reclaim_open=false;int reverse_percent=0;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
 struct Node {Key key;uint32_t parent;uint16_t g,h;uint8_t move;};
 struct Item {double f;uint16_t h;uint32_t id;bool operator<(const Item& o)const{return f!=o.f?f>o.f:(h!=o.h?h>o.h:id<o.id);}};
 struct Phase {bool exhausted=false;int lower=0;};
@@ -83,6 +83,15 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
   std::unique_ptr<AnytimeWorkspace> workspace;
   std::unique_ptr<Perimeter> tail;
   if(o.perimeter_depth)tail=std::make_unique<Perimeter>(o.perimeter_depth);
+  std::unique_ptr<ReverseFrontier> reverse;
+  size_t forward_cap=o.nodes;
+  if(o.reverse_percent&&o.nodes>=100&&h(b)>0){
+   size_t reserve=std::max<size_t>(5,o.nodes*size_t(o.reverse_percent)/100);
+   auto reverse_end=t+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(o.seconds*o.reverse_percent/100.0));
+   reverse=std::make_unique<ReverseFrontier>(b,reserve,reverse_end);
+   forward_cap-=reverse->size();r.reverse_records=reverse->size();r.reverse_expanded=reverse->expanded();r.expanded+=r.reverse_expanded;r.reverse_seconds=reverse->elapsed();r.peak_nodes=r.reverse_records;
+   if(reverse->distance(pack(b))>=0){r.path=reverse->suffix(pack(b));r.found=true;++r.meetings;if(int(r.path.size())==r.lower){r.optimal=true;r.seconds=std::chrono::duration<double>(Clock::now()-t).count();return r;}}
+  }
   double weight=2.2;
   auto search_end=o.refine?t+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(o.seconds*0.85)):end;
   unsigned stalls=0, quality_stalls=0, attempts=0, generation=0;
@@ -95,7 +104,7 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
    // Control intervals and smoothed weights limit heap rebuild overhead.
    double interval=std::min(remaining,std::clamp(o.seconds*(r.found?0.13:0.08),0.08,1.5));
    auto stop=now+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(interval));
-   if(!workspace){workspace=std::make_unique<AnytimeWorkspace>(b,h,o.nodes,o.incremental,o.compact,o.portfolio?generation%4:0,tail.get(),o.fast_state,o.bucket_lower,o.grouped_open,o.fingerprint_index);++generation;}
+   if(!workspace){workspace=std::make_unique<AnytimeWorkspace>(b,h,forward_cap,o.incremental,o.compact,o.portfolio?generation%4:0,tail.get(),o.fast_state,o.bucket_lower,o.grouped_open,o.fingerprint_index,reverse.get());++generation;}
    // Preserve the initial weighted search; use a tighter, incumbent-relative
    // ranking after the first solution. All puzzle solutions have equal parity.
    bool potential=r.found&&(o.potential_mode==1||(o.potential_mode==2&&(quality_stalls/2)%2==0));

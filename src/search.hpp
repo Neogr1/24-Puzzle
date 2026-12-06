@@ -50,7 +50,7 @@ inline Phase weighted(const Board& start,const Heuristic& h,double w,Clock::time
    if(!best.found||path.size()<best.path.size()){best.path=path;best.found=true;}
    complete=false;break;
   }
-  best.expanded++;int z=blank(b);if(incremental)inc.reset(b);for(int m=0;m<4;m++){
+  best.expanded++;if(progress_enabled&&(best.expanded&32767)==0)search_progress(best.expanded,best.lower,best.found?int(best.path.size()):-1,best.peak_nodes);int z=blank(b);if(incremental)inc.reset(b);for(int m=0;m<4;m++){
    if(n.move!=255&&m==(n.move^1))continue;
    int p=neighbor(z,m);if(p<0)continue;int tile=b[p];std::swap(b[z],b[p]);Key k=pack(b);int g=n.g+1;auto it=index.find(k);
    if(it==index.end()||nodes[it->second].g>g){int hv=incremental?inc.after(b,tile,p,z):h(b);if(!best.found||size_t(g+hv)<best.path.size())add(k,id,g,hv,m);}
@@ -67,7 +67,7 @@ inline Result ida(const Board& start,const Heuristic& h,const Options& o){
   std::function<bool(int,int,int)> dfs=[&](int z,int prev,int g){
    if((r.expanded&255)==0&&Clock::now()>=deadline){timeout=true;return false;}int hv=o.incremental?inc.value():h(b),f=g+int(std::floor(w*hv));if(f>bound){next=std::min(next,f);return false;}
    if(hv==0&&b==goal()){r.path=path;r.found=true;return true;}
-   auto k=pack(b);auto it=tt.find(k);if(it!=tt.end()&&it->second<=g)return false;if(tt.size()<o.nodes||it!=tt.end())tt[k]=g;r.peak_nodes=std::max(r.peak_nodes,tt.size());r.expanded++;
+   auto k=pack(b);auto it=tt.find(k);if(it!=tt.end()&&it->second<=g)return false;if(tt.size()<o.nodes||it!=tt.end())tt[k]=g;r.peak_nodes=std::max(r.peak_nodes,tt.size());r.expanded++;if(progress_enabled&&(r.expanded&32767)==0)search_progress(r.expanded,r.lower,r.found?int(r.path.size()):-1,r.peak_nodes);
    for(int m=0;m<4;m++){if(prev>=0&&m==(prev^1))continue;int q=neighbor(z,m);if(q<0)continue;int tile=b[q];std::swap(b[z],b[q]);if(o.incremental)inc.move(b,tile,q,z);path+=LABEL[m];bool ok=dfs(q,m,g+1);path.pop_back();std::swap(b[z],b[q]);if(o.incremental)inc.move(b,tile,z,q);if(ok)return true;if(timeout)return false;}return false;};
   if(dfs(blank(b),-1,0)){if(w==1){r.optimal=true;r.lower=r.path.size();}break;}if(timeout||next==INT_MAX)break;if(w==1)r.lower=next;bound=next;
  }
@@ -111,6 +111,7 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
    }
    int upper=r.found?int(r.path.size()):INT_MAX;
    int lb=workspace->lower(upper);if(lb!=INT_MAX)r.lower=std::max(r.lower,lb);
+   if(progress_enabled)search_progress(r.expanded,r.lower,r.found?int(r.path.size()):-1,r.peak_nodes);
    if(r.found&&r.lower>upper)throw std::logic_error("incumbent below certified lower bound");
    if(r.found&&r.lower==upper){r.optimal=true;break;}
    if(status==AnytimeWorkspace::Stop::exhausted)break;
@@ -173,6 +174,7 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
  for(size_t i=0;i<weights.size();i++){
   auto now=Clock::now();if(now>=end)break;auto stop=i+1==weights.size()?end:now+(end-now)/int(weights.size()-i);
   auto phase=weighted(b,h,weights[i],stop,o.nodes,r,o.focal,o.model,o.incremental);r.lower=std::max(r.lower,phase.lower);
+  if(progress_enabled)search_progress(r.expanded,r.lower,r.found?int(r.path.size()):-1,r.peak_nodes);
   if(r.found&&r.lower>=int(r.path.size())){r.optimal=true;r.lower=r.path.size();break;}
   if(phase.exhausted&&r.found){r.optimal=true;r.lower=r.path.size();break;}
  }

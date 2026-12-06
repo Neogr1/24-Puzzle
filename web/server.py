@@ -7,6 +7,8 @@ import math
 import os
 from pathlib import Path
 import subprocess
+import tempfile
+from collections import deque
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -51,9 +53,55 @@ class App:
         self.solver=str(solver.resolve())
         self.db=db.resolve()
         self.busy=threading.Lock()
-        self.status={"state":"idle","message":""}
+        self.status={"state":"idle","phase":"idle","step":"","detail":"","metrics":{},"timings":{}}
+        self.status_lock=threading.Lock()
+        self.started=self.phase_started=self.step_started=time.monotonic()
         self.benchmarks=catalog()
         self.recommended=recommend(self.benchmarks)
+    def start_status(self,state,phase,detail,total=0):
+        now=time.monotonic()
+        with self.status_lock:
+            self.started=self.phase_started=self.step_started=now
+            self.status={"state":state,"phase":phase,"step":"starting","detail":detail,
+                         "metrics":{},"timings":{},"groups_done":0,"groups_total":total}
+    def update_status(self,phase,step,detail="",metrics=None):
+        now=time.monotonic()
+        with self.status_lock:
+            s=self.status
+            if phase!=s["phase"]:
+                s["timings"][s["phase"]]=s["timings"].get(s["phase"],0)+now-self.phase_started
+                self.phase_started=self.step_started=now
+                s["metrics"]={}
+            if step!=s["step"] or (detail and detail!=s["detail"]):
+                self.step_started=now
+                if phase=="preparing":s["metrics"]={}
+            s["phase"]=phase;s["step"]=step
+            if detail:s["detail"]=detail
+            if phase in ("searching","finalizing"):s["detail"]=""
+            if metrics:s["metrics"].update(metrics)
+            if phase=="loading" and step=="group_done":s["groups_done"]+=1
+    def complete_group(self):
+        with self.status_lock:self.status["groups_done"]+=1
+    def finish_status(self,success):
+        now=time.monotonic()
+        with self.status_lock:
+            s=self.status
+            if s["state"] in ("preparing","solving"):
+                s["timings"][s["phase"]]=s["timings"].get(s["phase"],0)+now-self.phase_started
+                s["state"]="done" if success else "failed"
+                s["elapsed"]=now-self.started
+                s["phase_elapsed"]=now-self.phase_started
+                s["step_elapsed"]=now-self.step_started
+    def snapshot(self):
+        now=time.monotonic()
+        with self.status_lock:
+            s=dict(self.status)
+            s["metrics"]=dict(s["metrics"]);s["timings"]=dict(s["timings"])
+            if s["state"] in ("preparing","solving"):
+                s["elapsed"]=now-self.started;s["phase_elapsed"]=now-self.phase_started
+                s["step_elapsed"]=now-self.step_started
+                s["timings"][s["phase"]]=s["timings"].get(s["phase"],0)+s["phase_elapsed"]
+            return s
     def missing(self,profile):
         _,parts,flags=PROFILES[profile]
         zero="--zero-aware" in flags
@@ -65,24 +113,53 @@ class App:
                     absent.append((p,i,zero))
         return absent
     def config(self):
-        return {"profiles":[{"id":p,"label":v[0],"ready":not self.missing(p),"missing":len(self.missing(p))} for p,v in PROFILES.items()],"status":self.status,"benchmarks":self.benchmarks,"recommended":self.recommended}
+        return {"profiles":[{"id":p,"label":v[0],"ready":not self.missing(p),"missing":len(self.missing(p))} for p,v in PROFILES.items()],"status":self.snapshot(),"benchmarks":self.benchmarks,"recommended":self.recommended}
     def invoke(self,args,timeout,input=None):
-        p=subprocess.run([self.solver,*args],cwd=ROOT,input=input,text=True,encoding="utf-8",capture_output=True,timeout=timeout)
-        if p.returncode: raise RuntimeError((p.stderr or p.stdout or "Solver failed")[-1200:])
-        return p.stdout
+        # stdout is the stable CLI result protocol; stderr carries live progress.
+        errors=deque(maxlen=20)
+        with tempfile.TemporaryFile(mode="w+t",encoding="utf-8") as output:
+            with subprocess.Popen([self.solver,*args,"--progress"],cwd=ROOT,
+                    stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,
+                    stdout=output,stderr=subprocess.PIPE,text=True,encoding="utf-8",errors="replace") as p:
+                def read_progress():
+                    for line in p.stderr:
+                        if not line.startswith("P24_PROGRESS\t"):
+                            errors.append(line);continue
+                        try:
+                            _,phase,step,detail,*values=line.rstrip("\r\n").split("\t")
+                            metrics={k:int(v) for k,v in (item.split("=",1) for item in values)}
+                            self.update_status(phase,step,detail,metrics)
+                        except (ValueError,TypeError):
+                            errors.append(line)
+                reader=threading.Thread(target=read_progress,daemon=True);reader.start()
+                try:
+                    if input is not None:
+                        p.stdin.write(input);p.stdin.close()
+                    p.wait(timeout=timeout)
+                except BaseException:
+                    p.kill();p.wait();raise
+                finally:reader.join()
+                output.seek(0);result=output.read()
+                if p.returncode:raise RuntimeError(("".join(errors) or result or "Solver failed")[-1200:])
+                return result
     def prepare(self,profile):
         if not self.busy.acquire(blocking=False): raise BlockingIOError("Solver is busy")
+        success=False
         try:
             missing=self.missing(profile)
+            self.start_status("preparing","preparing",PROFILES[profile][0],len(missing))
             for i,(p,g,zero) in enumerate(missing,1):
-                self.status={"state":"preparing","message":f"{p}: group {g+1} ({i}/{len(missing)})"}
+                self.update_status("preparing","starting",f"{p} / {GROUPS[p][g]}")
                 args=["generate","--root",str(self.db),"--pdb",p,"--group",str(g)]
                 if zero:args.append("--zero-aware")
                 self.invoke(args,1800)
+                self.complete_group()
             if self.missing(profile):raise RuntimeError("PDB generation incomplete")
-            return {"ready":True}
+            success=True
+            self.finish_status(True)
+            return {"ready":True,"progress":self.snapshot()}
         finally:
-            self.status={"state":"idle","message":""};self.busy.release()
+            self.finish_status(success);self.busy.release()
     def solve(self,data):
         b=data.get("board")
         if not valid_board(b):raise ValueError("Board must be a solvable permutation of 0..24 (24 = blank)")
@@ -94,10 +171,11 @@ class App:
         strategy=data.get("strategy",self.recommended["strategy"] if "profile" not in data else "adaptive")
         if strategy not in ("adaptive","portfolio","stitch","perimeter","hybrid","fast","buckets","fastbuckets","lines","fastall","optimal","ida"):raise ValueError("Unknown search strategy")
         if not self.busy.acquire(blocking=False):raise BlockingIOError("Solver is busy")
+        success=False
         try:
             if self.missing(profile):raise ValueError("Generate the selected PDBs first")
-            self.status={"state":"solving","message":PROFILES[profile][0]}
             _,parts,flags=PROFILES[profile]
+            self.start_status("solving","loading",PROFILES[profile][0],sum(len(GROUPS[p]) for p in parts))
             args=["solve","--root",str(self.db),"--seconds",str(seconds),"--nodes",str(nodes),*flags]
             if parts:args+=["--pdb",",".join(parts)]
             if strategy not in ("optimal","ida"):
@@ -119,9 +197,12 @@ class App:
             result={k:int(r[k]) for k in ("lower","length","expanded","peak_nodes")}
             result.update(found=r["found"]=="1",optimal=r["optimal"]=="1",seconds=float(r["seconds"]),wall_seconds=wall,profile=profile,strategy=strategy,path=lines[1] if len(lines)>1 else "")
             if result["found"] and (len(result["path"])!=result["length"] or not replay(b,result["path"])):raise RuntimeError("Solution replay failed")
+            success=True
+            self.finish_status(True)
+            result["progress"]=self.snapshot()
             return result
         finally:
-            self.status={"state":"idle","message":""};self.busy.release()
+            self.finish_status(success);self.busy.release()
 
 class Handler(BaseHTTPRequestHandler):
     server_version="Puzzle24"
@@ -150,6 +231,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed_host():return self.json(403,{"error":"Localhost or private IPv4 address required"})
         path=urlsplit(self.path).path
         if path=="/api/config":return self.json(200,self.server.app.config())
+        if path=="/api/status":return self.json(200,self.server.app.snapshot())
         if path.startswith("/api/cases/"):
             name=path.rsplit("/",1)[-1]
             if name not in DATASETS:return self.json(404,{"error":"Unknown dataset"})

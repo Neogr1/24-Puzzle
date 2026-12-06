@@ -67,12 +67,16 @@ def main():
     for profile,strategy in [("light","adaptive"),("balanced","portfolio"),("balanced","hybrid"),("balanced","stitch"),("balanced","perimeter"),("balanced","fast"),("balanced","buckets"),("balanced","fastbuckets"),("balanced","lines"),("balanced","fastall"),("balanced","optimal"),("balanced","ida")]:
         r=post("/api/solve",dict(board=b,profile=profile,strategy=strategy,seconds=2,nodes=300000))
         assert r["found"] and r["optimal"] and r["length"]==1 and r["path"]=="R",r
+        progress=r["progress"];assert progress["state"]=="done" and progress["phase"]=="finalizing"
+        assert progress["groups_done"]==progress["groups_total"] and progress["metrics"]["incumbent"]==1
+        assert "loading" in progress["timings"] and "searching" in progress["timings"] and "finalizing" in progress["timings"]
+        assert json.loads(get("/api/status"))["state"]=="done"
     r=post("/api/solve",dict(board=list(range(25)),profile="light",seconds=1,nodes=1000))
     assert r["found"] and r["optimal"] and r["length"]==0 and r["path"]==""
     b[0],b[1]=b[1],b[0]
     assert "error" in post("/api/solve",dict(board=b),400)
     assert "error" in post("/api/prepare",dict(profile="unknown"),400)
-    assert post("/api/prepare",dict(profile="balanced"))["ready"]
+    prepared=post("/api/prepare",dict(profile="balanced"));assert prepared["ready"] and prepared["progress"]["state"]=="done"
     check_lan()
     print("PASS: static UI, datasets, native search modes and benchmark catalog, parity, profile validation")
 if __name__=="__main__":main()

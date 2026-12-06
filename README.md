@@ -20,6 +20,10 @@ Native alternative: build the C++ binary as below, then `python web/server.py --
 
 The UI accepts 1–24 with 0 as blank, or the CLI convention. It supports random solvable boards, legal tile moves, Korf50 / DeepCubeA100 cases, solver profiles, time/record budgets, path playback and same-session result comparisons. Each request runs the native solver; PDB loading and process startup are included in the separate wall-clock metric. The native server binds to localhost by default; Docker Compose publishes the service on all IPv4 interfaces. No cloud service or trained model is required.
 
+### Live progress and playback
+
+The web runner reports native PDB generation layers, completed groups, file loading, runtime index construction, search time budget, expanded nodes, current incumbent and certified lower bound. PDB rank coverage is not a total completion percentage for zero-aware generation. Loading, search and verification times are displayed separately. The five-move path groups can be clicked to seek to a move; Restore returns to the original board without discarding the solution. Progress is opt-in via `--progress` on stderr; the native stdout format is unchanged.
+
 ### LAN access (Windows, Linux, macOS)
 
 Update and recreate the web container:

@@ -1,5 +1,6 @@
 #pragma once
 #include "puzzle.hpp"
+#include "progress.hpp"
 #include "zero_direct.hpp"
 #include <filesystem>
 #include <fstream>
@@ -64,7 +65,8 @@ struct ZeroAware {
         if(gzclose(f)!=Z_OK)throw std::runtime_error("zero-aware close failed");
         std::filesystem::rename(tmp,path);
     }
-    static ZeroAware read(const std::filesystem::path& path,size_t n,const std::vector<int>& tiles){
+    static ZeroAware read(const std::filesystem::path& path,size_t n,const std::vector<int>& tiles,bool loading=false){
+        if(loading)progress("loading","zero_read");
         gzFile f=gzopen(path.string().c_str(),"rb");
         if(!f)throw std::runtime_error("missing zero-aware file: "+path.string());
         ZeroAware z;
@@ -79,6 +81,7 @@ struct ZeroAware {
             unsigned char tail;if(gzread(f,&tail,1)!=0||!std::is_sorted(z.records.begin(),z.records.end()))throw std::runtime_error("bad zero-aware payload");
         }catch(...){gzclose(f);throw;}
         if(gzclose(f)!=Z_OK)throw std::runtime_error("bad zero-aware gzip");
+        if(loading)progress("loading","zero_index");
         z.index(n);return z;
     }
 };

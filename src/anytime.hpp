@@ -174,6 +174,7 @@ public:
             if(records.size()+4>cap)return Stop::capacity;
             weighted_open.pop();close(id);
             ++result.expanded;
+            if(progress_enabled&&(result.expanded&32767)==0)search_progress(result.expanded,result.lower,result.found?int(result.path.size()):-1,result.peak_nodes);
             int z=fast_state?r.blank_pos:blank(b);bool reset_done=false;if(incremental&&!fast_state){evaluator.reset(b);reset_done=true;}
             for(int i=0;i<4;++i){
                 int m=(i+move_offset)%4;

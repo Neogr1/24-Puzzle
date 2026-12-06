@@ -1,5 +1,6 @@
 #pragma once
 #include "puzzle.hpp"
+#include "progress.hpp"
 #include "rank_six.hpp"
 #include "zero_aware.hpp"
 #include <filesystem>
@@ -9,6 +10,7 @@
 namespace p24 {
 namespace fs=std::filesystem;
 inline std::vector<uint8_t> read_pdb(const fs::path& p,size_t n,const std::vector<int>& tiles,bool force_archive=false){
+ progress("loading","base_read");
  std::vector<uint8_t> d(n);
  if(!force_archive&&fs::exists(p)){std::ifstream in(p,std::ios::binary);if(!in.read(reinterpret_cast<char*>(d.data()),n)||in.peek()!=EOF)throw std::runtime_error("bad PDB length: "+p.string());}
  else {
@@ -23,6 +25,7 @@ inline std::vector<uint8_t> read_pdb(const fs::path& p,size_t n,const std::vecto
    size_t stride=(n+7)/8;if(count!=n||t>1||layout>2||w<1||w>8||(layout==0&&w!=8))throw std::runtime_error("invalid PDB dimensions");
    size_t payload=layout==0?n:layout==1?(n*w+7)/8:stride*w;if(bytes.size()!=12+payload)throw std::runtime_error("bad PDB payload size");
    auto value=[&](size_t i){if(layout==0)return int(bytes[12+i]);if(layout==2){int v=0;for(int b=0;b<w;b++)v|=((bytes[12+b*stride+i/8]>>(i%8))&1)<<b;return v;}size_t bit=i*w,off=12+bit/8;int shift=bit%8,v=bytes[off]>>shift;if(shift+w>8)v|=int(bytes[off+1])<<(8-shift);return v&((1<<w)-1);};
+   progress("loading","base_decode");
    if(!t){for(size_t i=0;i<n;i++)d[i]=value(i);}
    else {size_t i=0;auto visit=[&](auto&& self,size_t depth,uint32_t used,int md_sum)->void{if(depth==tiles.size()){int v=md_sum+2*value(i);if(v>=255)throw std::runtime_error("invalid reconstructed distance");d[i++]=v;return;}for(int pos=0;pos<N;pos++)if(!(used&(1u<<pos)))self(self,depth+1,used|(1u<<pos),md_sum+md(pos,tiles[depth]));};visit(visit,0,0,0);if(i!=n)throw std::runtime_error("bad PDB rank count");}
   }
@@ -49,9 +52,10 @@ struct Pdb {
  std::vector<std::vector<int>> groups;std::vector<std::vector<uint8_t>> tables;std::vector<bool> residual;bool packed_mode,zero_mode;int rank_mode;
  std::vector<ZeroAware> zero_tables;
  Pdb(const std::string& name,const fs::path& root,bool packed=false,bool zero=false,bool direct=false,int ranking=0):packed_mode(packed),zero_mode(zero),rank_mode(ranking){
-    groups=partition(name);for(auto& g:groups){auto p=root/name/(group_name(g)+".bin");auto d=read_pdb(p,entries(g.size()),g);U64 id=0;for(int t:g)id=(id<<5)|t;if(d[rank(id,g.size())]!=0)throw std::runtime_error("bad goal PDB value");
-      if(zero_mode){auto z=ZeroAware::read(p.string()+".zero.gz",d.size(),g);int base=z.lookup(rank(id,g.size()),BLANK,0);if(base!=0)throw std::runtime_error("bad zero-aware goal value");if(direct)z.enable_direct(d);zero_tables.push_back(std::move(z));}
-      auto encoded=packed?pack_residual(d,g):std::vector<uint8_t>{};residual.push_back(!encoded.empty());tables.push_back(encoded.empty()?std::move(d):std::move(encoded));}
+    groups=partition(name);for(auto& g:groups){if(progress_enabled)progress_group=name+" / "+group_name(g);auto p=root/name/(group_name(g)+".bin");auto d=read_pdb(p,entries(g.size()),g);U64 id=0;for(int t:g)id=(id<<5)|t;if(d[rank(id,g.size())]!=0)throw std::runtime_error("bad goal PDB value");
+      if(zero_mode){auto z=ZeroAware::read(p.string()+".zero.gz",d.size(),g,true);int base=z.lookup(rank(id,g.size()),BLANK,0);if(base!=0)throw std::runtime_error("bad zero-aware goal value");if(direct){progress("loading","direct_index");z.enable_direct(d);}zero_tables.push_back(std::move(z));}
+      if(packed)progress("loading","pack_residual");
+      auto encoded=packed?pack_residual(d,g):std::vector<uint8_t>{};residual.push_back(!encoded.empty());tables.push_back(encoded.empty()?std::move(d):std::move(encoded));progress("loading","group_done");}
  }
  int lookup(size_t g,U64 id,int distance,int blank=BLANK)const{
     size_t i=rank_selected(id,groups[g].size(),rank_mode);const auto& table=tables[g];int base;
@@ -63,13 +67,15 @@ struct Pdb {
 struct Heuristic {std::vector<Pdb> pdbs;bool symmetry=true,lazy_partitions=false,fast_lines=false;int operator()(const Board& b)const{int h=line_conflict(b);if(pdbs.empty())return h;Board pos{},tr{};for(int i=0;i<N;i++){pos[b[i]]=i;tr[transpose(b[i])]=transpose(i);}for(auto& p:pdbs){h=std::max(h,p.eval(pos));if(symmetry)h=std::max(h,p.eval(tr));}return h;}};
 inline std::vector<uint8_t> generate(const std::vector<int>& group,ZeroAware* extra=nullptr){
  if(extra)*extra=ZeroAware{};
+ progress("preparing","allocate");
  const int k=group.size();const uint32_t full=(1u<<N)-1;const size_t n=entries(k);uint32_t adj[N]{};for(int p=0;p<N;p++)for(int m=0;m<4;m++){int q=neighbor(p,m);if(q>=0)adj[p]|=1u<<q;}
  auto comp=[&](uint32_t free,uint32_t seed){uint32_t reached=seed,pending=seed;while(pending){int p=std::countr_zero(pending);pending&=pending-1;uint32_t add=adj[p]&free&~reached;reached|=add;pending|=add;}return reached;};
  std::vector<uint8_t> dist(n,255);std::vector<uint32_t> seen(n,0);U64 goal_id=0;uint32_t occ=0;for(int t:group){goal_id=(goal_id<<5)|t;occ|=1u<<t;}uint32_t c=comp(full^occ,1u<<BLANK),r=rank(goal_id,k);dist[r]=0;seen[r]=c;
  const int bits=5*k;const U64 mask=(U64(1)<<bits)-1;std::vector<U64> cur{(U64(c)<<bits)|goal_id},next;size_t filled=1;int depth=0;
- while(!cur.empty()&&(extra||filled<n)){if(depth>=253)throw std::runtime_error("PDB distance overflow");next.clear();for(U64 state:cur){U64 id=state&mask;uint32_t blanks=state>>bits;unsigned p[6];uint32_t occupied=0;for(int i=0;i<k;i++){p[i]=(id>>(5*i))&31;occupied|=1u<<p[i];}for(int i=0;i<k;i++){unsigned from=p[i];uint32_t dst=adj[from]&blanks;while(dst){unsigned to=std::countr_zero(dst);dst&=dst-1;U64 moved=(id&~(U64(31)<<(5*i)))|(U64(to)<<(5*i));uint32_t index=rank(moved,k);if(seen[index]&(1u<<from))continue;uint32_t component=comp((full^occupied)^(1u<<from)^(1u<<to),1u<<from);seen[index]|=component;if(dist[index]==255){dist[index]=depth+1;filled++;}else if(extra&&depth+1>dist[index])extra->records.push_back(ZeroAware::record(index,component,depth+1));next.push_back((U64(component)<<bits)|moved);}}}depth++;cur.swap(next);}
+ while(!cur.empty()&&(extra||filled<n)){if(depth>=253)throw std::runtime_error("PDB distance overflow");next.clear();size_t visited_layer=0;for(U64 state:cur){if(progress_enabled&&((visited_layer++&262143)==0))progress("preparing","bfs",{{"filled",static_cast<long long>(filled)},{"entries",static_cast<long long>(n)},{"depth",depth},{"frontier",static_cast<long long>(cur.size())},{"layer_done",static_cast<long long>(visited_layer-1)},{"layer_total",static_cast<long long>(cur.size())}});U64 id=state&mask;uint32_t blanks=state>>bits;unsigned p[6];uint32_t occupied=0;for(int i=0;i<k;i++){p[i]=(id>>(5*i))&31;occupied|=1u<<p[i];}for(int i=0;i<k;i++){unsigned from=p[i];uint32_t dst=adj[from]&blanks;while(dst){unsigned to=std::countr_zero(dst);dst&=dst-1;U64 moved=(id&~(U64(31)<<(5*i)))|(U64(to)<<(5*i));uint32_t index=rank(moved,k);if(seen[index]&(1u<<from))continue;uint32_t component=comp((full^occupied)^(1u<<from)^(1u<<to),1u<<from);seen[index]|=component;if(dist[index]==255){dist[index]=depth+1;filled++;}else if(extra&&depth+1>dist[index])extra->records.push_back(ZeroAware::record(index,component,depth+1));next.push_back((U64(component)<<bits)|moved);}}}depth++;cur.swap(next);}
  if(filled!=n)throw std::runtime_error("incomplete PDB");
- if(extra){std::sort(extra->records.begin(),extra->records.end());extra->index(n);}
+ progress("preparing","bfs_done",{{"filled",static_cast<long long>(filled)},{"entries",static_cast<long long>(n)},{"depth",depth}});
+ if(extra){progress("preparing","sort_overrides");std::sort(extra->records.begin(),extra->records.end());extra->index(n);}
  return dist;
 }
 inline void write_pdb(const fs::path& p,const std::vector<uint8_t>& d){fs::create_directories(p.parent_path());auto tmp=p.string()+".tmp";std::ofstream out(tmp,std::ios::binary);out.write(reinterpret_cast<const char*>(d.data()),d.size());out.close();if(!out)throw std::runtime_error("PDB write failed");fs::rename(tmp,p);}

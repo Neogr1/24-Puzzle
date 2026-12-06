@@ -1,0 +1,78 @@
+name: Seven tile 7665 partition and mixed bound audit
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/benchmark-seven.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47668838239'
+          name: seven-tile-pilot
+          path: pilot
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev time
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+      - run: |
+          mkdir -p results db/7665
+          file=$(find pilot -name '0_1_2_5_6_7_10.bin.gz' -print -quit)
+          test -n "$file"
+          mv "$file" db/7665/
+          # Check the exact pilot raw digest again; don't regenerate group 0.
+          sha=$(find pilot -name raw.sha -print -quit)
+          test -n "$sha"
+          gzip -dc db/7665/0_1_2_5_6_7_10.bin.gz | sha256sum | cut -d' ' -f1 > results/seven-decoded.sha
+          cmp "$sha" results/seven-decoded.sha
+          cp -r pilot/results results/pilot
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          test -n "$cpu"
+          for g in 1 2 3; do
+            /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "results/g$g.time" taskset -c "$cpu" ./build/puzzle24 generate --pdb 7665 --group "$g" --compact-generate > "results/g$g.log" 2>&1
+          done
+          for f in db/7665/*.bin; do gzip -1 "$f"; done
+          bash tools/capture_benchmark_env.sh > results/environment.txt
+          common=(--packed-pdb --fast-lines)
+          mixed=(--pdb 6666 --zero-aware --zero-direct --lazy-partitions --base-pdb 7665)
+          for suite in korf50 own_uniform100; do
+            /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "results/$suite.time" taskset -c "$cpu" ./build/puzzle24 partition-audit "${common[@]}" "${mixed[@]}" --corpus "benchmarks/$suite.txt" > "results/$suite.csv"
+          done
+          taskset -c "$cpu" ./build/puzzle24 validate "${common[@]}" "${mixed[@]}" --steps 10 --count 1 > results/validation.txt
+          for mode in baseline seven mixed; do
+            flags=()
+            case "$mode" in
+              baseline) flags=(--pdb 6666 --zero-aware --zero-direct --lazy-partitions);;
+              seven) flags=(--pdb 7665);;
+              mixed) flags=("${mixed[@]}");;
+            esac
+            /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "results/h_$mode.time" taskset -c "$cpu" ./build/puzzle24 heuristic-bench "${common[@]}" "${flags[@]}" --count 1000000 > "results/h_$mode.csv"
+          done
+          python3 -c 'import csv,statistics; from pathlib import Path; [(lambda r:print(p.name,"first",statistics.mean(int(x["first"]) for x in r),"second",statistics.mean(int(x["second"]) for x in r),"combined",statistics.mean(int(x["combined"]) for x in r),"improved",sum(int(x["combined"])>int(x["first"]) for x in r),"/",len(r)))(list(csv.DictReader(p.open()))) for p in (Path("results/korf50.csv"),Path("results/own_uniform100.csv"))]' > results/summary.txt
+          cat results/summary.txt results/validation.txt results/h_*.csv results/h_*.time >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: seven-audit-results
+          path: results/
+      - uses: actions/upload-artifact@v7.0.2
+        if: success()
+        with:
+          name: seven-remainder
+          path: |
+            db/7665/3_4_8_9_13_14.bin.gz
+            db/7665/11_15_16_20_21_22.bin.gz
+            db/7665/12_17_18_19_23.bin.gz

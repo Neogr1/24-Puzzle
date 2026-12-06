@@ -141,6 +141,12 @@ Compact 생성([#47668838239](https://github.com/Neogr1/24-Puzzle/actions/runs/4
 `--polish-percent 25|50`은 해를 확보한 이후 동일 총 시간 예산의 일부를 제한 깊이 DFS에 배분합니다. Weighted Workspace를 해제하고, U−2 비용 이하에서 증분 PDB, 낮은 h 우선 자식 탐색, 제한 크기 전체 상태 TT를 사용합니다. TT는 직전 이동 및 남은 비용을 포함하고 완전히 탐색한 실패 하위 문제만 저장합니다. 탐색이 완료되지 않은 상태는 가지치기에 사용하지 않습니다. 비용 한도를 모두 탐색하면 홀짝성에 따라 최적해 하한을 올릴 수 있습니다. `--polish-ascending`은 기존 증명된 하한부터 시작합니다. 최초 해가 늦게 발견되면 DFS 예산이 줄거나 없어질 수 있으며 시간 초과 시 기존 해를 유지합니다. [Korf50/Stress30 비교](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-polish.yml).
 
 
+### 7타일 기본 PDB 구축 성공
+
+[실험 #47668838239](https://github.com/Neogr1/24-Puzzle/actions/runs/47668838239), 그룹 `0_1_2_5_6_7_10`: 기본 거리 2,422,728,000개, 추상 상태 확장 4,066,649,868개, 최대 Frontier 459,073,045개(데이터 2,295,365,225바이트), raw 저장 포함 구축 2569.03초, gzip 압축 해제 SHA-256 일치. [Artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47668838239/artifacts/15997104604) 전체 크기 659,419,042바이트(메타데이터 포함). 단일 그룹의 결과이며 전체 분할 및 솔버 실행 시간·메모리는 아직 미측정입니다.
+
+[7665 감사 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-seven.yml)는 기존 파일을 재사용하고 raw digest를 확인한 뒤 나머지 기본 그룹을 생성합니다. 기존 6666 Zero-Aware, 기본 7665 및 두 모델의 max 결합의 하한/전체·증분 평가 비용을 측정합니다. `--base-pdb 7665`는 아직 존재하지 않는 7타일 Zero-Aware 파일을 요구하지 않고 결합을 가능하게 합니다. 전체 탐색 실험 전 구체 BFS/증분 검증을 수행하고 환경/RSS를 기록합니다. 기본 모델은 변경하지 않습니다.
+
 ### Compact PDB 생성 및 7타일 실험
 
 `--compact-generate`는 순열별 32bit 빈칸 방문 마스크 대신 연결요소별 1바이트 방문 플래그를 사용합니다. 타일 점유 위치 조합별 연결요소를 미리 계산하며 bitmap/popcount 인덱스로 조회합니다. Frontier는 순열 및 연결요소 번호를 5바이트에 저장하고 deque에서 소비합니다. 7타일 점유 조합 480,700개 전체에서 빈 공간 연결요소는 최대 6개입니다. 거리+방문 배열은 기존 표현을 7타일로 확장할 경우 12,113,640,000바이트가 필요한 데 비해 4,845,456,000바이트로 줄어듭니다(Frontier/인덱스 제외).

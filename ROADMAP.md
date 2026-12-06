@@ -13,7 +13,7 @@
 | 과제 | 상태 | 다음 결정 |
 | --- | --- | --- |
 | 투영 상태 공유 하한 | [320회 비교 중](https://github.com/Neogr1/24-Puzzle/actions/runs/47675941012), 기본 CI 통과 | 실제 강화 노드 비율, tail/평균 품질, RSS 확인 후 채택 판단 |
-| 자체 정확 거리 데이터 | 준비 | 미리 고정한 독립 입력에 대한 장시간 최적성 검증, 미해결 포함 커버리지 기록 |
+| 자체 정확 거리 데이터 | [144개 구축 실험](https://github.com/Neogr1/24-Puzzle/actions/workflows/own-exact-labels.yml), 로컬 전처리 fixture 통과 | 난이도별 증명 성공률, 누출 없는 정확 레이블 확보; [연구 문서](docs/research/own-exact.ko.md) |
 | 7타일 Zero-Aware | 연구 | 정확한 blank-component 비용 및 32bit rank 포맷, 메모리/압축 pilot |
 | 학습 기반 잔차 | 연구 | 자체 정확 데이터에서 PDB 잔차 예측, 탐색 순서 전용; 누출 방지 평가 |
 | 방향별 비용 분할 및 양방향 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |

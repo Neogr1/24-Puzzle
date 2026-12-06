@@ -74,3 +74,12 @@ python tools/compress.py db/444444/*.bin db/55554/*.bin
 ./build/puzzle24 bench --pdb 55554 --steps -1 --count 3 --seed 42 --seconds 10 --nodes 1500000
 ```
 The gzip archives work without raw binaries. The generator also supports 6666 and --group 0..3. Download the four 6666 artifacts from [the completed generation run](https://github.com/Neogr1/24-Puzzle/actions/runs/47541531730) and extract the gzip files into `db/6666/`, or generate them locally.
+
+## Recommended zero-aware PDB
+
+Generate the four groups locally (time and memory intensive), or download the four zero-aware artifacts from [run 47648344624](https://github.com/Neogr1/24-Puzzle/actions/runs/47648344624) and extract the base and `.zero.gz` files under `db/6666/`. Keep both file types.
+
+```sh
+./build/puzzle24 generate --pdb 6666 --zero-aware --compact-generate
+./build/puzzle24 verify --pdb 6666 --zero-aware --zero-direct --packed-pdb
+```

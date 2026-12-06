@@ -2,12 +2,6 @@
 
 [Documentation index](../README.md) | [한국어](search.ko.md)
 
-## Shared projected lower bounds (experimental)
-
-`--root-live-cache` preserves proven propagated bounds on the ordered large-pattern projection and its exact zero-cost blank component, across different full-board paths and forward workspace restarts. Each group has a bounded 65,536-slot direct-mapped table; collisions discard data, never bypass the full key check. At expansion refresh both projected bounds; at child generation merge the moved group's bound with the shared entry, optional initialization failure cache and exact witness. Cache writes store only admissible bounds, not estimates. This does not raise an existing OPEN record in place: the new bounds affect subsequent children, not the old certificate. Track useful hits, writes, generated children whose bound exceeds the base heuristic, and total gains.
-
-Independent local 3x3 4+4 exact projection BFS oracle (`python3 tools/check_live_root.py`): 5,520 states per group; 160,000 admissibility/parity checks on 80,000 random-walk edges passed; unbounded Python reference cache raised mean propagated sum from 6.7693 to 16.0301, with 74,816 improved steps. This is an invariant/idea check, not a measured 5x5 speed or solution-quality gain. [Paired 5x5 workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-root-live.yml) tests baseline / initialization cache / live cache / both at equal 10 s and 5M forward records, records actual memory overhead and counts.
-
 ## Incumbent-bounded DFS results
 
 [Run 47670024057](https://github.com/Neogr1/24-Puzzle/actions/runs/47670024057), 320 replay-validated searches (Korf50 and Stress30, 10 s / 5M records).

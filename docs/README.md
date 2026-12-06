@@ -14,6 +14,8 @@
 
 ## Data and research
 
+- Own exact-distance labels: [English](research/own-exact.en.md) | [한국어](research/own-exact.ko.md).
+
 - [Evaluation protocol](../benchmarks/PROTOCOL_V2.md), [corpus provenance](../benchmarks/CORPORA.md), [machine-readable results](../benchmarks/).
 - [Early development log](history/early-roadmap.ko.md), [competitive research log](history/competitive-roadmap.ko.md). Historical status statements are snapshots, not current status.
 - [Current roadmap](../ROADMAP.md) contains active priorities only.

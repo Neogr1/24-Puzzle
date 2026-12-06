@@ -83,3 +83,12 @@ python tools/compress.py db/444444/*.bin db/55554/*.bin
 ```
 
 Gzip 압축 파일만으로도 원본 바이너리 없이 솔버를 실행할 수 있습니다. 생성기는 6666 PDB와 그룹별 생성 옵션인 `--group 0..3`도 지원합니다. [완료된 6666 생성 작업](https://github.com/Neogr1/24-Puzzle/actions/runs/47541531730)에서 그룹별 Artifact 4개를 받아 Gzip 파일을 `db/6666/`에 압축 해제하거나 직접 생성합니다.
+
+## 추천 Zero-Aware PDB
+
+4개 그룹을 직접 생성(시간·메모리 필요)하거나 [실험 #47648344624](https://github.com/Neogr1/24-Puzzle/actions/runs/47648344624)의 Zero-Aware Artifact 4개를 내려받아 기본 PDB 및 `.zero.gz` 파일을 `db/6666/`에 배치합니다. 두 파일 종류 모두 필요합니다.
+
+```sh
+./build/puzzle24 generate --pdb 6666 --zero-aware --compact-generate
+./build/puzzle24 verify --pdb 6666 --zero-aware --zero-direct --packed-pdb
+```

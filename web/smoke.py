@@ -61,10 +61,10 @@ def main():
     assert any(p["id"]=="balanced" and p["ready"] for p in config["profiles"])
     assert len(config["benchmarks"])>=21
     best=min((r for r in config["benchmarks"] if r["suite"]=="korf50" and r["solved"]==r["cases"]),key=lambda r:(r["mean"],r["p95"],r["time"],-r["run"]))
-    assert config["recommended"]==best and best["profile"]=="zero" and best["strategy"]=="fastall" and best["nodes"]==5000000
+    assert config["recommended"]==best and best["profile"]=="zero" and best["strategy"]=="grouped" and best["nodes"]==5000000
     assert b"benchmark-models" in get("/") and b"applyPreset" in get("/app.js")
     b=list(range(25));b[-2],b[-1]=b[-1],b[-2]
-    for profile,strategy in [("light","adaptive"),("balanced","portfolio"),("balanced","hybrid"),("balanced","stitch"),("balanced","perimeter"),("balanced","fast"),("balanced","buckets"),("balanced","fastbuckets"),("balanced","lines"),("balanced","fastall"),("balanced","optimal"),("balanced","ida")]:
+    for profile,strategy in [("light","adaptive"),("balanced","portfolio"),("balanced","hybrid"),("balanced","stitch"),("balanced","perimeter"),("balanced","fast"),("balanced","buckets"),("balanced","fastbuckets"),("balanced","lines"),("balanced","fastall"),("balanced","grouped"),("balanced","optimal"),("balanced","ida")]:
         r=post("/api/solve",dict(board=b,profile=profile,strategy=strategy,seconds=2,nodes=300000))
         assert r["found"] and r["optimal"] and r["length"]==1 and r["path"]=="R",r
         progress=r["progress"];assert progress["state"]=="done" and progress["phase"]=="finalizing"

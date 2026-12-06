@@ -42,7 +42,34 @@ inline void test_grouped_open(){
            a.lower(x.found?int(x.path.size()):INT_MAX)!=c.lower(y.found?int(y.path.size()):INT_MAX))
             throw std::logic_error("grouped OPEN workspace mismatch");
     }
-    std::cout<<"PASS grouped OPEN ordering and workspace equivalence\n";
+    // Fingerprint tags never replace full-key equality. Check the same trace.
+    AnytimeWorkspace f(b,h,50000,true,true,0,nullptr,true,true,true,true);
+    AnytimeWorkspace plain(b,h,50000,true,true,0,nullptr,true,true,true,false);
+    Result fr,pr;
+    for(double w:{2.2,1.7,1.3,1.0}){
+        f.reweight(w);plain.reweight(w);
+        auto fs=f.advance(Clock::now()+std::chrono::seconds(10),fr);
+        auto ps=plain.advance(Clock::now()+std::chrono::seconds(10),pr);
+        if(fs==AnytimeWorkspace::Stop::deadline||ps==AnytimeWorkspace::Stop::deadline||fs!=ps||
+           fr.path!=pr.path||fr.expanded!=pr.expanded||fr.peak_nodes!=pr.peak_nodes||
+           f.lower(fr.found?int(fr.path.size()):INT_MAX)!=plain.lower(pr.found?int(pr.path.size()):INT_MAX))
+            throw std::logic_error("fingerprint workspace mismatch");
+    }
+    // Reclaim a fully bounded frontier; and exercise nonempty compaction on
+    // a longer exact scramble, preserving certificate and replay.
+    Board one=goal();std::swap(one[23],one[24]);
+    AnytimeWorkspace closed(one,h,1000,true,true,0,nullptr,true,true,true,true);
+    if(closed.reclaim(1)!=1||closed.lower(1)!=1)throw std::logic_error("reclaim fully pruned test");
+    int upper=fr.found?int(fr.path.size()):INT_MAX;
+    int lb=f.lower(upper);
+    if(fr.found&&f.reclaim(upper)){
+        if(f.lower(upper)<lb)throw std::logic_error("reclaim lower bound regression");
+        auto st=f.advance(Clock::now()+std::chrono::seconds(1),fr);
+        (void)st;
+        if(!fr.found||!replay(b,fr.path)||fr.path.size()>size_t(upper)||f.lower(int(fr.path.size()))>int(fr.path.size()))
+            throw std::logic_error("reclaim replay mismatch");
+    }
+    std::cout<<"PASS grouped OPEN ordering, fingerprint and reclaim checks\n";
 }
 // Independent breadth-first enumeration supplies exact distances, without a heuristic.
 inline void validate(const Heuristic& h,int depth,int samples){
@@ -52,7 +79,7 @@ inline void validate(const Heuristic& h,int depth,int samples){
     IncrementalHeuristic inc(h);LineCodes exact_lines;std::mt19937_64 rng(42);size_t tested=0,edges=0;
     for(int d=0;d<=depth;++d){std::vector<Key> next;int checked=0;for(Key k:layer){Board b=unpack(k);if(d<=tail.depth()){if(tail.distance(k)!=d||!replay(b,tail.suffix(k))||tail.suffix(k).size()!=size_t(d))throw std::logic_error("perimeter exact BFS mismatch");++perimeter_checked;}else if(tail.distance(k)!=-1)throw std::logic_error("perimeter depth mismatch");int hv=h(b);if(hv>d)throw std::logic_error("inadmissible heuristic");inc.reset(b);exact_lines.reset(b);if(exact_lines.value()!=line_conflict(b)-manhattan(b))throw std::logic_error("line code reset mismatch");if(inc.value()!=hv)throw std::logic_error("incremental reset mismatch");int z=blank(b);
         for(int m=0;m<4;++m){int p=neighbor(z,m);if(p<0)continue;int tile=b[p];Key before=pack(b);std::swap(b[z],b[p]);if(moved_key(before,z,p,tile)!=pack(b))throw std::logic_error("packed move mismatch");if(exact_lines.after(tile,p,z)!=line_conflict(b)-manhattan(b))throw std::logic_error("line code child mismatch");exact_lines.move(tile,p,z);if(exact_lines.value()!=line_conflict(b)-manhattan(b))throw std::logic_error("line code update mismatch");if(inc.after(b,tile,p,z)!=h(b))throw std::logic_error("incremental child mismatch");inc.move(b,tile,p,z);if(inc.value()!=h(b))throw std::logic_error("incremental move mismatch");if(d<depth){Key child=pack(b);if(distance.emplace(child,d+1).second)next.push_back(child);}std::swap(b[z],b[p]);inc.move(b,tile,z,p);exact_lines.move(tile,z,p);if(exact_lines.value()!=line_conflict(b)-manhattan(b))throw std::logic_error("line code undo mismatch");if(inc.value()!=hv)throw std::logic_error("incremental undo mismatch");++edges;}
-        if(checked<samples){Options o;o.weight=1;o.seconds=5;o.nodes=100000;auto a=solve(b,h,o);auto i=ida(b,h,o);if(!a.optimal||!i.optimal||a.path.size()!=size_t(d)||i.path.size()!=size_t(d)||!replay(b,a.path)||!replay(b,i.path))throw std::logic_error("exact BFS distance mismatch");o.weight=0;o.reuse=true;auto reused=solve(b,h,o);if(!reused.optimal||reused.path.size()!=size_t(d)||!replay(b,reused.path))throw std::logic_error("reuse exact BFS mismatch");o.reuse=false;o.adaptive=true;auto adaptive=solve(b,h,o);if(!adaptive.optimal||adaptive.path.size()!=size_t(d)||!replay(b,adaptive.path))throw std::logic_error("adaptive exact BFS mismatch");o.compact=true;o.opportunistic=true;auto compact=solve(b,h,o);if(!compact.optimal||compact.path.size()!=size_t(d)||!replay(b,compact.path))throw std::logic_error("compact exact BFS mismatch");o.opportunistic=false;o.portfolio=true;auto portfolio=solve(b,h,o);if(!portfolio.optimal||portfolio.path.size()!=size_t(d)||!replay(b,portfolio.path))throw std::logic_error("portfolio exact BFS mismatch");o.stitch=true;o.perimeter_depth=6;auto hybrid=solve(b,h,o);if(!hybrid.optimal||hybrid.path.size()!=size_t(d)||!replay(b,hybrid.path))throw std::logic_error("hybrid exact BFS mismatch");o.stitch=false;o.perimeter_depth=0;o.fast_state=true;o.bucket_lower=true;auto fast=solve(b,h,o);if(!fast.optimal||fast.path.size()!=size_t(d)||!replay(b,fast.path))throw std::logic_error("fast/bucket exact BFS mismatch");o.grouped_open=true;auto grouped=solve(b,h,o);if(!grouped.optimal||grouped.path.size()!=size_t(d)||!replay(b,grouped.path))throw std::logic_error("grouped OPEN BFS mismatch");o.grouped_open=false;for(int mode:{1,2}){o.potential_mode=mode;o.stall_restart=mode==2;auto p=solve(b,h,o);if(!p.optimal||p.lower!=d||p.path.size()!=size_t(d)||!replay(b,p.path))throw std::logic_error("potential exact BFS mismatch");}o.nodes=32;o.seconds=0.003;auto limited=solve(b,h,o);if(limited.lower>d||(limited.found&&(limited.path.size()<size_t(d)||!replay(b,limited.path)))||(limited.optimal&&(!limited.found||limited.path.size()!=size_t(d))))throw std::logic_error("limited search certificate mismatch");++checked;}
+        if(checked<samples){Options o;o.weight=1;o.seconds=5;o.nodes=100000;auto a=solve(b,h,o);auto i=ida(b,h,o);if(!a.optimal||!i.optimal||a.path.size()!=size_t(d)||i.path.size()!=size_t(d)||!replay(b,a.path)||!replay(b,i.path))throw std::logic_error("exact BFS distance mismatch");o.weight=0;o.reuse=true;auto reused=solve(b,h,o);if(!reused.optimal||reused.path.size()!=size_t(d)||!replay(b,reused.path))throw std::logic_error("reuse exact BFS mismatch");o.reuse=false;o.adaptive=true;auto adaptive=solve(b,h,o);if(!adaptive.optimal||adaptive.path.size()!=size_t(d)||!replay(b,adaptive.path))throw std::logic_error("adaptive exact BFS mismatch");o.compact=true;o.opportunistic=true;auto compact=solve(b,h,o);if(!compact.optimal||compact.path.size()!=size_t(d)||!replay(b,compact.path))throw std::logic_error("compact exact BFS mismatch");o.opportunistic=false;o.portfolio=true;auto portfolio=solve(b,h,o);if(!portfolio.optimal||portfolio.path.size()!=size_t(d)||!replay(b,portfolio.path))throw std::logic_error("portfolio exact BFS mismatch");o.stitch=true;o.perimeter_depth=6;auto hybrid=solve(b,h,o);if(!hybrid.optimal||hybrid.path.size()!=size_t(d)||!replay(b,hybrid.path))throw std::logic_error("hybrid exact BFS mismatch");o.stitch=false;o.perimeter_depth=0;o.fast_state=true;o.bucket_lower=true;auto fast=solve(b,h,o);if(!fast.optimal||fast.path.size()!=size_t(d)||!replay(b,fast.path))throw std::logic_error("fast/bucket exact BFS mismatch");o.grouped_open=true;auto grouped=solve(b,h,o);if(!grouped.optimal||grouped.path.size()!=size_t(d)||!replay(b,grouped.path))throw std::logic_error("grouped OPEN BFS mismatch");o.fingerprint_index=true;o.reclaim_open=true;auto compacted=solve(b,h,o);if(!compacted.optimal||compacted.lower!=d||compacted.path.size()!=size_t(d)||!replay(b,compacted.path))throw std::logic_error("reclaim BFS mismatch");o.grouped_open=false;o.fingerprint_index=false;o.reclaim_open=false;for(int mode:{1,2}){o.potential_mode=mode;o.stall_restart=mode==2;auto p=solve(b,h,o);if(!p.optimal||p.lower!=d||p.path.size()!=size_t(d)||!replay(b,p.path))throw std::logic_error("potential exact BFS mismatch");}o.nodes=32;o.seconds=0.003;auto limited=solve(b,h,o);if(limited.lower>d||(limited.found&&(limited.path.size()<size_t(d)||!replay(b,limited.path)))||(limited.optimal&&(!limited.found||limited.path.size()!=size_t(d))))throw std::logic_error("limited search certificate mismatch");++checked;}
         ++tested;
     }std::cout<<"depth="<<d<<" states="<<layer.size()<<" solver_checks="<<checked<<'\n';layer.swap(next);}
     if(perimeter_checked!=tail.size())throw std::logic_error("perimeter coverage mismatch");

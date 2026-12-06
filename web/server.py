@@ -167,9 +167,9 @@ class App:
         if not isinstance(profile,str) or profile not in PROFILES:raise ValueError("Unknown profile")
         seconds=data.get("seconds",10);nodes=data.get("nodes",self.recommended["nodes"] if "profile" not in data else 3000000)
         if type(seconds) not in (int,float) or not math.isfinite(seconds) or not 0.1<=seconds<=120:raise ValueError("Search time must be 0.1–120 seconds")
-        if type(nodes) is not int or not 1000<=nodes<=5000000:raise ValueError("Node limit must be 1,000–5,000,000")
+        if type(nodes) is not int or not 1000<=nodes<=8000000:raise ValueError("Node limit must be 1,000–8,000,000")
         strategy=data.get("strategy",self.recommended["strategy"] if "profile" not in data else "adaptive")
-        if strategy not in ("adaptive","portfolio","stitch","perimeter","hybrid","fast","buckets","fastbuckets","lines","fastall","optimal","ida"):raise ValueError("Unknown search strategy")
+        if strategy not in ("adaptive","portfolio","stitch","perimeter","hybrid","fast","buckets","fastbuckets","lines","fastall","grouped","optimal","ida"):raise ValueError("Unknown search strategy")
         if not self.busy.acquire(blocking=False):raise BlockingIOError("Solver is busy")
         success=False
         try:
@@ -183,9 +183,10 @@ class App:
                 if strategy!="adaptive":args.append("--portfolio")
                 if strategy in ("stitch","hybrid"):args.append("--stitch")
                 if strategy in ("perimeter","hybrid"):args+=["--perimeter","10"]
-                if strategy in ("fast","fastbuckets","fastall"):args.append("--fast-state")
-                if strategy in ("buckets","fastbuckets","fastall"):args.append("--bucket-lower")
-                if strategy in ("lines","fastall"):args.append("--fast-lines")
+                if strategy in ("fast","fastbuckets","fastall","grouped"):args.append("--fast-state")
+                if strategy in ("buckets","fastbuckets","fastall","grouped"):args.append("--bucket-lower")
+                if strategy in ("lines","fastall","grouped"):args.append("--fast-lines")
+                if strategy=="grouped":args.append("--grouped-open")
             elif strategy=="optimal":args+=["--weight","1"]
             else:args+=["--ida","--weight","1"]
             begin=time.monotonic()

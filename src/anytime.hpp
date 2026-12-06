@@ -28,7 +28,8 @@ class AnytimeWorkspace {
     bool compact;
     unsigned move_offset;
     const Perimeter* perimeter;
-    bool fast_state, bucket_lower, grouped_open;
+    bool fast_state, bucket_lower, grouped_open, fingerprint_index;
+    static constexpr uint32_t ID_MASK=(1u<<23)-1;
     std::vector<uint32_t> f_counts;
     uint32_t min_f=UINT32_MAX;
     std::vector<uint32_t> slots;
@@ -47,13 +48,21 @@ class AnytimeWorkspace {
         if(h==0)return 0;
         return double(h)/double(potential_target-int(g));
     }
-    size_t slot(Key key) const {
-        size_t i=Hash{}(key)&(slots.size()-1);
-        while(slots[i]!=NONE && !(records[slots[i]].key==key))i=(i+1)&(slots.size()-1);
+    uint32_t tag(size_t hash)const{return uint32_t(hash>>(sizeof(size_t)*8-9))<<23;}
+    uint32_t decode(uint32_t slot_value)const{return fingerprint_index&&slot_value!=NONE?slot_value&ID_MASK:slot_value;}
+    uint32_t encode(uint32_t id,size_t hash)const{return fingerprint_index?id|tag(hash):id;}
+    size_t slot(Key key,size_t hash) const {
+        size_t i=hash&(slots.size()-1);
+        const uint32_t wanted=tag(hash);
+        while(slots[i]!=NONE){
+            const uint32_t value=slots[i];
+            if((!fingerprint_index||(value&~ID_MASK)==wanted)&&records[decode(value)].key==key)break;
+            i=(i+1)&(slots.size()-1);
+        }
         return i;
     }
     uint32_t lookup(Key key) const {
-        if(compact)return slots[slot(key)];
+        if(compact)return decode(slots[slot(key,Hash{}(key))]);
         auto it=best_g.find(key);return it==best_g.end()?NONE:it->second;
     }
     bool live(uint32_t id) const {
@@ -81,7 +90,7 @@ class AnytimeWorkspace {
     void add(Key key,uint32_t parent,uint32_t g,int h,uint8_t move,uint8_t z) {
         uint32_t id=static_cast<uint32_t>(records.size());
         records.push_back({key,parent,g,static_cast<uint16_t>(h),move,true,z});
-        if(compact){size_t i=slot(key);if(slots[i]!=NONE)close(slots[i]);slots[i]=id;}
+        if(compact){size_t hash=Hash{}(key),i=slot(key,hash);if(slots[i]!=NONE)close(decode(slots[i]));slots[i]=encode(id,hash);}
         else{if(bucket_lower){auto old=lookup(key);if(old!=NONE)close(old);}best_g[key]=id;}
         if(grouped_open)grouped.push(id,g,static_cast<uint16_t>(h));
         else weighted_open.push({priority(g,h),static_cast<uint16_t>(h),id});
@@ -100,12 +109,59 @@ class AnytimeWorkspace {
     }
 public:
     enum class Stop { goal, deadline, capacity, exhausted };
-    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false):
-        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),evaluator(h) {
+    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false):
+        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),fingerprint_index(fingerprint),evaluator(h) {
+        if(fingerprint_index&&(!compact||cap>ID_MASK))throw std::invalid_argument("fingerprint index requires compact index and <=8388607 records");
         records.reserve(std::min<size_t>(cap,1000000));
         if(compact){size_t n=1;while(n<cap+cap/2+1)n*=2;slots.assign(n,NONE);}
         else best_g.reserve(std::min<size_t>(cap,1000000));
         add(pack(start),NONE,0,h(start),255,uint8_t(blank(start)));
+    }
+    // Keep every improving live frontier node and its immutable parent chain.
+    // Forget only closed/stale nodes not needed by those chains. Forgetting a
+    // duplicate-table entry can cause re-expansion, not loss of a solution.
+    // Return reclaimed record count; zero means caller can fall back to restart.
+    size_t reclaim(int upper){
+        if(!compact||!bucket_lower||!grouped_open||potential_target>=0)
+            throw std::logic_error("reclaim requires compact grouped weighted OPEN and lower buckets");
+        const size_t old_size=records.size();
+        constexpr uint32_t MARK=UINT32_MAX-1;
+        std::vector<uint32_t> map(old_size,NONE);
+        size_t kept=0;
+        for(size_t i=old_size;i-->0;){
+            const auto& r=records[i];
+            if(map[i]!=MARK&&(!r.open||uint64_t(r.g)+r.h>=uint64_t(upper)))continue;
+            map[i]=MARK;++kept;
+            if(r.parent!=NONE)map[r.parent]=MARK;
+        }
+        if(old_size-kept<std::max<size_t>(1,old_size/5))return 0;
+        uint32_t dest=0;
+        for(size_t i=0;i<old_size;++i){
+            if(map[i]!=MARK)continue;
+            auto r=records[i];
+            if(r.parent!=NONE){
+                if(map[r.parent]>=dest)throw std::logic_error("broken reclaim parent");
+                r.parent=map[r.parent];
+            }
+            r.open=r.open&&uint64_t(r.g)+r.h<uint64_t(upper);
+            map[i]=dest;records[dest++]=r;
+        }
+        records.resize(dest);
+        std::fill(slots.begin(),slots.end(),NONE);
+        grouped=GroupedOpen{};grouped.reweight(weight);
+        f_counts.clear();min_f=UINT32_MAX;
+        for(uint32_t id=0;id<records.size();++id){
+            const auto& r=records[id];
+            size_t hash=Hash{}(r.key),i=slot(r.key,hash);
+            uint32_t old=decode(slots[i]);
+            if(old==NONE||records[old].g>r.g)slots[i]=encode(id,hash);
+        }
+        for(uint32_t id=0;id<records.size();++id){
+            const auto& r=records[id];if(!r.open)continue;
+            if(lookup(r.key)!=id)throw std::logic_error("reclaim lost live best-g");
+            grouped.push(id,r.g,r.h);count_add(r.g+r.h);
+        }
+        return old_size-kept;
     }
     void reweight(double w,int target=-1) {
         if(target==potential_target&&(target>=0||w==weight)){weight=w;return;}

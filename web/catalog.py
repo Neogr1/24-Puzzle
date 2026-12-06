@@ -32,6 +32,12 @@ SOURCES=(
         "combined":("zero","fastbuckets",5000000,"Fast State + Buckets · 5M"),
         "linescombined":("zero","fastall",5000000,"Fast State + Buckets + Lines · 5M"),
     }),
+    ("grouped_open_summary.csv",47664251454,{
+        "baseline":("zero","fastall",5000000,"Fast All · 5M"),
+        "grouped":("zero","grouped",5000000,"Grouped OPEN · 5M"),
+        "grouped8":("zero","grouped",8000000,"Grouped OPEN · 8M"),
+        "baseline8":("zero","fastall",8000000,"Fast All · 8M"),
+    }),
     ("hybrid_summary.csv",47656385821,{
         "single5":("zero","portfolio",5000000,"Portfolio Single · 5M"),
         "stitch5":("zero","stitch",5000000,"Portfolio + Stitch"),

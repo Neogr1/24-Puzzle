@@ -69,6 +69,19 @@ Quality-v2 baseline [run 47667435449](https://github.com/Neogr1/24-Puzzle/action
 
 Actual CPU mix and compiler: [environment CSV](benchmarks/quality_v2_environment.csv); raw lscpu/compiler/commit outputs in the [artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47667435449/artifacts/15996456073). Exact OS image version, allocated RAM, CPU frequency and contention were not recorded in that run; do not infer them from the CPU's physical model or the runner label. Earlier benchmarks may run on different runners. New audit captures OS/kernel, CPU affinity, available memory/cgroup limits, compiler/CMake/build flags, PDB sizes and commit via `bash tools/capture_benchmark_env.sh`. For local comparisons record hardware, power mode, OS, compiler/flags, CPU threads, solver options, corpus, PDB files, cold/warm startup, and separate search time/peak RSS. Compare on the same machine and budget, preferably at least three runs.
 
+### Initial 12+12 root tracking results
+
+[Run 47673227039](https://github.com/Neogr1/24-Puzzle/actions/runs/47673227039), 320 replay-validated searches. Korf50, 10 s / 5M records.
+
+| Mode | Mean error | P95 error | Exact length | Exact root groups / 100 | Mean root gain | Mean setup s | Stress30 mean length |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 1.993% | **4.35%** | 15/50 | - | - | - | **100.83** |
+| Root10 | **1.982%** | 5.83% | **19/50** | 73 | 4.48 | 0.517 | 101.10 |
+| Root30 | 2.209% | 5.88% | **19/50** | 81 | 4.80 | 1.148 | 101.37 |
+| Alternate10 | 2.360% | 6.25% | 17/50 | 68 | 4.60 | 0.614 | 101.37 |
+
+Depth-12 BFS validation passed (42,272 states, 141,084 edges, 100,000 random move attempts). Root10 exact witnesses were hit 62,487 times across Korf50; setup bounds are meaningful but path-dependent propagation loses strength away from the initial state. The same mean solution length as baseline and worse tail/stress quality do not justify adoption. Retain the Grouped OPEN champion. [CSV](benchmarks/root_pattern_summary.csv). The next retained-cache experiment tests whether initialization work can benefit off-path states.
+
 ### Root tracking with eight-tile groups and retained failure bounds (experimental)
 
 `--root-pattern-pdb 444444` pairs six exact zero-aware four-tile constituents into three eight-tile groups, while the main search continues to use its existing 6666 PDB. No eight-tile archive is built. Generate the small constituents once with `puzzle24 generate --pdb 444444 --zero-aware`. Unused setup time is redistributed across remaining groups. The record holds three uint8 lower bounds without increasing the 32-byte record size. `--root-cache` retains each setup search's bounded direct-mapped TT of completely exhausted thresholds. A matching ordered projection and blank-component membership certify a lower bound of failed threshold + 2 (same distance parity), even when setup timed out. No partial failure or hash-only result can strengthen the bound. This may preserve useful information off the optimal witness path. Cache hit counts and exact group counts are recorded separately. The cache retains up to 65,536 entries per group; memory is included in process RSS, but is separate from the forward record limit.

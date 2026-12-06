@@ -18,7 +18,32 @@ Open [http://localhost:8080](http://localhost:8080). The image builds the C++ so
 
 Native alternative: build the C++ binary as below, then `python web/server.py --solver build/puzzle24` (Windows multi-config builds: `python web/server.py --solver build/Release/puzzle24.exe`). Python 3.10+ standard library only. The native UI can generate missing PDBs itself.
 
-The UI accepts 1–24 with 0 as blank, or the CLI convention. It supports random solvable boards, legal tile moves, Korf50 / DeepCubeA100 cases, solver profiles, time/record budgets, path playback and same-session result comparisons. Each request runs the native solver; PDB loading and process startup are included in the separate wall-clock metric. The service is bound to localhost by default; no cloud service or trained model is required.
+The UI accepts 1–24 with 0 as blank, or the CLI convention. It supports random solvable boards, legal tile moves, Korf50 / DeepCubeA100 cases, solver profiles, time/record budgets, path playback and same-session result comparisons. Each request runs the native solver; PDB loading and process startup are included in the separate wall-clock metric. The native server binds to localhost by default; Docker Compose publishes the service on all IPv4 interfaces. No cloud service or trained model is required.
+
+### LAN access (Windows, Linux, macOS)
+
+Update and recreate the web container:
+
+```sh
+git pull
+docker compose up -d --build
+docker compose ps
+```
+
+The existing `pdb-data` volume is preserved. Do not use `docker compose down -v` to keep generated PDBs.
+
+On the Docker host open http://localhost:8080. On another PC or phone on the same LAN, use the host's private IPv4 address, for example http://192.168.123.111:8080. Find the active Ethernet/Wi-Fi IPv4 address with `ipconfig` (Windows), `ip -4 addr` (Linux), or System Settings → Network → active connection → TCP/IP (macOS). Do not use a Docker/WSL virtual adapter address.
+
+On Windows, if necessary, run the following in **Administrator PowerShell** on a trusted private network:
+
+```powershell
+Get-NetConnectionProfile
+New-NetFirewallRule -DisplayName "24-Puzzle LAN (TCP 8080)" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8080 -Profile Private -RemoteAddress LocalSubnet
+```
+
+The rule applies to Private networks and local subnets only. Alternatively create an inbound TCP 8080 allow rule in Windows Defender Firewall with Advanced Security, select the Private profile, and limit remote addresses to the local subnet. On Linux/macOS allow the port in the host firewall if necessary.
+
+Test `curl http://localhost:8080/api/config` on the host and `curl http://192.168.123.111:8080/api/config` from another device. Replace the example IP as needed. The API accepts localhost and RFC 1918 private IPv4 Host headers and retains the same-origin POST check. There is no authentication: use only on trusted LANs, never forward port 8080 to the internet. To restore local-only access, change the Compose binding to `127.0.0.1:8080:8080`. Check Wi-Fi client isolation if remote access still fails.
 
 ## Benchmarks
 

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Exercise a running local server and the real native solver."""
 import json
+import os
+from http.client import HTTPConnection
 import time
 from urllib.request import urlopen, Request
 from urllib.error import HTTPError
@@ -16,6 +18,38 @@ def post(path,data,code=200):
     except HTTPError as e:
         assert e.code==code,(e.code,e.read())
         return json.load(e)
+def check_lan():
+    board=list(range(25));board[-2],board[-1]=board[-1],board[-2]
+    body=json.dumps(dict(board=board,profile="light",strategy="adaptive",seconds=2,nodes=300000))
+    def request(address,host,path="/api/config",method="GET",origin=None,expected=200):
+        conn=HTTPConnection(address,8080,timeout=30)
+        headers={"Host":host}
+        if origin is not None:headers["Origin"]=origin
+        if method=="POST":headers["Content-Type"]="application/json"
+        try:
+            conn.request(method,path,body if method=="POST" else None,headers=headers)
+            response=conn.getresponse()
+            data=response.read()
+            assert response.status==expected,(address,host,path,response.status,data)
+            return data
+        finally:conn.close()
+    for host in ("localhost:8080","192.168.123.111:8080","10.0.0.2:8080","172.16.0.2:8080"):
+        assert b"24 Puzzle" in request("127.0.0.1",host,"/")
+        assert "profiles" in json.loads(request("127.0.0.1",host))
+        result=json.loads(request("127.0.0.1",host,"/api/solve","POST","http://"+host))
+        assert result["found"] and result["path"]=="R"
+    for host in ("example.com:8080","8.8.8.8:8080","172.32.0.1:8080","192.168.1.1@localhost:8080"):
+        request("127.0.0.1",host,expected=403)
+    request("127.0.0.1","192.168.123.111:8080","/api/solve","POST","http://example.com",403)
+    address=os.environ.get("PUZZLE24_LAN_TEST_IP")
+    if address:
+        host=address+":8080"
+        assert b"24 Puzzle" in request(address,host,"/")
+        assert "profiles" in json.loads(request(address,host))
+        assert json.loads(request(address,host,"/api/solve","POST","http://"+host))["path"]=="R"
+        print("PASS: HTTP and solve over non-loopback host IP",address)
+    print("PASS: LAN Host headers and cross-origin rejection")
+
 def main():
     for _ in range(60):
         try:config=json.loads(get("/api/config"));break
@@ -39,5 +73,6 @@ def main():
     assert "error" in post("/api/solve",dict(board=b),400)
     assert "error" in post("/api/prepare",dict(profile="unknown"),400)
     assert post("/api/prepare",dict(profile="balanced"))["ready"]
+    check_lan()
     print("PASS: static UI, datasets, ten native search modes and benchmark catalog, parity, profile validation")
 if __name__=="__main__":main()

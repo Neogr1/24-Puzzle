@@ -18,7 +18,32 @@ docker compose up --build
 
 Docker 없이도 아래 빌드를 수행한 후 `python web/server.py --solver build/puzzle24`로 실행할 수 있습니다(Windows 다중 구성 빌드: `python web/server.py --solver build/Release/puzzle24.exe`). Python 3.10 이상 표준 라이브러리만 사용합니다. 누락된 PDB는 웹 UI에서 생성할 수 있습니다.
 
-1~24 타일과 0 빈칸 또는 CLI 형식 입력, 무작위 보드, 타일 직접 이동, Korf50 / DeepCubeA100 입력, 탐색 옵션, 풀이 애니메이션 및 실행별 비교를 지원합니다. 요청마다 네이티브 솔버를 구동하며 PDB 로딩 및 프로세스 시작 시간은 전체 실행 시간으로 별도 표시합니다. 기본 로컬 접속 전용이며 클라우드 서비스나 학습 모델은 필요하지 않습니다.
+1~24 타일과 0 빈칸 또는 CLI 형식 입력, 무작위 보드, 타일 직접 이동, Korf50 / DeepCubeA100 입력, 탐색 옵션, 풀이 애니메이션 및 실행별 비교를 지원합니다. 요청마다 네이티브 솔버를 구동하며 PDB 로딩 및 프로세스 시작 시간은 전체 실행 시간으로 별도 표시합니다. 네이티브 서버는 기본적으로 localhost에 바인딩되며 Docker Compose는 모든 IPv4 인터페이스에 포트를 공개합니다. 클라우드 서비스나 학습 모델은 필요하지 않습니다.
+
+### LAN 접속 (Windows, Linux, macOS)
+
+기존 저장소를 업데이트하고 웹 컨테이너를 다시 실행합니다.
+
+```sh
+git pull
+docker compose up -d --build
+docker compose ps
+```
+
+기존 `pdb-data` Named Volume은 유지됩니다. PDB를 보존하려면 `docker compose down -v`를 실행하지 마세요.
+
+Docker 호스트에서는 http://localhost:8080, 같은 LAN의 다른 PC나 스마트폰에서는 호스트의 사설 IPv4 주소(예: http://192.168.123.111:8080)로 접속합니다. Windows는 `ipconfig`, Linux는 `ip -4 addr`, macOS는 시스템 설정 → 네트워크 → 연결된 네트워크 → TCP/IP에서 사용 중인 이더넷/Wi-Fi IPv4 주소를 확인합니다. Docker/WSL 가상 어댑터 주소는 사용하지 않습니다.
+
+Windows에서 필요할 경우 신뢰할 수 있는 개인 네트워크에서 **관리자 권한 PowerShell**로 실행합니다.
+
+```powershell
+Get-NetConnectionProfile
+New-NetFirewallRule -DisplayName "24-Puzzle LAN (TCP 8080)" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8080 -Profile Private -RemoteAddress LocalSubnet
+```
+
+위 규칙은 개인(Private) 네트워크 및 로컬 서브넷에만 적용됩니다. GUI에서는 고급 보안이 포함된 Windows Defender 방화벽 → 인바운드 규칙 → 새 규칙 → 포트 → TCP 8080 → 연결 허용 → 개인 프로필을 선택하고 규칙의 범위에서 원격 IP를 로컬 서브넷으로 제한합니다. Linux/macOS도 필요한 경우 호스트 방화벽에서 TCP 8080을 허용합니다.
+
+호스트에서 `curl http://localhost:8080/api/config`, 다른 기기에서 `curl http://192.168.123.111:8080/api/config`로 응답을 확인합니다(예시 IP는 실제 호스트 주소로 변경). HTTP API는 localhost 및 RFC 1918 사설 IPv4 Host 헤더를 허용하고 POST 동일 출처 검사를 유지합니다. 인증 기능이 없으므로 신뢰할 수 있는 LAN에서만 사용하고 인터넷으로 8080 포트를 포워딩하지 마세요. 로컬 전용으로 되돌리려면 Compose 바인딩을 `127.0.0.1:8080:8080`으로 변경합니다. 접속이 안 되면 Wi-Fi 클라이언트 격리 설정도 확인합니다.
 
 ## 벤치마크
 

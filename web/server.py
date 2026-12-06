@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Local-only HTTP UI for the native C++ solver. Python standard library only."""
+"""Local/LAN HTTP UI for the native C++ solver. Python standard library only."""
 import argparse
+from ipaddress import IPv4Address, IPv4Network
 import json
 import math
 import os
@@ -30,6 +31,7 @@ PROFILES = {
 }
 DATASETS = {"korf50":"korf50.txt", "deepcubea100":"deepcubea100.txt"}
 GOAL = list(range(25))
+LAN_NETWORKS = tuple(IPv4Network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 
 def valid_board(b):
     return (isinstance(b,list) and len(b)==25 and
@@ -123,8 +125,17 @@ class App:
 class Handler(BaseHTTPRequestHandler):
     server_version="Puzzle24"
     def allowed_host(self):
-        try:return urlsplit("//"+self.headers.get("Host","")).hostname in ("localhost","127.0.0.1","::1")
-        except ValueError:return False
+        try:
+            hosts=self.headers.get_all("Host",[])
+            if len(hosts)!=1:return False
+            raw=hosts[0]
+            if not raw or any(c.isspace() for c in raw) or any(c in raw for c in "/\\?#@"):return False
+            host=urlsplit("//"+raw)
+            if host.port is not None and not 1<=host.port<=65535:return False
+            if host.hostname in ("localhost","127.0.0.1","::1"):return True
+            address=IPv4Address(host.hostname)
+            return any(address in network for network in LAN_NETWORKS)
+        except (ValueError,TypeError):return False
     def send_bytes(self,code,body,ctype):
         self.send_response(code);self.send_header("Content-Type",ctype);self.send_header("Content-Length",str(len(body)))
         self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff")
@@ -135,7 +146,7 @@ class Handler(BaseHTTPRequestHandler):
     def json(self,code,data):
         self.send_bytes(code,json.dumps(data,ensure_ascii=False,allow_nan=False).encode(),"application/json; charset=utf-8")
     def do_GET(self):
-        if not self.allowed_host():return self.json(403,{"error":"Localhost only"})
+        if not self.allowed_host():return self.json(403,{"error":"Localhost or private IPv4 address required"})
         path=urlsplit(self.path).path
         if path=="/api/config":return self.json(200,self.server.app.config())
         if path.startswith("/api/cases/"):
@@ -150,7 +161,7 @@ class Handler(BaseHTTPRequestHandler):
         if path not in files:return self.json(404,{"error":"Not found"})
         f,ctype=files[path];self.send_bytes(200,(ROOT/"web"/"static"/f).read_bytes(),ctype+"; charset=utf-8")
     def do_POST(self):
-        if not self.allowed_host():return self.json(403,{"error":"Localhost only"})
+        if not self.allowed_host():return self.json(403,{"error":"Localhost or private IPv4 address required"})
         origin=self.headers.get("Origin")
         if origin and origin!="http://"+self.headers.get("Host"):return self.json(403,{"error":"Cross-origin request denied"})
         try:

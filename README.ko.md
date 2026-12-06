@@ -51,6 +51,29 @@ New-NetFirewallRule -DisplayName "24-Puzzle LAN (TCP 8080)" -Direction Inbound -
 
 ## 벤치마크
 
+### Quality-v2 기준선 및 완료된 실험
+
+[실험 #47667435449](https://github.com/Neogr1/24-Puzzle/actions/runs/47667435449): 746회 전체 경로 검증.
+
+| 코퍼스 / 제한 | 해결 | 최적 길이 | 최적성 증명 | 평균 길이 | 평균 초과 | 최대 초과 | 평균 탐색 초 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| DeepCubeA496 / 10초 | 496/496 | 345/496 | 84 | 90.165 | 0.754 | 8 | 8.762 |
+| OwnUniform100 / 10초 | 100/100 | 미확인 | 5 | 103.620 | 미확인 | 미확인 | 9.713 |
+| Korf50 / 5초 | 50/50 | 11/50 | 1 | 104.300 | 3.52 | 16 | 4.973 |
+| Korf50 / 10초 | 50/50 | 14/50 | 1 | 102.940 | 2.16 | 8 | 9.873 |
+| Korf50 / 20초 | 50/50 | 20/50 | 1 | 102.540 | 1.76 | 6 | 19.674 |
+
+[CSV](benchmarks/quality_v2_baseline.csv). 공개 참조 최적 길이 일치율 69.56%, 경쟁 목표 미달. 논문 속도와 동일 하드웨어 비교는 아직 수행하지 않았습니다.
+
+역방향 실험([#47667435530](https://github.com/Neogr1/24-Puzzle/actions/runs/47667435530)): 기준선 1.872%, reverse10 1.951%, reverse20 2.030% 평균 오차. 배정 시간은 상한이며 실제 역방향 평균 시간은 0.045/0.052초입니다. 동적 분할([#47668535344](https://github.com/Neogr1/24-Puzzle/actions/runs/47668535344)): 기준선 2.032%, dynamic 2.077%, dynamic + fingerprint 2.114%; 증분 평가 100만 회 0.150436 → 0.163950초. 초기 하한 평균 증가 Korf50 0.20 / OwnUniform100 0.06회. 두 기법은 선택 옵션 유지. [역방향 CSV](benchmarks/reverse_summary.csv) · [동적 분할 CSV](benchmarks/dynamic_summary.csv).
+
+Compact 생성([#47668838239](https://github.com/Neogr1/24-Puzzle/actions/runs/47668838239)): 6타일 그룹 0 기본 거리 127,512,000개 바이트 일치, Zero-Aware 레코드 21,630,269개 압축 해제 SHA-256 일치. 최대 RSS 1,206,948 → 646,192KiB(-46.5%), 경과 시간 115.91 → 124.64초. 7타일 구축은 별도 실험입니다. [CSV](benchmarks/compact_generation.csv)
+
+### Incumbent-bounded DFS 개선 탐색 (실험)
+
+`--polish-percent 25|50`은 해를 확보한 이후 동일 총 시간 예산의 일부를 제한 깊이 DFS에 배분합니다. Weighted Workspace를 해제하고, U−2 비용 이하에서 증분 PDB, 낮은 h 우선 자식 탐색, 제한 크기 전체 상태 TT를 사용합니다. TT는 직전 이동 및 남은 비용을 포함하고 완전히 탐색한 실패 하위 문제만 저장합니다. 탐색이 완료되지 않은 상태는 가지치기에 사용하지 않습니다. 비용 한도를 모두 탐색하면 홀짝성에 따라 최적해 하한을 올릴 수 있습니다. `--polish-ascending`은 기존 증명된 하한부터 시작합니다. 최초 해가 늦게 발견되면 DFS 예산이 줄거나 없어질 수 있으며 시간 초과 시 기존 해를 유지합니다. [Korf50/Stress30 비교](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-polish.yml).
+
+
 ### Compact PDB 생성 및 7타일 실험
 
 `--compact-generate`는 순열별 32bit 빈칸 방문 마스크 대신 연결요소별 1바이트 방문 플래그를 사용합니다. 타일 점유 위치 조합별 연결요소를 미리 계산하며 bitmap/popcount 인덱스로 조회합니다. Frontier는 순열 및 연결요소 번호를 5바이트에 저장하고 deque에서 소비합니다. 7타일 점유 조합 480,700개 전체에서 빈 공간 연결요소는 최대 6개입니다. 거리+방문 배열은 기존 표현을 7타일로 확장할 경우 12,113,640,000바이트가 필요한 데 비해 4,845,456,000바이트로 줄어듭니다(Frontier/인덱스 제외).

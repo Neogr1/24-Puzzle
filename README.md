@@ -51,6 +51,29 @@ Test `curl http://localhost:8080/api/config` on the host and `curl http://192.16
 
 ## Benchmarks
 
+### Quality-v2 baseline and completed experiments
+
+[Quality-v2 run 47667435449](https://github.com/Neogr1/24-Puzzle/actions/runs/47667435449): 746 replay-validated searches.
+
+| Corpus / budget | Solved | Exact length | Certified | Mean length | Mean extra | Worst extra | Mean search s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| DeepCubeA496 / 10s | 496/496 | 345/496 | 84 | 90.165 | 0.754 | 8 | 8.762 |
+| OwnUniform100 / 10s | 100/100 | unknown | 5 | 103.620 | unknown | unknown | 9.713 |
+| Korf50 / 5s | 50/50 | 11/50 | 1 | 104.300 | 3.52 | 16 | 4.973 |
+| Korf50 / 10s | 50/50 | 14/50 | 1 | 102.940 | 2.16 | 8 | 9.873 |
+| Korf50 / 20s | 50/50 | 20/50 | 1 | 102.540 | 1.76 | 6 | 19.674 |
+
+[CSV](benchmarks/quality_v2_baseline.csv). Public reference exact-length rate 69.56%, below the competitive gate. Historical DeepCubeA timing is not a matched hardware comparison.
+
+Reverse pilot ([run 47667435530](https://github.com/Neogr1/24-Puzzle/actions/runs/47667435530)): baseline 1.872%, reverse10 1.951%, reverse20 2.030% mean Korf50 error. Reverse budget is a ceiling, not fixed consumption (mean actual reverse times 0.045/0.052 s). Dynamic covers ([run 47668535344](https://github.com/Neogr1/24-Puzzle/actions/runs/47668535344)): baseline 2.032%, dynamic 2.077%, dynamic + fingerprint 2.114%; incremental evaluation 0.150436 → 0.163950 s per 1M moves. Initial bound gain 0.20 Korf50 / 0.06 OwnUniform100. Both pilots remain optional. [Reverse CSV](benchmarks/reverse_summary.csv) · [Dynamic CSV](benchmarks/dynamic_summary.csv).
+
+Compact generation ([run 47668838239](https://github.com/Neogr1/24-Puzzle/actions/runs/47668838239)): six-tile group 0, all 127,512,000 base bytes identical; all 21,630,269 zero-aware overrides match decompressed SHA-256. Peak RSS 1,206,948 → 646,192 KiB (-46.5%), wall time 115.91 → 124.64 s. Seven-tile pilot is separate. [CSV](benchmarks/compact_generation.csv).
+
+### Incumbent-bounded DFS polish (experimental)
+
+`--polish-percent 25|50` reserves the corresponding fraction of the same total wall budget once an incumbent exists, releases the weighted workspace, and explores the admissible bound U-2 with an incrementally updated PDB, low-h child ordering and bounded full-key transposition cache. Cache entries include incoming move and remaining budget; only exhausted subtrees are recorded. No cache hit from an unfinished search is used to prune. Exhausting a bound certifies the next parity-compatible lower bound. `--polish-ascending` instead starts at the certified lower bound. If the first solution arrives late, the unused reserved phase can shrink or disappear. Both policies preserve valid incumbent on timeout. [Paired Korf50/Stress30 experiment](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-polish.yml).
+
+
 ### Compact PDB generation and seven-tile pilot (experimental)
 
 `--compact-generate` uses one byte of component visitation flags per ordered tile tuple, instead of a 25-bit position mask in a 32-bit integer. Free-space layouts are enumerated once per occupancy subset and indexed by a bitmap with population-count prefixes. The frontier stores the tuple and component ordinal in five bytes and consumes deque entries as it expands. For seven tiles, all 480,700 occupancy subsets have at most six free-space components. The dense distance + visited arrays require 4,845,456,000 bytes, versus 12,113,640,000 bytes for the former layout (before frontier/index overhead). The original generator remains available for smaller patterns.

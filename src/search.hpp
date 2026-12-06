@@ -2,6 +2,7 @@
 #include "incremental.hpp"
 #include "anytime.hpp"
 #include "refinement.hpp"
+#include "bounded_polish.hpp"
 #include <memory>
 #include "learned.hpp"
 #include <chrono>
@@ -13,8 +14,8 @@
 #include <functional>
 namespace p24 {
 using Clock=std::chrono::steady_clock;
-struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;uint64_t reclaimed=0,reclaims=0,restarts=0,reverse_expanded=0,meetings=0;double reverse_seconds=0;size_t reverse_records=0;};
-struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;bool grouped_open=false;bool fingerprint_index=false;bool reclaim_open=false;int reverse_percent=0;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
+struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;uint64_t reclaimed=0,reclaims=0,restarts=0,reverse_expanded=0,meetings=0;double reverse_seconds=0;size_t reverse_records=0;uint64_t polish_expanded=0,polish_hits=0,polish_improvements=0;double polish_seconds=0;};
+struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;bool grouped_open=false;bool fingerprint_index=false;bool reclaim_open=false;int reverse_percent=0;int polish_percent=0;bool polish_ascending=false;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
 struct Node {Key key;uint32_t parent;uint16_t g,h;uint8_t move;};
 struct Item {double f;uint16_t h;uint32_t id;bool operator<(const Item& o)const{return f!=o.f?f>o.f:(h!=o.h?h>o.h:id<o.id);}};
 struct Phase {bool exhausted=false;int lower=0;};
@@ -93,7 +94,7 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
    if(reverse->distance(pack(b))>=0){r.path=reverse->suffix(pack(b));r.found=true;++r.meetings;if(int(r.path.size())==r.lower){r.optimal=true;r.seconds=std::chrono::duration<double>(Clock::now()-t).count();return r;}}
   }
   double weight=2.2;
-  auto search_end=o.refine?t+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(o.seconds*0.85)):end;
+  auto search_end=(o.refine||o.polish_percent)?t+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(o.seconds*(o.polish_percent?1-o.polish_percent/100.0:0.85))):end;
   unsigned stalls=0, quality_stalls=0, attempts=0, generation=0;
   static constexpr std::array<double,6> bias{0.,-0.16,0.18,-0.32,0.36,0.55};
   std::array<unsigned,6> trials{};std::array<double,6> rewards{};unsigned arm=0;
@@ -161,7 +162,35 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
     }
    }
   }
-  workspace.reset();
+  workspace.reset();reverse.reset();tail.reset();
+  if(o.polish_percent&&r.found&&!r.optimal&&Clock::now()<end){
+   auto polish_start=Clock::now();
+   BoundedPolisher polisher(b,h,o.nodes);
+   // All solution lengths have the same parity as Manhattan distance.
+   // Round a valid lower bound upward to that parity.
+   int upper=int(r.path.size());
+   if((upper-r.lower)&1)++r.lower;
+   if(r.lower==upper)r.optimal=true;
+   while(!r.optimal&&Clock::now()<end){
+    int bound=o.polish_ascending?r.lower:upper-2;
+    if(bound<r.lower)throw std::logic_error("invalid polish bound");
+    auto status=polisher.run(bound,end);
+    if(status==BoundedPolisher::Status::deadline)break;
+    if(status==BoundedPolisher::Status::found){
+     r.path=polisher.path();upper=int(r.path.size());++r.polish_improvements;
+     if(upper<r.lower)throw std::logic_error("polish below certified lower");
+    }else{
+     // Exhaustion is a proof that no path at or below bound exists.
+     r.lower=std::max(r.lower,bound+2);
+    }
+    if(r.lower>upper)throw std::logic_error("polish certificate mismatch");
+    r.optimal=r.lower==upper;
+   }
+   r.polish_expanded=polisher.expanded();r.expanded+=r.polish_expanded;
+   r.polish_hits=polisher.hits();r.peak_nodes=std::max(r.peak_nodes,polisher.records());
+   r.polish_seconds=std::chrono::duration<double>(Clock::now()-polish_start).count();
+   if(progress_enabled)search_progress(r.expanded,r.lower,int(r.path.size()),r.peak_nodes);
+  }
   if(o.refine&&r.found&&!r.optimal&&Clock::now()<end){r.path=refine_path(b,r.path,end,r.expanded);if(r.lower>=int(r.path.size())){r.optimal=true;r.lower=r.path.size();}}
   r.seconds=std::chrono::duration<double>(Clock::now()-t).count();return r;
  }

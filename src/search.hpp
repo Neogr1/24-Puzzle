@@ -14,8 +14,8 @@
 #include <functional>
 namespace p24 {
 using Clock=std::chrono::steady_clock;
-struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;uint64_t reclaimed=0,reclaims=0,restarts=0,reverse_expanded=0,meetings=0;double reverse_seconds=0;size_t reverse_records=0;uint64_t polish_expanded=0,polish_hits=0,polish_improvements=0;double polish_seconds=0;};
-struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;bool grouped_open=false;bool fingerprint_index=false;bool reclaim_open=false;int reverse_percent=0;int polish_percent=0;bool polish_ascending=false;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
+struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;uint64_t reclaimed=0,reclaims=0,restarts=0,reverse_expanded=0,meetings=0;double reverse_seconds=0;size_t reverse_records=0;uint64_t polish_expanded=0,polish_hits=0,polish_improvements=0;double polish_seconds=0;uint64_t root_pattern_expanded=0,root_pattern_hits=0;int root_pattern_exact=0,root_pattern_gain=0;double root_pattern_seconds=0;};
+struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;bool grouped_open=false;bool fingerprint_index=false;bool reclaim_open=false;int root_pattern_percent=0,root_pairing=0;int reverse_percent=0;int polish_percent=0;bool polish_ascending=false;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
 struct Node {Key key;uint32_t parent;uint16_t g,h;uint8_t move;};
 struct Item {double f;uint16_t h;uint32_t id;bool operator<(const Item& o)const{return f!=o.f?f>o.f:(h!=o.h?h>o.h:id<o.id);}};
 struct Phase {bool exhausted=false;int lower=0;};
@@ -81,6 +81,14 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
  auto end=t+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(o.seconds));
  std::vector<double> weights=o.weight>0?std::vector<double>{o.weight}:std::vector<double>{4.,2.5,1.7,1.3,1.1,1.};if(!o.anytime)weights.resize(1);
  if(o.adaptive && o.anytime && o.weight==0 && !o.focal){
+  std::unique_ptr<RootPatternTracker> tracker;
+  if(o.root_pattern_percent){
+   if(h.pdbs.size()!=1)throw std::invalid_argument("root tracking requires one PDB partition");
+   auto deadline=t+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(o.seconds*o.root_pattern_percent/100.0));
+   tracker=std::make_unique<RootPatternTracker>(b,h.pdbs.front(),o.root_pairing,deadline,o.nodes);
+   r.root_pattern_expanded=tracker->expanded;r.expanded+=tracker->expanded;r.root_pattern_exact=tracker->exact_groups;r.root_pattern_seconds=tracker->seconds;
+   r.root_pattern_gain=std::max(0,RootPatternTracker::sum(tracker->root())-r.lower);r.lower+=r.root_pattern_gain;
+  }
   std::unique_ptr<AnytimeWorkspace> workspace;
   std::unique_ptr<Perimeter> tail;
   if(o.perimeter_depth)tail=std::make_unique<Perimeter>(o.perimeter_depth);
@@ -105,7 +113,7 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
    // Control intervals and smoothed weights limit heap rebuild overhead.
    double interval=std::min(remaining,std::clamp(o.seconds*(r.found?0.13:0.08),0.08,1.5));
    auto stop=now+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(interval));
-   if(!workspace){workspace=std::make_unique<AnytimeWorkspace>(b,h,forward_cap,o.incremental,o.compact,o.portfolio?generation%4:0,tail.get(),o.fast_state,o.bucket_lower,o.grouped_open,o.fingerprint_index,reverse.get());++generation;}
+   if(!workspace){workspace=std::make_unique<AnytimeWorkspace>(b,h,forward_cap,o.incremental,o.compact,o.portfolio?generation%4:0,tail.get(),o.fast_state,o.bucket_lower,o.grouped_open,o.fingerprint_index,reverse.get(),tracker.get());++generation;}
    // Preserve the initial weighted search; use a tighter, incumbent-relative
    // ranking after the first solution. All puzzle solutions have equal parity.
    bool potential=r.found&&(o.potential_mode==1||(o.potential_mode==2&&(quality_stalls/2)%2==0));
@@ -163,6 +171,7 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
    }
   }
   workspace.reset();reverse.reset();tail.reset();
+  if(tracker)r.root_pattern_hits=tracker->hits;
   if(o.polish_percent&&r.found&&!r.optimal&&Clock::now()<end){
    auto polish_start=Clock::now();
    BoundedPolisher polisher(b,h,o.nodes);

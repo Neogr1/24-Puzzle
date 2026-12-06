@@ -1,0 +1,74 @@
+name: Per-input exact root pattern tracking
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/benchmark-root-pattern.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+      - run: |
+          mkdir -p results/korf50 results/stress30
+          bash tools/capture_benchmark_env.sh > "results/environment_${{ matrix.shard }}.txt"
+          shard=${{ matrix.shard }}
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          test -n "$cpu"
+          common=(--pdb 6666 --seconds 10 --adaptive --compact --portfolio --packed-pdb --zero-aware --zero-direct --lazy-partitions --fast-state --bucket-lower --fast-lines --grouped-open)
+          if [ "$shard" = 0 ]; then
+            ./build/puzzle24 validate --pdb 6666 --zero-aware --zero-direct --lazy-partitions --packed-pdb --fast-lines --steps 12 --count 2 > results/validation.txt
+          fi
+          modes=(baseline root10 root30 alternate10)
+          for ((i=0;i<4;i++)); do
+            mode=${modes[$(((i+shard)%4))]}
+            flags=(); nodes=5000000
+            case "$mode" in
+              root10) flags=(--root-pattern-percent 10);;
+              root30) flags=(--root-pattern-percent 30);;
+              alternate10) flags=(--root-pattern-percent 10 --root-pairing 1);;
+            esac
+            /usr/bin/time -f "peak_rss_kib=%M wall_seconds=%e" -o "results/korf50/${mode}_${shard}.time" taskset -c "$cpu" ./build/puzzle24 bench "${common[@]}" --nodes "$nodes" "${flags[@]}" --corpus benchmarks/korf50.txt --offset "$((shard*5))" --count 5 > "results/korf50/${mode}_${shard}.csv"
+            taskset -c "$cpu" ./build/puzzle24 bench "${common[@]}" --nodes "$nodes" "${flags[@]}" --steps -1 --seed 20261206 --offset "$((shard*3))" --count 3 > "results/stress30/${mode}_${shard}.csv"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: root-pattern-${{ matrix.shard }}
+          path: results/
+          if-no-files-found: error
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: root-pattern-*
+          path: results
+          merge-multiple: true
+      - run: |
+          python3 tools/score_paired.py results/korf50 --corpus korf50.txt --modes baseline root10 root30 alternate10 > results/korf50-summary.md
+          python3 tools/score_stress.py results/stress30 --count 30 --modes baseline root10 root30 alternate10 > results/stress30-summary.md
+          python3 tools/score_quality.py results/korf50 --corpus korf50.txt --budget 10 --modes baseline root10 root30 alternate10 --json results/quality.json > results/quality.md
+          cat results/korf50-summary.md results/stress30-summary.md results/quality.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: root-pattern-results
+          path: results/

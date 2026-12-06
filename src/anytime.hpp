@@ -3,6 +3,7 @@
 #include "perimeter.hpp"
 #include "grouped_open.hpp"
 #include "reverse_frontier.hpp"
+#include "root_pattern_tracker.hpp"
 #include <chrono>
 #include <cmath>
 #include <limits>
@@ -14,7 +15,7 @@ namespace p24 {
 // even when a better g-value supersedes an ancestor. Reopen improved states.
 class AnytimeWorkspace {
     static constexpr uint32_t NONE = UINT32_MAX;
-    struct Record { Key key; uint32_t parent, g; uint16_t h; uint8_t move; bool open; uint8_t blank_pos; };
+    struct Record { Key key; uint32_t parent, g; uint16_t h; uint8_t move; bool open; uint8_t blank_pos; uint16_t tracked; };
     struct Entry {
         double f; uint16_t h; uint32_t id;
         bool operator<(const Entry& b) const {
@@ -30,6 +31,7 @@ class AnytimeWorkspace {
     unsigned move_offset;
     const Perimeter* perimeter;
     const ReverseFrontier* reverse_frontier;
+    const RootPatternTracker* tracker;
     bool fast_state, bucket_lower, grouped_open, fingerprint_index;
     static constexpr uint32_t ID_MASK=(1u<<23)-1;
     std::vector<uint32_t> f_counts;
@@ -89,9 +91,9 @@ class AnytimeWorkspace {
             }
         }
     }
-    void add(Key key,uint32_t parent,uint32_t g,int h,uint8_t move,uint8_t z) {
+    void add(Key key,uint32_t parent,uint32_t g,int h,uint8_t move,uint8_t z,uint16_t tracked=0) {
         uint32_t id=static_cast<uint32_t>(records.size());
-        records.push_back({key,parent,g,static_cast<uint16_t>(h),move,true,z});
+        records.push_back({key,parent,g,static_cast<uint16_t>(h),move,true,z,tracked});
         if(compact){size_t hash=Hash{}(key),i=slot(key,hash);if(slots[i]!=NONE)close(decode(slots[i]));slots[i]=encode(id,hash);}
         else{if(bucket_lower){auto old=lookup(key);if(old!=NONE)close(old);}best_g[key]=id;}
         if(grouped_open)grouped.push(id,g,static_cast<uint16_t>(h));
@@ -111,13 +113,14 @@ class AnytimeWorkspace {
     }
 public:
     enum class Stop { goal, deadline, capacity, exhausted };
-    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false,const ReverseFrontier* reverse=nullptr):
-        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),reverse_frontier(reverse),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),fingerprint_index(fingerprint),evaluator(h) {
+    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false,const ReverseFrontier* reverse=nullptr,const RootPatternTracker* root_tracker=nullptr):
+        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),reverse_frontier(reverse),tracker(root_tracker),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),fingerprint_index(fingerprint),evaluator(h) {
         if(fingerprint_index&&(!compact||cap>ID_MASK))throw std::invalid_argument("fingerprint index requires compact index and <=8388607 records");
         records.reserve(std::min<size_t>(cap,1000000));
         if(compact){size_t n=1;while(n<cap+cap/2+1)n*=2;slots.assign(n,NONE);}
         else best_g.reserve(std::min<size_t>(cap,1000000));
-        add(pack(start),NONE,0,h(start),255,uint8_t(blank(start)));
+        uint16_t tracked=tracker?tracker->root():0;
+        add(pack(start),NONE,0,std::max(h(start),RootPatternTracker::sum(tracked)),255,uint8_t(blank(start)),tracked);
     }
     // Keep every improving live frontier node and its immutable parent chain.
     // Forget only closed/stale nodes not needed by those chains. Forgetting a
@@ -253,6 +256,7 @@ public:
             open_pop();close(id);
             ++result.expanded;
             if(progress_enabled&&(result.expanded&32767)==0)search_progress(result.expanded,result.lower,result.found?int(result.path.size()):-1,result.peak_nodes);
+            RootPatternTracker::Projections projections{};if(tracker)projections=tracker->project(b);
             int z=fast_state?r.blank_pos:blank(b);bool reset_done=false;if(incremental&&!fast_state){evaluator.reset(b);reset_done=true;}
             for(int i=0;i<4;++i){
                 int m=(i+move_offset)%4;
@@ -267,7 +271,9 @@ public:
                         if(incremental&&!reset_done){std::swap(b[z],b[p]);evaluator.reset(b);std::swap(b[z],b[p]);reset_done=true;}
                         h=incremental?evaluator.after(b,tile,p,z):heuristic(b);
                     }
-                    if(g+h<static_cast<uint32_t>(upper))add(k,id,g,h,m,uint8_t(p));
+                    uint16_t tracked=tracker?tracker->after(r.tracked,projections,tile,p,z):0;
+                    if(tracker)h=std::max(h,RootPatternTracker::sum(tracked));
+                    if(g+h<static_cast<uint32_t>(upper))add(k,id,g,h,m,uint8_t(p),tracked);
                 }
                 std::swap(b[z],b[p]);
             }

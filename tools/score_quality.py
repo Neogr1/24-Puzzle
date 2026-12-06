@@ -42,7 +42,7 @@ def load_rows(root,mode,cases):
                 sec=float(r["seconds"])
                 if not math.isfinite(sec) or sec<0:raise ValueError("invalid time")
                 rows[i]=dict(found=found,proved=proved,length=length,lower=lb,seconds=sec,expanded=int(r["expanded"]),
-                    distance=d,reclaims=int(r.get("reclaims",0)),reclaimed=int(r.get("reclaimed",0)),restarts=int(r.get("restarts",0)),reverse_expanded=int(r.get("reverse_expanded",0)),reverse_seconds=float(r.get("reverse_seconds",0)),reverse_records=int(r.get("reverse_records",0)),meetings=int(r.get("meetings",0)),polish_expanded=int(r.get("polish_expanded",0)),polish_hits=int(r.get("polish_hits",0)),polish_improvements=int(r.get("polish_improvements",0)),polish_seconds=float(r.get("polish_seconds",0)))
+                    distance=d,reclaims=int(r.get("reclaims",0)),reclaimed=int(r.get("reclaimed",0)),restarts=int(r.get("restarts",0)),reverse_expanded=int(r.get("reverse_expanded",0)),reverse_seconds=float(r.get("reverse_seconds",0)),reverse_records=int(r.get("reverse_records",0)),meetings=int(r.get("meetings",0)),polish_expanded=int(r.get("polish_expanded",0)),polish_hits=int(r.get("polish_hits",0)),polish_improvements=int(r.get("polish_improvements",0)),polish_seconds=float(r.get("polish_seconds",0)),root_pattern_exact=int(r.get("root_pattern_exact",0)),root_pattern_gain=int(r.get("root_pattern_gain",0)),root_pattern_expanded=int(r.get("root_pattern_expanded",0)),root_pattern_hits=int(r.get("root_pattern_hits",0)),root_pattern_seconds=float(r.get("root_pattern_seconds",0)))
     if set(rows)!=set(cases):raise ValueError(f"missing cases for {mode}")
     return rows
 def aggregate(rows,budget):
@@ -58,6 +58,7 @@ def aggregate(rows,budget):
       reverse_expanded=sum(r["reverse_expanded"] for r in all_rows),mean_reverse_seconds=mean([r["reverse_seconds"] for r in all_rows]),
       mean_reverse_records=mean([r["reverse_records"] for r in all_rows]),meetings=sum(r["meetings"] for r in all_rows),
       polish_expanded=sum(r["polish_expanded"] for r in all_rows),polish_hits=sum(r["polish_hits"] for r in all_rows),polish_improvements=sum(r["polish_improvements"] for r in all_rows),mean_polish_seconds=mean([r["polish_seconds"] for r in all_rows]),
+      root_pattern_exact_groups=sum(r["root_pattern_exact"] for r in all_rows),root_pattern_mean_gain=mean([r["root_pattern_gain"] for r in all_rows]),root_pattern_expanded=sum(r["root_pattern_expanded"] for r in all_rows),root_pattern_hits=sum(r["root_pattern_hits"] for r in all_rows),root_pattern_mean_seconds=mean([r["root_pattern_seconds"] for r in all_rows]),
       mean_gap_upper_pct=mean(gap),p95_gap_upper_pct=percentile(gap,.95),max_gap_upper_pct=max(gap) if gap else None)
     if exact_refs:
         extra=[r["length"]-r["distance"] for r in solved]

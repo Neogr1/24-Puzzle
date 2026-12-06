@@ -9,3 +9,9 @@
 직접 실행한 로컬 fixture: 빈 제외 목록으로 144개 코호트 2회 생성, manifest 동일. 알려진 얕은 경로 3개로 레이블 추출·중복 제거 검증, train/validation/test 출력 1/1/0개. 전처리 테스트이며 실제 5×5 전체 레이블 구축 결과는 아직 없습니다.
 
 다음: 정확 학습 레이블에서 PDB 잔차 분포를 측정하고, 증분 갱신 가능한 변위/그룹 충돌 특징 및 소형 CPU 순위 모델을 개발합니다. 비허용적 예측값은 탐색 순서에만 사용하고 가지치기 및 증명에는 사용하지 않습니다. 검증 데이터에서 후보를 선정한 후 고정하여 test 및 경쟁 코퍼스에서 평가합니다.
+
+## 완료 결과 및 독립 재검증 (2026-12-07)
+
+[Run 47677073129](https://github.com/Neogr1/24-Puzzle/actions/runs/47677073129), artifact 15999413242, commit ee0e1030. 144/144 해결, 107/144 최적성 증명. walk40/80/160/uniform 증명 수 40/40, 40/40, 26/40, 1/24. 분할 간 중복 상태 100개 제거. 평균 탐색 8.158초, 최대 RSS 966.848 MiB, PDB 로딩 제외. 실행 환경 원본은 artifact results/environment_*.txt 및 *.time에 보존.
+
+직접 샌드박스 Python 검증 완료: `/mnt/data/github-actions-artifact-15999413242.zip`에서 SHA256, manifest 전체 144개 커버리지, 모든 경로 replay, 증명 하한 일치, 4923개 레이블의 최적 경로 접미 거리 및 분할 간 중복 없음 확인. 별도 솔버로 최적성을 재증명한 것은 아님. 실행 종료, 장기 로컬 프로세스 없음. [분할 통계 CSV](../../benchmarks/own_exact_split_summary.csv). 거리 80 이상 train/validation/test 11/15/0개로 어려운 입력 평가에 부족. MD 잔차만 측정했으며 PDB 잔차는 미측정. 다음 작업은 실제 PDB 특징 추출 및 독립 hard cohort 확충; test를 튜닝에 사용하지 않음.

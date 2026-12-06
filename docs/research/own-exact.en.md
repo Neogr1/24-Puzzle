@@ -9,3 +9,9 @@ The next learned-ordering research requires independent exact labels, not publis
 Local fixture checks: generated two deterministic 144-root cohorts using empty exclusion fixtures; identical manifests and seed output. Three known shallow paths exercised exact-label extraction; overlapping suffix and goal removed, train/validation/test output 1/1/0 states. This validates preprocessing, not full 5x5 label quality. Full run still pending.
 
 Next: measure PDB residual distribution on certified training labels, design incremental displacement / group-conflict features, and compare small CPU rankers on fixed validation split. Use nonadmissible predictions only for ordering, never pruning or proof. Freeze a candidate before test and existing competitive benchmark.
+
+## Completed results and independent replay (2026-12-07)
+
+[Run 47677073129](https://github.com/Neogr1/24-Puzzle/actions/runs/47677073129), artifact 15999413242, commit ee0e1030. Solved 144/144, certified 107/144; walk40/80/160/uniform certified 40/40, 40/40, 26/40, 1/24. Removed 100 cross-split states. Mean search 8.158 s, peak RSS 966.848 MiB, PDB loading excluded. Original environment and resource logs retained in artifact results/environment_*.txt and *.time.
+
+Direct sandbox Python check completed on `/mnt/data/github-actions-artifact-15999413242.zip`: SHA256, complete manifest coverage, all 144 path replays, certificate lower/length agreement, all 4923 exported suffix labels and split disjointness. Not an independent optimality proof. Process exited; no persistent local job. [Split statistics](../../benchmarks/own_exact_split_summary.csv). Distance >=80 counts train/validation/test 11/15/0; insufficient hard-state evaluation. Residuals measured against MD only, not PDB. Next extract actual PDB features and expand independent hard cohort; do not tune on test.

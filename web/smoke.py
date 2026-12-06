@@ -29,6 +29,8 @@ def main():
     for profile,strategy in [("light","adaptive"),("balanced","portfolio"),("balanced","optimal"),("balanced","ida")]:
         r=post("/api/solve",dict(board=b,profile=profile,strategy=strategy,seconds=2,nodes=300000))
         assert r["found"] and r["optimal"] and r["length"]==1 and r["path"]=="R",r
+    r=post("/api/solve",dict(board=list(range(25)),profile="light",seconds=1,nodes=1000))
+    assert r["found"] and r["optimal"] and r["length"]==0 and r["path"]==""
     b[0],b[1]=b[1],b[0]
     assert "error" in post("/api/solve",dict(board=b),400)
     assert "error" in post("/api/prepare",dict(profile="unknown"),400)

@@ -51,6 +51,26 @@ New-NetFirewallRule -DisplayName "24-Puzzle LAN (TCP 8080)" -Direction Inbound -
 
 ## 벤치마크
 
+### Grouped OPEN 결과 및 신규 경쟁 목표
+
+[실험 #47664251454](https://github.com/Neogr1/24-Puzzle/actions/runs/47664251454), 320회 전체 해결 및 경로 검증, 10초.
+
+| 구성 | Korf50 평균 오차 | P95 | 최적 길이 일치 | 평균 탐색 시간 | Stress30 평균 길이 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 기존 500만 | 2.10% | 5.94% | 16/50 | 9.876초 | 100.63 |
+| Grouped 500만 | **1.91%** | **4.35%** | 16/50 | **9.864초** | 100.63 |
+| Grouped 800만 | 2.55% | 7.55% | 16/50 | 9.873초 | 100.90 |
+| 기존 800만 | 2.71% | 7.48% | 14/50 | 9.884초 | 101.37 |
+
+Grouped 500만은 기존 평균 2% / P95 5% 마일스톤을 달성했으며 실측 추천 구성으로 반영했습니다. 평균 확장 노드는 7,523,791 → 8,700,127(+15.6%)이며, 800만 확대는 해 품질이 악화되었습니다. [CSV](benchmarks/grouped_open_summary.csv)
+
+신규 최종 목표: 공개 참조 코퍼스 기준 자체 솔버 100% 해결, 최적 길이 일치 ≥99%, 평균 초과 이동 ≤0.02회, 최대 초과 ≤2회, 평균 탐색 ≤5초. 중간 경쟁 목표는 ≥97%, ≤0.08회, ≤4회, ≤10초입니다. [벤치마크 프로토콜 v2](benchmarks/PROTOCOL_V2.md)는 DeepCubeA 논문 비교, 평가 데이터 역할, 측정 조건을 정의합니다. 현재 모델을 공개 496개 전체, 자체 균일 무작위 100개, Korf50 시간별 품질 곡선에서 측정합니다.
+
+### Frontier 보존 및 Fingerprint Index (실험)
+
+`--reclaim-open`은 레코드 한도에서 개선 가능성이 남은 모든 OPEN과 부모 경로를 보존하면서 불필요한 중복 검사 레코드를 회수합니다. 20% 이상 회수하지 못하면 기존 재시작으로 돌아갑니다. best-g, Grouped OPEN 및 하한 Bucket을 재구성하고 최선 해와 하한을 유지합니다. `--fingerprint-index`는 32bit 슬롯의 상위 9bit에 해시 태그를 저장해 불필요한 상태 비교를 줄이며, 태그 일치 시 전체 상태를 확인합니다. Compact Index 및 8,388,607개 이하 레코드에서 사용할 수 있습니다. Korf50/Stress30 500만·10초에서 각각 및 결합 효과, RSS, 재시작 및 회수량을 비교합니다. [Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-reclaim.yml)
+
+
 ### Hybrid 탐색 결과 (Korf50)
 
 [실험 #47656385821](https://github.com/Neogr1/24-Puzzle/actions/runs/47656385821), 250개 해 경로 검증, 보드당 10초.

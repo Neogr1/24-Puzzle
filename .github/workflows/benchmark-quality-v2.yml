@@ -1,0 +1,76 @@
+name: Quality v2 frozen champion baseline
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/benchmark-quality-v2.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev time
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+      - run: |
+          mkdir -p results
+          shard=${{ matrix.shard }}
+          lscpu > "results/cpu_$shard.txt"
+          g++ --version > "results/compiler_$shard.txt"
+          git rev-parse HEAD > "results/commit_$shard.txt"
+          python3 tools/validate_corpora.py
+          python3 tools/make_own_corpus.py
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          test -n "$cpu"
+          common=(--pdb 6666 --nodes 5000000 --adaptive --compact --portfolio --packed-pdb --zero-aware --zero-direct --lazy-partitions --fast-state --bucket-lower --fast-lines --grouped-open)
+          run_suite() {
+            local suite=$1 n=$2 budget=$3
+            local begin=$((shard*n/20)) count=$(((shard+1)*n/20-begin))
+            local out="results/${suite}_${budget}s"
+            mkdir -p "$out"
+            /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "$out/champion_$shard.time" taskset -c "$cpu" ./build/puzzle24 bench "${common[@]}" --seconds "$budget" --corpus "benchmarks/$suite.txt" --offset "$begin" --count "$count" > "$out/champion_$shard.csv"
+          }
+          run_suite deepcubea496 496 10
+          run_suite own_uniform100 100 10
+          for budget in 5 10 20; do run_suite korf50 50 "$budget"; done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: quality-v2-${{ matrix.shard }}
+          path: results/
+          if-no-files-found: error
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: quality-v2-*
+          path: results
+          merge-multiple: true
+      - run: |
+          : > results/summary.md
+          for spec in deepcubea496:10 own_uniform100:10 korf50:5 korf50:10 korf50:20; do
+            suite=${spec%:*}; budget=${spec#*:}; out="results/${suite}_${budget}s"
+            python3 tools/score_quality.py "$out" --corpus "$suite.txt" --budget "$budget" --modes champion --json "$out/metrics.json" >> results/summary.md
+            echo >> results/summary.md
+          done
+          cat results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: quality-v2-results
+          path: results/

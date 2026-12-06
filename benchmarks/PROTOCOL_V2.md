@@ -1,0 +1,41 @@
+# Benchmark protocol v2
+
+## Objective
+Develop an independent CPU-first 24-puzzle solver that improves on the published DeepCubeA quality/speed trade-off. DeepCubeA is a comparison target, not an imported heuristic or model. Old Korf50 mean 2% / P95 5% is a development milestone, not the final target.
+
+| Published reference | Mean length | Exact-length rate | Worst extra moves | Mean search seconds |
+| --- | ---: | ---: | ---: | ---: |
+| PDB optimum | 89.41 | 100% | 0 | 4239.54 |
+| DeepCubeA (2019) | 89.49 | 96.98% | 6 | 19.33 |
+| DeepCubeA2 (2021) | 89.41 | 100% | 0 | 145.03 |
+
+Source: [Agostinelli et al. 2021, Table 1](https://royf.org/pub/pdf/Agostinelli2021Admissible.pdf), [2019 article](https://doi.org/10.1038/s42256-019-0070-z). Published times are historical, not controlled head-to-head timings. Reported average lengths are rounded; 0.08 is the difference between rounded averages, not an exact mean relative error.
+
+| Gate on full reference corpus | Competitive | Final |
+| --- | ---: | ---: |
+| Solved and replay-valid | 100% | 100% |
+| Exact length (empirical, not necessarily proof) | >=97% | >=99% |
+| Mean extra moves | <=0.08 | <=0.02 |
+| Worst extra moves | <=4 | <=2 |
+| Mean search seconds | <=10 | <=5 |
+
+The final gate is a quality-speed target, not superiority over A2 in exactness; parity with A2 exactness requires 100% exact length. A separate certification goal is 100% proven optimal. To assert a controlled speed advantage, rerun both solvers on identical boards on the same documented hardware, with explicit CPU/GPU resources, cold/warm loading and memory limits. A measured speed advantage should exceed 2x with comparable quality and be robust across repeated runs; do not infer statistical significance from published aggregate values.
+
+## Corpus roles
+
+- Korf50: repeatedly reused development set. Useful for hard cases, not independent evidence of generalization. Keep the historical metric for continuity.
+- Stress30: reused development uniform set with unknown optima.
+- DeepCubeA496: pinned public corpus (496 reference paths, 89.41129 mean reference distance). The paper describes 500 initial states; 496 are available in this reference file. Treat the verified 496 as the explicitly identified comparison set; do not silently assert exact correspondence to any missing four. The 100-case subset was already evaluated; 396 reserve cases had not been used for tuning before this protocol. Freeze the current champion and measure the full set once as the baseline, then avoid per-case reserve-driven tuning; the reserve ceases to be a wholly untouched holdout once evaluated. Full-set and subset numbers are not independent samples.
+- OwnUniform100: fixed new solvable boards, reproducible seed and rejection-sampled Fisher-Yates, parity corrected by swapping labels 0 and 1. Not selected for difficulty or successful solutions. Unknown optimal lengths, so report actual path length, solved rate, admissible error upper bound, certified exact count, tail time; never call best-observed length optimal. Use separate future fixed seeds for fresh release tests.
+- Future OwnExact: preselect independent random-walk/near-hard inputs before long exact IDA* verification. Record unresolved cases and cost of labelling; do not cherry-pick solved cases as representative. Reference labels never enter the search engine.
+
+## Procedure
+
+1. Freeze flags, commit, corpus hash and time/memory budget before running. Every valid path independently replayed. No missing cases. Failed inputs fail gate; solved-only quality summaries must be accompanied by coverage.
+2. Compare same boards and budgets, keep single pinned CPU per process, record CPU/compiler/commit. Benchmarks at 5, 10, 20 seconds show the quality curve; 10 seconds remains development default, 5 seconds final target. For release acceptance repeat at least three times on the same hardware, counterbalance candidate order, report per-case paired improvements and confidence intervals across boards (and run-to-run spread). Current baseline workflow is one measurement, not a significance test.
+3. Report exact length rate separately from proof rate, mean/P95/worst excess moves, relative error, mean/P50/P95/P99/max search latency, timeout count, expansions, restart/reclaim counts, difficulty strata by reference length. Record RSS and end-to-end process time; process wall includes one PDB load plus all searches in that shard, so wall minus total search time is an overhead estimate, not per-board cold start. PDB generation time, disk footprint, loading and resource budgets must be disclosed separately for cross-model comparisons.
+4. Track memory in MiB rather than record count alone. Initial resource target single CPU, <=2 GiB process peak RSS; report PDB build resources separately. Do not hide memory or time regressions. Node counts are diagnostic: different solvers count nodes differently.
+5. Adopt a candidate only if it improves paired development quality without regression in solution validity/coverage and improves or preserves robustness; run release comparison after freezing candidate. Repeatedly selecting the minimum among noisy runs is not a scientific comparison. The web recommendation remains a historical convenience until repeated benchmark selection is implemented.
+
+## Executed baseline workflow
+[Quality v2](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-quality-v2.yml) measures the frozen Grouped OPEN single 6666 champion (5M records, no fingerprint/reclaim) on DeepCubeA496 and OwnUniform100 at 10 seconds, and Korf50 at 5/10/20 seconds. All outputs include validated paths and machine-readable metrics. This is 746 searches. New reclamation/index experiments are evaluated separately, using Korf50 and Stress30.

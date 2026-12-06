@@ -51,6 +51,26 @@ Test `curl http://localhost:8080/api/config` on the host and `curl http://192.16
 
 ## Benchmarks
 
+### Grouped OPEN result and new competitive objective
+
+[Run 47664251454](https://github.com/Neogr1/24-Puzzle/actions/runs/47664251454): 320 replay-validated solutions, 10 s.
+
+| Mode | Korf50 mean | P95 | Exact length | Mean search | Stress30 mean length |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original 5M | 2.10% | 5.94% | 16/50 | 9.876 s | 100.63 |
+| Grouped 5M | **1.91%** | **4.35%** | 16/50 | **9.864 s** | 100.63 |
+| Grouped 8M | 2.55% | 7.55% | 16/50 | 9.873 s | 100.90 |
+| Original 8M | 2.71% | 7.48% | 14/50 | 9.884 s | 101.37 |
+
+Grouped 5M meets the former 2% / 5% milestone and becomes the recommended historical configuration. Its mean expansions increase from 7,523,791 to 8,700,127 (+15.6%). More records did not improve solution quality. [CSV](benchmarks/grouped_open_summary.csv).
+
+New final objective: independently developed solver with >=99% exact length, <=0.02 mean extra moves, <=2 worst extra moves, <=5 s mean search and 100% coverage on the public reference corpus. Competitive milestone: >=97%, <=0.08 mean extra, <=4 worst extra, <=10 s. See [benchmark protocol v2](benchmarks/PROTOCOL_V2.md) for historical DeepCubeA comparison, fixed corpus roles and measurement rules. The current champion is being measured on the full 496-case reference, new OwnUniform100 and Korf50 time curve.
+
+### Frontier retention and fingerprint index (experimental)
+
+`--reclaim-open` retains all improving live OPEN records and their immutable ancestor chains at the record cap, forgetting only unneeded duplicate-table entries. A compaction must recover at least 20% of records or the original restart is used. Rebuild best-g, grouped OPEN and lower buckets; preserve the incumbent and certified lower bound. `--fingerprint-index` stores a 9-bit hash tag in the unused upper bits of a 32-bit slot and still verifies full key equality on tag matches. It is limited to compact indices with <=8,388,607 records. Compare each option and their combination at 5M/10 s on Korf50 and Stress30, with RSS, restart and reclaimed-record counters. [Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-reclaim.yml).
+
+
 ### Hybrid search (Korf50)
 
 [Run 47656385821](https://github.com/Neogr1/24-Puzzle/actions/runs/47656385821), 250 replay-validated solutions, 10 s per board.

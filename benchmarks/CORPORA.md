@@ -19,3 +19,7 @@ The 1996 Korf/Taylor ten boards are already included in Korf50; they do not prov
 python3 tools/validate_corpora.py
 ./build/puzzle24 bench --pdb 6666 --adaptive --compact --packed-pdb --nodes 3000000 --seconds 10 --corpus benchmarks/deepcubea100.txt --count 100
 ```
+
+## Protocol v2
+
+See [PROTOCOL_V2.md](PROTOCOL_V2.md) for updated competitive goals and corpus roles. `own_uniform100.txt` is an explicitly fixed, reproducible, newly generated solvable stress corpus with unknown optimum (-1). The full DeepCubeA496 baseline is a comparison, not an untouched holdout after evaluation.

@@ -61,6 +61,10 @@ Test `curl http://localhost:8080/api/config` on the host and `curl http://192.16
 
 [CSV](benchmarks/hybrid_summary.csv). Best historical mean remains 2.26% (portfolio single 5M); the repeat was 2.69%. The model picker ranks measured Korf50 runs by mean error, then P95 and time, and shows repeat results separately. The recommended model is selected even when its PDB needs preparation; Quick Start selects a ready smaller profile. No automatic large download or generation is performed.
 
+### Table-driven linear conflict (experimental)
+
+`--fast-lines` replaces repeated line LIS computations with a 7,776-byte lookup table and incremental base-six row/column codes. The heuristic value is unchanged. The Korf50 [ablation workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-fast-lines.yml) checks exact heuristic equality and compares four configurations at the same search budget.
+
 ### Packed state and lower-bound buckets (experimental)
 
 `--fast-state` updates the packed key by XOR of two tile fields, caches the blank position, and reuses the state heuristic on reopen. `--bucket-lower` replaces the admissible lower-bound heap with exact integer f counts, maintaining counts on expansion and supersession. The weighted priority queue remains unchanged. Both options are available in advanced web settings. [Comparison workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-fast-state.yml).

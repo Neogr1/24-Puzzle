@@ -61,6 +61,10 @@ New-NetFirewallRule -DisplayName "24-Puzzle LAN (TCP 8080)" -Direction Inbound -
 
 [CSV](benchmarks/hybrid_summary.csv). 최고 평균 오차 기록은 기존 Portfolio 단일 500만의 2.26%이며 같은 구성의 재측정은 2.69%입니다. 웹 모델 선택기는 Korf50 전체 해결 기록을 평균 오차, P95, 시간 순으로 정렬하고 재측정을 별도로 표시합니다. 추천 모델은 PDB 준비 전에도 기본 선택되며, 빠른 시작은 준비된 작은 PDB를 사용합니다. 대용량 PDB는 사용자 요청 시에만 생성합니다.
 
+### Linear Conflict 조회 테이블 (실험)
+
+`--fast-lines`는 반복적인 행·열 LIS 계산을 7,776바이트 조회 테이블 및 6진수 기반 증분 인덱스로 대체합니다. 휴리스틱 값은 변경하지 않습니다. [Korf50 비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-fast-lines.yml)에서 동일한 탐색 예산으로 네 가지 구성을 비교하고 정확한 거리값 일치를 검증합니다.
+
 ### Packed State 및 하한 Bucket (실험)
 
 `--fast-state`는 두 타일 비트 필드의 XOR로 자식 키를 계산하고 빈칸 위치를 저장하며 재개방 상태의 휴리스틱을 재사용합니다. `--bucket-lower`는 허용적 f값 하한 힙을 정수 빈도 배열로 대체하며 확장 및 상태 갱신 시 빈도를 유지합니다. 가중 탐색 우선순위 큐는 그대로 사용합니다. 웹 고급 설정에서 선택할 수 있습니다. [비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-fast-state.yml).

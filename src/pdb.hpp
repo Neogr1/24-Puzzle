@@ -59,7 +59,7 @@ struct Pdb {
  }
  int eval(const Board& pos)const{int h=0;for(size_t j=0;j<groups.size();j++){U64 id=0;int distance=0;for(int t:groups[j]){id=(id<<5)|pos[t];if(residual[j])distance+=md(t,pos[t]);}h+=lookup(j,id,distance,pos[BLANK]);}return h;}
 };
-struct Heuristic {std::vector<Pdb> pdbs;bool symmetry=true,lazy_partitions=false;int operator()(const Board& b)const{int h=line_conflict(b);if(pdbs.empty())return h;Board pos{},tr{};for(int i=0;i<N;i++){pos[b[i]]=i;tr[transpose(b[i])]=transpose(i);}for(auto& p:pdbs){h=std::max(h,p.eval(pos));if(symmetry)h=std::max(h,p.eval(tr));}return h;}};
+struct Heuristic {std::vector<Pdb> pdbs;bool symmetry=true,lazy_partitions=false,fast_lines=false;int operator()(const Board& b)const{int h=line_conflict(b);if(pdbs.empty())return h;Board pos{},tr{};for(int i=0;i<N;i++){pos[b[i]]=i;tr[transpose(b[i])]=transpose(i);}for(auto& p:pdbs){h=std::max(h,p.eval(pos));if(symmetry)h=std::max(h,p.eval(tr));}return h;}};
 inline std::vector<uint8_t> generate(const std::vector<int>& group,ZeroAware* extra=nullptr){
  if(extra)*extra=ZeroAware{};
  const int k=group.size();const uint32_t full=(1u<<N)-1;const size_t n=entries(k);uint32_t adj[N]{};for(int p=0;p<N;p++)for(int m=0;m<4;m++){int q=neighbor(p,m);if(q>=0)adj[p]|=1u<<q;}

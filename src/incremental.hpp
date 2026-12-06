@@ -1,5 +1,6 @@
 #pragma once
 #include "pdb.hpp"
+#include "line_codes.hpp"
 namespace p24 {
 // One mutable evaluator per search traversal. No extra state in stored A* nodes.
 class IncrementalHeuristic {
@@ -16,7 +17,8 @@ class IncrementalHeuristic {
         int lookup(int s,int g,int blank) const {return pdb->lookup(g,ids[s][g],md_values[s][g],blank);}
         void move(int s,int tile,int from,int to){int g=group[tile];ids[s][g]+=U64(to-from)<<shift[tile];if(pdb->packed_mode)md_values[s][g]+=md(tile,to)-md(tile,from);int v=lookup(s,g,from);sums[s]+=v-values[s][g];values[s][g]=v;}
     };
-    bool symmetry,lazy_partitions;
+    bool symmetry,lazy_partitions,fast_lines;
+    LineCodes line_codes;
     int md_sum=0, conflict_sum=0;
     std::array<int,10> conflicts{};
     std::vector<Pattern> patterns;
@@ -28,10 +30,11 @@ class IncrementalHeuristic {
     }
     void refresh(const Board& b,int axis,int line){int i=5*axis+line;int v=conflict(b,axis,line);conflict_sum+=v-conflicts[i];conflicts[i]=v;}
 public:
-    explicit IncrementalHeuristic(const Heuristic& h):symmetry(h.symmetry),lazy_partitions(h.lazy_partitions){patterns.reserve(h.pdbs.size());for(const auto& p:h.pdbs)patterns.emplace_back(p);}
+    explicit IncrementalHeuristic(const Heuristic& h):symmetry(h.symmetry),lazy_partitions(h.lazy_partitions),fast_lines(h.fast_lines){patterns.reserve(h.pdbs.size());for(const auto& p:h.pdbs)patterns.emplace_back(p);}
     void reset(const Board& b){
         md_sum=manhattan(b);conflict_sum=0;conflicts.fill(0);
-        for(int a=0;a<2;++a)for(int l=0;l<5;++l)refresh(b,a,l);
+        if(fast_lines){line_codes.reset(b);conflict_sum=line_codes.value();}
+        else for(int a=0;a<2;++a)for(int l=0;l<5;++l)refresh(b,a,l);
         int z=blank(b);
         for(auto& p:patterns){p.ids={};p.sums={};p.md_values={};for(int pos=0;pos<N;++pos){int t=b[pos];if(t==BLANK)continue;p.ids[0][p.group[t]]|=U64(pos)<<p.shift[t];if(p.pdb->packed_mode)p.md_values[0][p.group[t]]+=md(t,pos);if(symmetry){int tt=transpose(t);p.ids[1][p.group[tt]]|=U64(transpose(pos))<<p.shift[tt];if(p.pdb->packed_mode)p.md_values[1][p.group[tt]]+=md(tt,transpose(pos));}}
             for(int s=0;s<(symmetry?2:1);++s)for(size_t g=0;g<p.pdb->groups.size();++g){p.values[s][g]=p.lookup(s,g,s?transpose(z):z);p.sums[s]+=p.values[s][g];}}
@@ -39,16 +42,21 @@ public:
     // Board must already reflect the move. Undo calls the same method with reversed positions.
     void move(const Board& b,int tile,int from,int to){
         md_sum+=md(tile,to)-md(tile,from);
-        refresh(b,0,from/5);if(from/5!=to/5)refresh(b,0,to/5);
-        refresh(b,1,from%5);if(from%5!=to%5)refresh(b,1,to%5);
+        if(fast_lines){line_codes.move(tile,from,to);conflict_sum=line_codes.value();}
+        else{refresh(b,0,from/5);if(from/5!=to/5)refresh(b,0,to/5);
+        refresh(b,1,from%5);if(from%5!=to%5)refresh(b,1,to%5);}
         for(auto& p:patterns){p.move(0,tile,from,to);if(symmetry)p.move(1,transpose(tile),transpose(from),transpose(to));}
     }
     // A* siblings share the parent cache; compute a child without modifying it.
     int after(const Board& b,int tile,int from,int to) const {
-        int v=md_sum+md(tile,to)-md(tile,from)+conflict_sum;
-        auto delta=[&](int axis,int line){return conflict(b,axis,line)-conflicts[5*axis+line];};
-        v+=delta(0,from/5);if(from/5!=to/5)v+=delta(0,to/5);
-        v+=delta(1,from%5);if(from%5!=to%5)v+=delta(1,to%5);
+        int v=md_sum+md(tile,to)-md(tile,from);
+        if(fast_lines)v+=line_codes.after(tile,from,to);
+        else{
+            v+=conflict_sum;
+            auto delta=[&](int axis,int line){return conflict(b,axis,line)-conflicts[5*axis+line];};
+            v+=delta(0,from/5);if(from/5!=to/5)v+=delta(0,to/5);
+            v+=delta(1,from%5);if(from%5!=to%5)v+=delta(1,to%5);
+        }
         // Exact zero-aware additive sums change by at most one per legal move.
         // A lower bound on the maximum is enough to discard noncompetitive sums.
         // Do not apply this to blank-independent PDBs.

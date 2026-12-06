@@ -258,7 +258,7 @@ public:
             ++result.expanded;
             if(progress_enabled&&(result.expanded&32767)==0)search_progress(result.expanded,result.lower,result.found?int(result.path.size()):-1,result.peak_nodes);
             RootPatternTracker::Projections projections{};if(tracker)projections=tracker->project(b);
-            int z=fast_state?r.blank_pos:blank(b);bool reset_done=false;if(incremental&&!fast_state){evaluator.reset(b);reset_done=true;}
+            int z=fast_state?r.blank_pos:blank(b);if(tracker)r.tracked=tracker->refresh(r.tracked,projections,z);bool reset_done=false;if(incremental&&!fast_state){evaluator.reset(b);reset_done=true;}
             for(int i=0;i<4;++i){
                 int m=(i+move_offset)%4;
                 if(r.move!=255 && m==(r.move^1))continue;
@@ -273,7 +273,7 @@ public:
                         h=incremental?evaluator.after(b,tile,p,z):heuristic(b);
                     }
                     RootPatternTracker::Packed tracked=tracker?tracker->after(r.tracked,projections,tile,p,z):RootPatternTracker::Packed{};
-                    if(tracker)h=std::max(h,RootPatternTracker::sum(tracked));
+                    if(tracker){++result.root_pattern_evaluated;int gain=RootPatternTracker::sum(tracked)-h;if(gain>0){++result.root_pattern_stronger;result.root_pattern_gain_sum+=gain;h+=gain;}}
                     if(g+h<static_cast<uint32_t>(upper))add(k,id,g,h,m,uint8_t(p),tracked);
                 }
                 std::swap(b[z],b[p]);

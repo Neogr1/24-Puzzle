@@ -18,7 +18,7 @@ private:
     static constexpr uint32_t FULL=(1u<<N)-1;
     int sides=0,k=0,bits=0;
     U64 mask=0;
-    bool keep_failures=false;
+    bool keep_failures=false,share_bounds=false;
     std::array<uint32_t,N> adj{};
     std::array<std::array<int,2>,3> groups{};
     std::array<int,N> owner{},shift{};
@@ -32,6 +32,7 @@ private:
     enum class Status {found,exhausted,timeout};
     std::vector<Entry> tt;
     std::array<std::vector<Entry>,3> failures;
+    mutable std::array<std::vector<Entry>,3> shared;
     std::vector<State> trail,solution;
     uint64_t attempts=0;
     uint32_t component(uint32_t occ,int z)const{
@@ -40,6 +41,23 @@ private:
         while(pending){int p=std::countr_zero(pending);pending&=pending-1;
             uint32_t add=adj[p]&free&~reached;reached|=add;pending|=add;}
         return reached;
+    }
+    // A bounded direct-mapped table keyed by projection and free component.
+    // A collision loses information, never establishes a false match.
+    int shared_read(int side,U64 id,int z,int lower)const{
+        const auto& table=shared[side];if(table.empty())return lower;
+        const auto& e=table[Hash{}(Key{id,0})&(table.size()-1)];
+        if(e.bound>lower&&e.key.lo==id&&(e.key.hi&(U64(1)<<z))){
+            if((e.bound-lower)&1)throw std::logic_error("shared bound parity");
+            ++shared_hits;return e.bound;
+        }
+        return lower;
+    }
+    void shared_write(int side,U64 id,uint32_t occ,int z,int lower)const{
+        auto& table=shared[side];if(table.empty()||lower<=0)return;
+        auto& e=table[Hash{}(Key{id,0})&(table.size()-1)];
+        if(e.key.lo==id&&(e.key.hi&(U64(1)<<z))&&e.bound>=lower)return;
+        e={Key{id,uint64_t(component(occ,z))},lower};++shared_writes;
     }
     State state(const Board& b,int side)const{
         auto p=project(b);State s{p[side],blank(b),{},{}};
@@ -119,9 +137,9 @@ private:
 public:
     uint64_t expanded=0;
     int exact_groups=0;
-    mutable uint64_t hits=0,failure_hits=0;
+    mutable uint64_t hits=0,failure_hits=0,shared_hits=0,shared_writes=0;
     double seconds=0;
-    RootPatternTracker(const Board& b,const Pdb& p,int pairing,Clock::time_point deadline,size_t cap,bool retain=false):pdb(p),keep_failures(retain){
+    RootPatternTracker(const Board& b,const Pdb& p,int pairing,Clock::time_point deadline,size_t cap,bool retain=false,bool share=false):pdb(p),keep_failures(retain),share_bounds(share){
         auto start=Clock::now();
         if(!p.zero_mode||(p.groups.size()!=4&&p.groups.size()!=6))
             throw std::invalid_argument("root tracking requires exact zero-aware 6666 or 444444 PDB");
@@ -148,6 +166,7 @@ public:
             initialize(b,side,stop,slots);
         }
         std::vector<Entry>().swap(tt);
+        if(share_bounds){auto projections=project(b);for(int side=0;side<sides;++side){shared[side].resize(slots);shared_write(side,projections[side].id,projections[side].occ,blank(b),root_lower[side]);}}
         seconds=std::chrono::duration<double>(Clock::now()-start).count();
     }
     Projections project(const Board& b)const{
@@ -159,6 +178,10 @@ public:
     static int sum(const Packed& x){return int(x[0])+x[1]+x[2];}
     Packed root()const{return {uint8_t(root_lower[0]),uint8_t(root_lower[1]),uint8_t(root_lower[2])};}
     int group_count()const{return sides;}
+    Packed refresh(Packed old,const Projections& parent,int z)const{
+        if(share_bounds)for(int i=0;i<sides;++i)old[i]=uint8_t(shared_read(i,parent[i].id,z,old[i]));
+        return old;
+    }
     Packed after(Packed old,const Projections& parent,int tile,int from,int to)const{
         int side=owner[tile];
         int lower=old[side];
@@ -177,6 +200,7 @@ public:
                 if(bound>lower){lower=bound;++failure_hits;}
             }
         }
+        if(share_bounds)lower=shared_read(side,id,from,lower);
         auto it=witness[side].find(id);
         if(it!=witness[side].end()){
             for(const auto& entry:it->second)if(entry.component&(1u<<from)){
@@ -185,6 +209,7 @@ public:
             }
         }
         if(lower>255)throw std::logic_error("root tracked distance overflow");
+        if(share_bounds)shared_write(side,id,parent[side].occ^(1u<<from)^(1u<<to),from,lower);
         old[side]=uint8_t(lower);return old;
     }
 };

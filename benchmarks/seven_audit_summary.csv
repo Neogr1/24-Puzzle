@@ -1,0 +1,4 @@
+mode,korf50_mean_bound,uniform100_mean_bound,full_seconds_1m,incremental_seconds_1m,checksum,peak_rss_kib,process_wall_seconds
+baseline,81.50,81.84,0.527658,0.140677,81831694,939408,14.97
+seven,80.66,81.06,0.473753,0.103015,81125878,6566628,34.53
+mixed,81.54,81.92,0.843383,0.235058,81932884,7262216,49.82

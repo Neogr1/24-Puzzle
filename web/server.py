@@ -10,6 +10,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
+from catalog import catalog, recommend
 
 ROOT = Path(__file__).resolve().parents[1]
 GROUPS = {
@@ -23,6 +24,8 @@ PROFILES = {
     "six": ("6666 PDB", ["6666"], ["--packed-pdb"]),
     "zero": ("6666 Zero-Aware Direct + Lazy", ["6666"], ["--packed-pdb","--zero-aware","--zero-direct","--lazy-partitions"]),
     "dual": ("6666 + 6666b Zero-Aware Block", ["6666","6666b"], ["--packed-pdb","--zero-aware"]),
+    "directdual": ("6666 + 6666b Zero-Aware Direct", ["6666","6666b"], ["--packed-pdb","--zero-aware","--zero-direct"]),
+    "lazydual": ("6666 + 6666b Zero-Aware Lazy", ["6666","6666b"], ["--packed-pdb","--zero-aware","--lazy-partitions"]),
     "fastdual": ("6666 + 6666b Direct + Lazy", ["6666","6666b"], ["--packed-pdb","--zero-aware","--zero-direct","--lazy-partitions"]),
 }
 DATASETS = {"korf50":"korf50.txt", "deepcubea100":"deepcubea100.txt"}
@@ -47,6 +50,8 @@ class App:
         self.db=db.resolve()
         self.busy=threading.Lock()
         self.status={"state":"idle","message":""}
+        self.benchmarks=catalog()
+        self.recommended=recommend(self.benchmarks)
     def missing(self,profile):
         _,parts,flags=PROFILES[profile]
         zero="--zero-aware" in flags
@@ -58,7 +63,7 @@ class App:
                     absent.append((p,i,zero))
         return absent
     def config(self):
-        return {"profiles":[{"id":p,"label":v[0],"ready":not self.missing(p),"missing":len(self.missing(p))} for p,v in PROFILES.items()],"status":self.status}
+        return {"profiles":[{"id":p,"label":v[0],"ready":not self.missing(p),"missing":len(self.missing(p))} for p,v in PROFILES.items()],"status":self.status,"benchmarks":self.benchmarks,"recommended":self.recommended}
     def invoke(self,args,timeout,input=None):
         p=subprocess.run([self.solver,*args],cwd=ROOT,input=input,text=True,encoding="utf-8",capture_output=True,timeout=timeout)
         if p.returncode: raise RuntimeError((p.stderr or p.stdout or "Solver failed")[-1200:])
@@ -79,13 +84,13 @@ class App:
     def solve(self,data):
         b=data.get("board")
         if not valid_board(b):raise ValueError("Board must be a solvable permutation of 0..24 (24 = blank)")
-        profile=data.get("profile","balanced")
+        profile=data.get("profile",self.recommended["profile"])
         if not isinstance(profile,str) or profile not in PROFILES:raise ValueError("Unknown profile")
-        seconds=data.get("seconds",10);nodes=data.get("nodes",3000000)
+        seconds=data.get("seconds",10);nodes=data.get("nodes",self.recommended["nodes"] if "profile" not in data else 3000000)
         if type(seconds) not in (int,float) or not math.isfinite(seconds) or not 0.1<=seconds<=120:raise ValueError("Search time must be 0.1–120 seconds")
         if type(nodes) is not int or not 1000<=nodes<=5000000:raise ValueError("Node limit must be 1,000–5,000,000")
-        strategy=data.get("strategy","adaptive")
-        if strategy not in ("adaptive","portfolio","hybrid","optimal","ida"):raise ValueError("Unknown search strategy")
+        strategy=data.get("strategy",self.recommended["strategy"] if "profile" not in data else "adaptive")
+        if strategy not in ("adaptive","portfolio","stitch","perimeter","hybrid","fast","buckets","fastbuckets","optimal","ida"):raise ValueError("Unknown search strategy")
         if not self.busy.acquire(blocking=False):raise BlockingIOError("Solver is busy")
         try:
             if self.missing(profile):raise ValueError("Generate the selected PDBs first")
@@ -93,10 +98,13 @@ class App:
             _,parts,flags=PROFILES[profile]
             args=["solve","--root",str(self.db),"--seconds",str(seconds),"--nodes",str(nodes),*flags]
             if parts:args+=["--pdb",",".join(parts)]
-            if strategy in ("adaptive","portfolio","hybrid"):
+            if strategy not in ("optimal","ida"):
                 args+=["--adaptive","--compact"]
-                if strategy in ("portfolio","hybrid"):args.append("--portfolio")
-                if strategy=="hybrid":args+=["--stitch","--perimeter","10"]
+                if strategy!="adaptive":args.append("--portfolio")
+                if strategy in ("stitch","hybrid"):args.append("--stitch")
+                if strategy in ("perimeter","hybrid"):args+=["--perimeter","10"]
+                if strategy in ("fast","fastbuckets"):args.append("--fast-state")
+                if strategy in ("buckets","fastbuckets"):args.append("--bucket-lower")
             elif strategy=="optimal":args+=["--weight","1"]
             else:args+=["--ida","--weight","1"]
             begin=time.monotonic()

@@ -14,13 +14,32 @@ cd 24-Puzzle
 docker compose up --build
 ```
 
-[http://localhost:8080](http://localhost:8080)에 접속합니다. 이미지는 C++ 솔버를 빌드하고 55554 PDB를 생성합니다. 더 큰 구성을 선택한 후 **선택 PDB 생성** 버튼을 누르면 누락된 그룹을 생성하며 Docker 볼륨에 저장합니다. 6타일 Zero-Aware 생성은 메모리 사용량이 크므로 대형 구성에는 Docker 메모리 8GB 이상을 권장합니다. 최초 빌드·생성 및 PDB 로딩 시간은 탐색 시간과 별개입니다. `docker compose down`으로 종료하면 볼륨은 유지됩니다.
+[http://localhost:8080](http://localhost:8080)에 접속합니다. 이미지는 C++ 솔버를 빌드하고 55554 PDB를 생성합니다. 실측 기준 추천 모델이 자동 선택됩니다. **PDB 준비** 버튼을 누르면 누락된 그룹을 생성하며, 즉시 실행하려면 빠른 시작을 선택합니다. 생성 데이터는 Docker 볼륨에 저장합니다. 6타일 Zero-Aware 생성은 메모리 사용량이 크므로 대형 구성에는 Docker 메모리 8GB 이상을 권장합니다. 최초 빌드·생성 및 PDB 로딩 시간은 탐색 시간과 별개입니다. `docker compose down`으로 종료하면 볼륨은 유지됩니다.
 
 Docker 없이도 아래 빌드를 수행한 후 `python web/server.py --solver build/puzzle24`로 실행할 수 있습니다(Windows 다중 구성 빌드: `python web/server.py --solver build/Release/puzzle24.exe`). Python 3.10 이상 표준 라이브러리만 사용합니다. 누락된 PDB는 웹 UI에서 생성할 수 있습니다.
 
 1~24 타일과 0 빈칸 또는 CLI 형식 입력, 무작위 보드, 타일 직접 이동, Korf50 / DeepCubeA100 입력, 탐색 옵션, 풀이 애니메이션 및 실행별 비교를 지원합니다. 요청마다 네이티브 솔버를 구동하며 PDB 로딩 및 프로세스 시작 시간은 전체 실행 시간으로 별도 표시합니다. 기본 로컬 접속 전용이며 클라우드 서비스나 학습 모델은 필요하지 않습니다.
 
 ## 벤치마크
+
+### Hybrid 탐색 결과 (Korf50)
+
+[실험 #47656385821](https://github.com/Neogr1/24-Puzzle/actions/runs/47656385821), 250개 해 경로 검증, 보드당 10초.
+
+| 구성 | 평균 오차 | P95 | 최적 길이 일치 | 평균 탐색 시간 |
+| --- | ---: | ---: | ---: | ---: |
+| Portfolio 단일 500만 (재측정) | 2.69% | 6.67% | 14/50 | 9.940초 |
+| Stitch | 2.65% | 6.67% | 14/50 | 9.936초 |
+| Perimeter | 2.61% | 6.67% | 14/50 | 9.936초 |
+| Hybrid 단일 | 2.65% | 6.67% | 14/50 | 9.938초 |
+| Hybrid 다중 300만 | **2.60%** | **6.25%** | 13/50 | 9.944초 |
+
+[CSV](benchmarks/hybrid_summary.csv). 최고 평균 오차 기록은 기존 Portfolio 단일 500만의 2.26%이며 같은 구성의 재측정은 2.69%입니다. 웹 모델 선택기는 Korf50 전체 해결 기록을 평균 오차, P95, 시간 순으로 정렬하고 재측정을 별도로 표시합니다. 추천 모델은 PDB 준비 전에도 기본 선택되며, 빠른 시작은 준비된 작은 PDB를 사용합니다. 대용량 PDB는 사용자 요청 시에만 생성합니다.
+
+### Packed State 및 하한 Bucket (실험)
+
+`--fast-state`는 두 타일 비트 필드의 XOR로 자식 키를 계산하고 빈칸 위치를 저장하며 재개방 상태의 휴리스틱을 재사용합니다. `--bucket-lower`는 허용적 f값 하한 힙을 정수 빈도 배열로 대체하며 확장 및 상태 갱신 시 빈도를 유지합니다. 가중 탐색 우선순위 큐는 그대로 사용합니다. 웹 고급 설정에서 선택할 수 있습니다. [비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-fast-state.yml).
+
 
 ### Portfolio 및 레코드 한도 비교 (Korf50)
 

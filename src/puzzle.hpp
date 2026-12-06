@@ -14,6 +14,16 @@ using U64=uint64_t;
 struct Key { U64 lo=0,hi=0; bool operator==(const Key&)const=default; };
 struct Hash { size_t operator()(Key k)const {auto mix=[](U64 x){x^=x>>30;x*=0xbf58476d1ce4e5b9ULL;x^=x>>27;x*=0x94d049bb133111ebULL;return x^(x>>31);};return mix(k.lo)^std::rotl(mix(k.hi),23);} };
 inline Key pack(const Board& b){Key k;for(int i=0;i<12;i++)k.lo|=U64(b[i])<<(5*i);for(int i=12;i<24;i++)k.hi|=U64(b[i])<<(5*(i-12));k.lo|=U64(b[24]&15)<<60;k.hi|=U64(b[24]>>4)<<60;return k;}
+// XOR the two 5-bit fields without repacking the full board.
+inline Key moved_key(Key k,int blank_pos,int tile_pos,int tile){
+    const U64 delta=U64(BLANK^tile);
+    auto flip=[&](int p){
+        if(p<12)k.lo^=delta<<(5*p);
+        else if(p<24)k.hi^=delta<<(5*(p-12));
+        else{k.lo^=(delta&15)<<60;k.hi^=(delta>>4)<<60;}
+    };
+    flip(blank_pos);flip(tile_pos);return k;
+}
 inline Board unpack(Key k){Board b{};for(int i=0;i<12;i++)b[i]=(k.lo>>(5*i))&31;for(int i=12;i<24;i++)b[i]=(k.hi>>(5*(i-12)))&31;b[24]=(k.lo>>60)|((k.hi>>60)<<4);return b;}
 inline Board goal(){Board b{};for(int i=0;i<N;i++)b[i]=i;return b;}
 inline int md(int a,int b){return std::abs(a/5-b/5)+std::abs(a%5-b%5);}

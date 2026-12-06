@@ -12,7 +12,7 @@ namespace p24 {
 // even when a better g-value supersedes an ancestor. Reopen improved states.
 class AnytimeWorkspace {
     static constexpr uint32_t NONE = UINT32_MAX;
-    struct Record { Key key; uint32_t parent, g; uint16_t h; uint8_t move; bool open; };
+    struct Record { Key key; uint32_t parent, g; uint16_t h; uint8_t move; bool open; uint8_t blank_pos; };
     struct Entry {
         double f; uint16_t h; uint32_t id;
         bool operator<(const Entry& b) const {
@@ -27,6 +27,9 @@ class AnytimeWorkspace {
     bool compact;
     unsigned move_offset;
     const Perimeter* perimeter;
+    bool fast_state, bucket_lower;
+    std::vector<uint32_t> f_counts;
+    uint32_t min_f=UINT32_MAX;
     std::vector<uint32_t> slots;
     IncrementalHeuristic evaluator;
     std::vector<Record> records;
@@ -47,13 +50,30 @@ class AnytimeWorkspace {
         if (!r.open) return false;
         return compact || lookup(r.key)==id;
     }
-    void add(Key key,uint32_t parent,uint32_t g,int h,uint8_t move) {
+    void count_add(uint32_t f){
+        if(f>=f_counts.size())f_counts.resize(size_t(f)+1,0);
+        ++f_counts[f];min_f=std::min(min_f,f);
+    }
+    void close(uint32_t id){
+        auto& r=records[id];if(!r.open)return;
+        r.open=false;
+        if(bucket_lower){
+            uint32_t f=r.g+r.h;
+            if(!f_counts[f])throw std::logic_error("lower bucket underflow");
+            --f_counts[f];
+            if(f==min_f&&!f_counts[f]){
+                while(min_f<f_counts.size()&&!f_counts[min_f])++min_f;
+                if(min_f==f_counts.size())min_f=UINT32_MAX;
+            }
+        }
+    }
+    void add(Key key,uint32_t parent,uint32_t g,int h,uint8_t move,uint8_t z) {
         uint32_t id=static_cast<uint32_t>(records.size());
-        records.push_back({key,parent,g,static_cast<uint16_t>(h),move,true});
-        if(compact){size_t i=slot(key);if(slots[i]!=NONE)records[slots[i]].open=false;slots[i]=id;}
-        else best_g[key]=id;
+        records.push_back({key,parent,g,static_cast<uint16_t>(h),move,true,z});
+        if(compact){size_t i=slot(key);if(slots[i]!=NONE)close(slots[i]);slots[i]=id;}
+        else{if(bucket_lower){auto old=lookup(key);if(old!=NONE)close(old);}best_g[key]=id;}
         weighted_open.push({g+weight*h,static_cast<uint16_t>(h),id});
-        admissible_open.push({double(g+h),static_cast<uint16_t>(h),id});
+        if(bucket_lower)count_add(g+h);else admissible_open.push({double(g+h),static_cast<uint16_t>(h),id});
     }
     void clean(Queue& q) { while (!q.empty() && !live(q.top().id)) q.pop(); }
     std::string path(uint32_t id) const {
@@ -64,12 +84,12 @@ class AnytimeWorkspace {
     }
 public:
     enum class Stop { goal, deadline, capacity, exhausted };
-    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr):
-        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),evaluator(h) {
+    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false):
+        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),fast_state(fast),bucket_lower(buckets),evaluator(h) {
         records.reserve(std::min<size_t>(cap,1000000));
         if(compact){size_t n=1;while(n<cap+cap/2+1)n*=2;slots.assign(n,NONE);}
         else best_g.reserve(std::min<size_t>(cap,1000000));
-        add(pack(start),NONE,0,h(start),255);
+        add(pack(start),NONE,0,h(start),255,uint8_t(blank(start)));
     }
     void reweight(double w) {
         if(w==weight)return;
@@ -81,6 +101,7 @@ public:
         weighted_open=Queue(std::less<Entry>(),std::move(entries));
     }
     int lower(int incumbent) {
+        if(bucket_lower)return min_f==UINT32_MAX?incumbent:std::min(incumbent,int(min_f));
         clean(admissible_open);
         return admissible_open.empty()?incumbent:std::min(incumbent,int(admissible_open.top().f));
     }
@@ -117,14 +138,14 @@ public:
             if(weighted_open.empty())return Stop::exhausted;
             uint32_t id=weighted_open.top().id;
             Record r=records[id];
-            if(r.g+r.h>=static_cast<uint32_t>(upper)){weighted_open.pop();records[id].open=false;continue;}
+            if(r.g+r.h>=static_cast<uint32_t>(upper)){weighted_open.pop();close(id);continue;}
             // An exact suffix closes this record safely: every continuation
             // through it is at least as long as g + exact distance.
             // A later lower-g arrival still reopens the state.
             if(perimeter&&r.h<=perimeter->depth()){
                 int d=perimeter->distance(r.key);
                 if(d>=0){
-                    weighted_open.pop();records[id].open=false;
+                    weighted_open.pop();close(id);
                     if(size_t(r.g)+d<static_cast<size_t>(upper)){
                         auto p=path(id)+perimeter->suffix(r.key);
                         if(p.size()!=size_t(r.g)+d||!replay(start,p))throw std::logic_error("invalid perimeter solution");
@@ -135,25 +156,30 @@ public:
             }
             Board b=unpack(r.key);
             if(r.h==0 && b==goal()){
-                weighted_open.pop();records[id].open=false;
+                weighted_open.pop();close(id);
                 auto p=path(id);if(!replay(start,p))throw std::logic_error("invalid anytime path");
                 if(!result.found||p.size()<result.path.size()){result.path=std::move(p);result.found=true;return Stop::goal;}
                 continue;
             }
             // Do not discard a frontier record if the complete expansion does not fit.
             if(records.size()+4>cap)return Stop::capacity;
-            weighted_open.pop();records[id].open=false;
+            weighted_open.pop();close(id);
             ++result.expanded;
-            int z=blank(b);if(incremental)evaluator.reset(b);
+            int z=fast_state?r.blank_pos:blank(b);bool reset_done=false;if(incremental&&!fast_state){evaluator.reset(b);reset_done=true;}
             for(int i=0;i<4;++i){
                 int m=(i+move_offset)%4;
                 if(r.move!=255 && m==(r.move^1))continue;
                 int p=neighbor(z,m);if(p<0)continue;
-                int tile=b[p];std::swap(b[z],b[p]);Key k=pack(b);uint32_t g=r.g+1;
+                int tile=b[p];std::swap(b[z],b[p]);Key k=fast_state?moved_key(r.key,z,p,tile):pack(b);uint32_t g=r.g+1;
                 uint32_t old=lookup(k);
                 if(old==NONE||records[old].g>g){
-                    int h=incremental?evaluator.after(b,tile,p,z):heuristic(b);
-                    if(g+h<static_cast<uint32_t>(upper))add(k,id,g,h,m);
+                    int h;
+                    if(fast_state&&old!=NONE)h=records[old].h;
+                    else{
+                        if(incremental&&!reset_done){std::swap(b[z],b[p]);evaluator.reset(b);std::swap(b[z],b[p]);reset_done=true;}
+                        h=incremental?evaluator.after(b,tile,p,z):heuristic(b);
+                    }
+                    if(g+h<static_cast<uint32_t>(upper))add(k,id,g,h,m,uint8_t(p));
                 }
                 std::swap(b[z],b[p]);
             }

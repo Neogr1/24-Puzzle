@@ -14,13 +14,32 @@ cd 24-Puzzle
 docker compose up --build
 ```
 
-Open [http://localhost:8080](http://localhost:8080). The image builds the C++ solver and generates the 55554 PDB. Choose a larger profile and **Generate selected PDB** in the UI to provision missing groups; Docker stores them in the named volume. A 6-tile zero-aware group can require substantial generation memory; allocate at least 8 GB to Docker for larger profiles, or use 55554. First build/generation and PDB loading are separate from search time. Stop with `docker compose down` (keeps the volume).
+Open [http://localhost:8080](http://localhost:8080). The image builds the C++ solver and generates the 55554 PDB. The highest-ranked measured model is selected automatically. Click **PDB preparation** to provision missing groups, or select Quick Start for a ready profile; Docker stores them in the named volume. A 6-tile zero-aware group can require substantial generation memory; allocate at least 8 GB to Docker for larger profiles, or use 55554. First build/generation and PDB loading are separate from search time. Stop with `docker compose down` (keeps the volume).
 
 Native alternative: build the C++ binary as below, then `python web/server.py --solver build/puzzle24` (Windows multi-config builds: `python web/server.py --solver build/Release/puzzle24.exe`). Python 3.10+ standard library only. The native UI can generate missing PDBs itself.
 
 The UI accepts 1–24 with 0 as blank, or the CLI convention. It supports random solvable boards, legal tile moves, Korf50 / DeepCubeA100 cases, solver profiles, time/record budgets, path playback and same-session result comparisons. Each request runs the native solver; PDB loading and process startup are included in the separate wall-clock metric. The service is bound to localhost by default; no cloud service or trained model is required.
 
 ## Benchmarks
+
+### Hybrid search (Korf50)
+
+[Run 47656385821](https://github.com/Neogr1/24-Puzzle/actions/runs/47656385821), 250 replay-validated solutions, 10 s per board.
+
+| Configuration | Mean error | P95 | Exact length | Mean search time |
+| --- | ---: | ---: | ---: | ---: |
+| Portfolio single 5M (repeat) | 2.69% | 6.67% | 14/50 | 9.940 s |
+| Stitch | 2.65% | 6.67% | 14/50 | 9.936 s |
+| Perimeter | 2.61% | 6.67% | 14/50 | 9.936 s |
+| Hybrid single | 2.65% | 6.67% | 14/50 | 9.938 s |
+| Hybrid dual 3M | **2.60%** | **6.25%** | 13/50 | 9.944 s |
+
+[CSV](benchmarks/hybrid_summary.csv). Best historical mean remains 2.26% (portfolio single 5M); the repeat was 2.69%. The model picker ranks measured Korf50 runs by mean error, then P95 and time, and shows repeat results separately. The recommended model is selected even when its PDB needs preparation; Quick Start selects a ready smaller profile. No automatic large download or generation is performed.
+
+### Packed state and lower-bound buckets (experimental)
+
+`--fast-state` updates the packed key by XOR of two tile fields, caches the blank position, and reuses the state heuristic on reopen. `--bucket-lower` replaces the admissible lower-bound heap with exact integer f counts, maintaining counts on expansion and supersession. The weighted priority queue remains unchanged. Both options are available in advanced web settings. [Comparison workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-fast-state.yml).
+
 
 ### Portfolio and record budget (Korf50)
 

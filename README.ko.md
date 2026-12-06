@@ -108,6 +108,27 @@ New-NetFirewallRule -DisplayName "24-Puzzle LAN (TCP 8080)" -Direction Inbound -
 
 기존 Baseline이 더 좋은 해 품질을 보였으므로 추천 전략을 유지합니다. Stress30의 실제 최적해는 알려져 있지 않습니다. [Korf CSV](benchmarks/potential_summary.csv) · [Stress CSV](benchmarks/stress30_summary.csv)
 
+### 6타일 Ranking 실험 결과 (Korf50 및 Stress30)
+
+[실험 #47663485038](https://github.com/Neogr1/24-Puzzle/actions/runs/47663485038), 240회 전체 해결 및 경로 검증, 10초 / 500만 레코드.
+
+| Ranking | Korf50 평균 오차 | P95 | 최적해 일치 | 평균 탐색 시간 | Stress30 평균 해 길이 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 기존 | 2.111% | **4.35%** | 14/50 | 9.882초 | **100.77** |
+| 고정 6타일 | **2.031%** | **4.35%** | **16/50** | 9.880초 | 100.83 |
+| 3+3 분할 | 2.112% | 5.94% | 15/50 | 9.881초 | **100.77** |
+
+기존 및 고정 Ranking이 이번 실험에서 P95 5% 목표를 충족했습니다. 반올림 전 평균 오차는 2%를 초과합니다. Stress30 최적해는 미확인입니다. 이전 최고 평균 기록 2.029% 구성을 추천 상태로 유지합니다.
+
+| 연산 실험 | 기존 | 고정 6타일 | 3+3 분할 |
+| --- | ---: | ---: | ---: |
+| Ranking 200만 회, 3회 중앙값 | 10.823ms | 9.963ms | 6.001ms |
+| 증분 휴리스틱 100만 회 | 135.571ms | 137.360ms | 139.594ms |
+
+유효 순열 127,512,000개 전체가 기존 인덱스와 일치하고 휴리스틱 체크섬(81831694) 및 깊이 14 검증(218,893개 상태, 728,278개 이동)을 통과했습니다. 분할 Ranking의 순수 연산 이점은 증분 휴리스틱에 이어지지 않았습니다. 재측정 및 결합 실험 전에는 선택 옵션으로 유지합니다.
+
+[Ranking 집계](benchmarks/rank_summary.csv) · [Stress 집계](benchmarks/rank_stress_summary.csv) · [CI 순수 연산](benchmarks/rank_ci_micro.csv) · [휴리스틱 측정](benchmarks/rank_heuristic.csv).
+
 ### Weighted OPEN 그룹화 (실험)
 
 `--grouped-open`은 동일한 (g,h) 노드를 버킷에 묶고 비어 있지 않은 버킷마다 가중 힙 항목 하나만 유지합니다. 동일 버킷에서는 기존 최신 ID 우선 규칙을 유지하며, 가중치가 바뀔 때 전체 레코드 대신 버킷 힙을 재구성합니다. 평가 함수, 동점 순서 및 독립적인 허용적 하한 관리는 동일합니다. Potential 순서와는 함께 사용할 수 없으며 기본값은 기존 힙입니다.

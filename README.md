@@ -108,6 +108,27 @@ All solved 50/50. The combined configuration improves expansions by 41.0%. Incre
 
 Baseline remains the recommended strategy. The stress set has unknown optima. [Korf CSV](benchmarks/potential_summary.csv) · [Stress CSV](benchmarks/stress30_summary.csv).
 
+### Six-tile ranking results (Korf50 and Stress30)
+
+[Run 47663485038](https://github.com/Neogr1/24-Puzzle/actions/runs/47663485038): 240 searches completed, all solved and replay-validated, 10 s / 5M records.
+
+| Ranking | Korf50 mean error | P95 | Exact length | Mean search time | Stress30 mean length |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 2.111% | **4.35%** | 14/50 | 9.882 s | **100.77** |
+| Fixed six | **2.031%** | **4.35%** | **16/50** | 9.880 s | 100.83 |
+| Split 3+3 | 2.112% | 5.94% | 15/50 | 9.881 s | **100.77** |
+
+The Korf50 P95 goal is met by the original and fixed ranking in this run. Neither meets the unrounded 2% mean target. Stress30 optima remain unknown. The previous best mean (2.029%) remains the recommendation.
+
+| Microbenchmark | Original | Fixed six | Split 3+3 |
+| --- | ---: | ---: | ---: |
+| 2M ranks, median of 3 | 10.823 ms | 9.963 ms | 6.001 ms |
+| 1M incremental heuristic moves | 135.571 ms | 137.360 ms | 139.594 ms |
+
+All 127,512,000 valid six-position permutations matched the original rank. Full heuristic and incremental checksums matched (81831694); depth-14 validation passed (218,893 states, 728,278 moves). The split rank's isolated speedup does not carry over to incremental evaluation. Keep ranking optional pending repeat and combined measurements.
+
+[Rank summary](benchmarks/rank_summary.csv) · [Stress summary](benchmarks/rank_stress_summary.csv) · [CI microbenchmark](benchmarks/rank_ci_micro.csv) · [Heuristic timings](benchmarks/rank_heuristic.csv).
+
 ### Grouped weighted OPEN (experimental)
 
 `--grouped-open` stores one weighted-heap item per nonempty (g,h) bucket, with record IDs kept in insertion order and popped newest-first. Reweighting rebuilds the bucket heap rather than scanning all records. The weighted score and tie-break order remain unchanged; the independent admissible lower-bound accounting is unchanged. Potential ordering is not supported by this option. The original heap remains the default.

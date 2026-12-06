@@ -1,0 +1,7 @@
+rank_mode,mode,moves,seconds,checksum
+baseline,full,1000000,0.508191,81831694
+baseline,incremental,1000000,0.135571,81831694
+fixed,full,1000000,0.49406,81831694
+fixed,incremental,1000000,0.13736,81831694
+split,full,1000000,0.483578,81831694
+split,incremental,1000000,0.139594,81831694

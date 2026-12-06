@@ -61,6 +61,23 @@ New-NetFirewallRule -DisplayName "24-Puzzle LAN (TCP 8080)" -Direction Inbound -
 
 [CSV](benchmarks/hybrid_summary.csv). 최고 평균 오차 기록은 기존 Portfolio 단일 500만의 2.26%이며 같은 구성의 재측정은 2.69%입니다. 웹 모델 선택기는 Korf50 전체 해결 기록을 평균 오차, P95, 시간 순으로 정렬하고 재측정을 별도로 표시합니다. 추천 모델은 PDB 준비 전에도 기본 선택되며, 빠른 시작은 준비된 작은 PDB를 사용합니다. 대용량 PDB는 사용자 요청 시에만 생성합니다.
 
+### Packed State 및 하한 Bucket 결과 (Korf50)
+
+[실험 #47657714952](https://github.com/Neogr1/24-Puzzle/actions/runs/47657714952): 200개 해 경로 검증, 단일 6666 Zero-Aware Direct + Lazy, 3bit PDB, Adaptive Portfolio, 500만 레코드, 보드당 10초.
+
+| 구성 | 해결률 | 평균 오차 | P95 | 최적 길이 일치 | 평균 탐색 시간 | 평균 확장 노드 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 50/50 | 2.87% | 7.48% | 13/50 | 9.921초 | 5,176,774 |
+| Fast State | 50/50 | 2.49% | 6.25% | 14/50 | 9.913초 | 5,930,451 |
+| Lower Buckets | 50/50 | 2.68% | 7.34% | 13/50 | 9.892초 | 5,615,408 |
+| Combined | 50/50 | **2.26%** | **6.25%** | **15/50** | **9.879초** | **6,427,337** |
+
+결합 방식의 평균 확장 노드는 동일 실험 Baseline보다 24.2% 증가했습니다. 깊이 14까지 218,893개 상태, 728,278개 이동 및 100,000회 무작위 이동 시도 검증을 통과했습니다. 평균 오차 2%, P95 5% 목표는 아직 충족하지 못했습니다. [집계 CSV](benchmarks/fast_state_summary.csv) · [원본 Artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47657714952/artifacts/15991690067).
+
+```sh
+./build/puzzle24 bench --pdb 6666 --zero-aware --zero-direct --lazy-partitions --packed-pdb --adaptive --compact --portfolio --fast-state --bucket-lower --nodes 5000000 --seconds 10 --corpus benchmarks/korf50.txt --count 50
+```
+
 ### Linear Conflict 조회 테이블 (실험)
 
 `--fast-lines`는 반복적인 행·열 LIS 계산을 7,776바이트 조회 테이블 및 6진수 기반 증분 인덱스로 대체합니다. 휴리스틱 값은 변경하지 않습니다. [Korf50 비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-fast-lines.yml)에서 동일한 탐색 예산으로 네 가지 구성을 비교하고 정확한 거리값 일치를 검증합니다.

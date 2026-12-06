@@ -61,6 +61,23 @@ Test `curl http://localhost:8080/api/config` on the host and `curl http://192.16
 
 [CSV](benchmarks/hybrid_summary.csv). Best historical mean remains 2.26% (portfolio single 5M); the repeat was 2.69%. The model picker ranks measured Korf50 runs by mean error, then P95 and time, and shows repeat results separately. The recommended model is selected even when its PDB needs preparation; Quick Start selects a ready smaller profile. No automatic large download or generation is performed.
 
+### Packed state and lower-bound buckets (Korf50)
+
+[Run 47657714952](https://github.com/Neogr1/24-Puzzle/actions/runs/47657714952): 200 replay-validated paths, single 6666 Zero-Aware Direct + Lazy, packed PDB, adaptive portfolio, 5M records, 10 s per board.
+
+| Configuration | Solved | Mean error | P95 | Exact length | Mean search time | Mean expansions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 50/50 | 2.87% | 7.48% | 13/50 | 9.921 s | 5,176,774 |
+| Fast State | 50/50 | 2.49% | 6.25% | 14/50 | 9.913 s | 5,930,451 |
+| Lower Buckets | 50/50 | 2.68% | 7.34% | 13/50 | 9.892 s | 5,615,408 |
+| Combined | 50/50 | **2.26%** | **6.25%** | **15/50** | **9.879 s** | **6,427,337** |
+
+Combined expands 24.2% more nodes than the paired baseline. Depth-14 validation passed: 218,893 states, 728,278 directed moves, and 100,000 random move attempts. The 2% mean / 5% P95 target remains open. [Summary CSV](benchmarks/fast_state_summary.csv) · [Raw artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47657714952/artifacts/15991690067).
+
+```sh
+./build/puzzle24 bench --pdb 6666 --zero-aware --zero-direct --lazy-partitions --packed-pdb --adaptive --compact --portfolio --fast-state --bucket-lower --nodes 5000000 --seconds 10 --corpus benchmarks/korf50.txt --count 50
+```
+
 ### Table-driven linear conflict (experimental)
 
 `--fast-lines` replaces repeated line LIS computations with a 7,776-byte lookup table and incremental base-six row/column codes. The heuristic value is unchanged. The Korf50 [ablation workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-fast-lines.yml) checks exact heuristic equality and compares four configurations at the same search budget.

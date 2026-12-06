@@ -22,6 +22,34 @@ The UI accepts 1–24 with 0 as blank, or the CLI convention. It supports random
 
 ## Benchmarks
 
+### Portfolio and record budget (Korf50)
+
+[Run 47654744973](https://github.com/Neogr1/24-Puzzle/actions/runs/47654744973), all 300 searches completed and all 300 paths independently replayed in the summary job. Single-threaded, 10 s per board.
+
+| Configuration | Mean error | P95 error | Exact length | Mean search time | Mean expansions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Block dual, 3M | 2.91% | 7.55% | 10/50 | 9.967 s | 4,680,806 |
+| Direct + lazy dual, 3M | 2.78% | 6.25% | 10/50 | 9.952 s | 5,408,848 |
+| Portfolio dual, 3M | 2.58% | **5.94%** | 12/50 | 9.941 s | 5,297,508 |
+| Direct + lazy dual, 5M | 2.46% | 6.25% | 13/50 | 9.949 s | 5,244,396 |
+| Portfolio dual, 5M | 2.72% | 7.34% | 13/50 | 9.963 s | 5,083,710 |
+| Portfolio single, 5M | **2.26%** | 6.25% | **15/50** | **9.926 s** | 6,082,856 |
+
+All configurations solved 50/50. The single-partition portfolio has the best mean error; the dual 3M portfolio has the best P95. [Summary CSV](benchmarks/portfolio_summary.csv) · [Raw result artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47654744973/artifacts/15990197622).
+
+Best mean-error configuration:
+
+```sh
+./build/puzzle24 bench --pdb 6666 --zero-aware --zero-direct --lazy-partitions --packed-pdb --adaptive --compact --portfolio --nodes 5000000 --seconds 10 --corpus benchmarks/korf50.txt --count 50
+```
+
+### Perimeter and incumbent stitching (experimental)
+
+`--perimeter 10` builds an exact reverse-BFS table around the goal within the search budget. A forward search record that reaches this perimeter can immediately append its exact suffix. `--stitch` scans incumbent checkpoints against already discovered best-g records at control intervals; it replaces a prefix only when the resulting complete path is shorter and replay-valid. Both are optional and require adaptive search. The web UI exposes their combination with the portfolio strategy.
+
+[Paired Korf50 benchmark](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-hybrid.yml) compares the single 5M portfolio baseline, each optimization separately, their combination, and a dual 3M hybrid. DeepCubeA396 remains untouched for final evaluation.
+
+
 ### Direct index / lazy evaluation (Korf50 and DeepCubeA100)
 
 [Run 47652196596](https://github.com/Neogr1/24-Puzzle/actions/runs/47652196596), 750 searches; all solved. 10 s, 3M records. Each suite is reported separately.

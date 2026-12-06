@@ -1,0 +1,71 @@
+name: Korf50 perimeter and incumbent stitching
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/benchmark-hybrid.yml']
+  workflow_dispatch:
+    inputs:
+      pdb_run_id:
+        description: Successful zero-aware generation run
+        required: true
+        default: '47648344624'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.pdb_run_id || '47648344624' }}
+          pattern: zero-pdb-*
+          path: db
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+      - run: |
+          mkdir -p results
+          shard=${{ matrix.shard }}
+          if [ "$shard" = 0 ]; then
+            ./build/puzzle24 validate --pdb 6666,6666b --zero-aware --zero-direct --lazy-partitions --packed-pdb --steps 12 --count 4 > results/validation.txt
+          fi
+          for mode in single5 stitch5 perimeter5 hybrid5 hybriddual3; do
+            p=6666; nodes=5000000; flags=(--portfolio)
+            case "$mode" in
+              stitch5) flags+=(--stitch);;
+              perimeter5) flags+=(--perimeter 10);;
+              hybrid5) flags+=(--stitch --perimeter 10);;
+              hybriddual3) p=6666,6666b; nodes=3000000; flags+=(--stitch --perimeter 10);;
+            esac
+            ./build/puzzle24 bench --pdb "$p" --corpus benchmarks/korf50.txt --offset "$((shard*5))" --count 5 --seconds 10 --nodes "$nodes" --adaptive --compact --packed-pdb --zero-aware --zero-direct --lazy-partitions "${flags[@]}" > "results/${mode}_${shard}.csv"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: hybrid-${{ matrix.shard }}
+          path: results/
+          if-no-files-found: error
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: hybrid-*
+          path: results
+          merge-multiple: true
+      - run: |
+          python3 tools/score_paired.py results --corpus korf50.txt --modes single5 stitch5 perimeter5 hybrid5 hybriddual3 > results/summary.md
+          cat results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: hybrid-results
+          path: results/

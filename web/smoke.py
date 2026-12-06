@@ -26,7 +26,7 @@ def main():
     assert len(json.loads(get("/api/cases/deepcubea100")))==100
     assert any(p["id"]=="balanced" and p["ready"] for p in config["profiles"])
     b=list(range(25));b[-2],b[-1]=b[-1],b[-2]
-    for profile,strategy in [("light","adaptive"),("balanced","portfolio"),("balanced","optimal"),("balanced","ida")]:
+    for profile,strategy in [("light","adaptive"),("balanced","portfolio"),("balanced","hybrid"),("balanced","optimal"),("balanced","ida")]:
         r=post("/api/solve",dict(board=b,profile=profile,strategy=strategy,seconds=2,nodes=300000))
         assert r["found"] and r["optimal"] and r["length"]==1 and r["path"]=="R",r
     r=post("/api/solve",dict(board=list(range(25)),profile="light",seconds=1,nodes=1000))
@@ -35,5 +35,5 @@ def main():
     assert "error" in post("/api/solve",dict(board=b),400)
     assert "error" in post("/api/prepare",dict(profile="unknown"),400)
     assert post("/api/prepare",dict(profile="balanced"))["ready"]
-    print("PASS: static UI, datasets, four native search modes, parity, profile validation")
+    print("PASS: static UI, datasets, five native search modes, parity, profile validation")
 if __name__=="__main__":main()

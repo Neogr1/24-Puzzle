@@ -85,7 +85,7 @@ class App:
         if type(seconds) not in (int,float) or not math.isfinite(seconds) or not 0.1<=seconds<=120:raise ValueError("Search time must be 0.1–120 seconds")
         if type(nodes) is not int or not 1000<=nodes<=5000000:raise ValueError("Node limit must be 1,000–5,000,000")
         strategy=data.get("strategy","adaptive")
-        if strategy not in ("adaptive","portfolio","optimal","ida"):raise ValueError("Unknown search strategy")
+        if strategy not in ("adaptive","portfolio","hybrid","optimal","ida"):raise ValueError("Unknown search strategy")
         if not self.busy.acquire(blocking=False):raise BlockingIOError("Solver is busy")
         try:
             if self.missing(profile):raise ValueError("Generate the selected PDBs first")
@@ -93,9 +93,10 @@ class App:
             _,parts,flags=PROFILES[profile]
             args=["solve","--root",str(self.db),"--seconds",str(seconds),"--nodes",str(nodes),*flags]
             if parts:args+=["--pdb",",".join(parts)]
-            if strategy in ("adaptive","portfolio"):
+            if strategy in ("adaptive","portfolio","hybrid"):
                 args+=["--adaptive","--compact"]
-                if strategy=="portfolio":args.append("--portfolio")
+                if strategy in ("portfolio","hybrid"):args.append("--portfolio")
+                if strategy=="hybrid":args+=["--stitch","--perimeter","10"]
             elif strategy=="optimal":args+=["--weight","1"]
             else:args+=["--ida","--weight","1"]
             begin=time.monotonic()

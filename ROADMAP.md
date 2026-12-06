@@ -62,3 +62,10 @@ Korf50 외 DeepCubeA 496개 최적 거리 참조 데이터 추가. 100개 고정
 - 직접 조회 실험 완료: Korf50 최선 평균 2.77%, P95 최저 7.08% (다른 구성). DeepCubeA100 단일 Direct/Lazy 평균 1.03%, P95 4.26%.
 - 로컬 웹 UI, Docker Compose, PDB 준비 및 네이티브 탐색 연동, 자동 스모크 테스트 구성.
 - Adaptive Portfolio와 500만 레코드 비교 Workflow 구성. 독립 DeepCubeA396은 최종 검증용으로 유지.
+
+## Portfolio 이후
+
+- 웹 Docker 통합 테스트 및 C++ CI 성공 (#47654843495, #47654843426).
+- Korf50 Portfolio 단일 500만: 평균 2.26%, P95 6.25%, 15/50 최적 길이, 평균 9.926초. P95 최저는 다중 300만 Portfolio 5.94%.
+- 목표 주변 정확한 역방향 Perimeter 및 기존 해 체크포인트 결합 구현. Korf50 250회 비교와 깊이 12 검증, 웹 Hybrid 옵션 추가.
+- 평균 2%, P95 5% 목표 달성 여부는 신규 비교 결과로 판단. 독립 DeepCubeA396 최종 검증 보류.

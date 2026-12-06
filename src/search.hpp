@@ -14,7 +14,7 @@
 namespace p24 {
 using Clock=std::chrono::steady_clock;
 struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;};
-struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;size_t focal=0;const Learned* model=nullptr;};
+struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
 struct Node {Key key;uint32_t parent;uint16_t g,h;uint8_t move;};
 struct Item {double f;uint16_t h;uint32_t id;bool operator<(const Item& o)const{return f!=o.f?f>o.f:(h!=o.h?h>o.h:id<o.id);}};
 struct Phase {bool exhausted=false;int lower=0;};
@@ -81,6 +81,8 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
  std::vector<double> weights=o.weight>0?std::vector<double>{o.weight}:std::vector<double>{4.,2.5,1.7,1.3,1.1,1.};if(!o.anytime)weights.resize(1);
  if(o.adaptive && o.anytime && o.weight==0 && !o.focal){
   std::unique_ptr<AnytimeWorkspace> workspace;
+  std::unique_ptr<Perimeter> tail;
+  if(o.perimeter_depth)tail=std::make_unique<Perimeter>(o.perimeter_depth);
   double weight=2.2;
   auto search_end=o.refine?t+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(o.seconds*0.85)):end;
   unsigned stalls=0, attempts=0, generation=0;
@@ -93,18 +95,20 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
    // Control intervals and smoothed weights limit heap rebuild overhead.
    double interval=std::min(remaining,std::clamp(o.seconds*(r.found?0.13:0.08),0.08,1.5));
    auto stop=now+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(interval));
-   if(!workspace){workspace=std::make_unique<AnytimeWorkspace>(b,h,o.nodes,o.incremental,o.compact,o.portfolio?generation%4:0);++generation;}
+   if(!workspace){workspace=std::make_unique<AnytimeWorkspace>(b,h,o.nodes,o.incremental,o.compact,o.portfolio?generation%4:0,tail.get());++generation;}
    workspace->reweight(weight);
    size_t previous=r.found?r.path.size():SIZE_MAX;
    int old_lower=r.lower;
    auto status=workspace->advance(stop,r);
+   if(o.stitch)workspace->stitch(r);
    if(o.opportunistic&&status==AnytimeWorkspace::Stop::goal&&Clock::now()<end){
     auto polish_end=std::min(end,Clock::now()+std::chrono::milliseconds(35));
     r.path=refine_path(b,r.path,polish_end,r.expanded);
    }
    int upper=r.found?int(r.path.size()):INT_MAX;
    int lb=workspace->lower(upper);if(lb!=INT_MAX)r.lower=std::max(r.lower,lb);
-   if(r.found&&r.lower>=upper){r.optimal=true;r.lower=upper;break;}
+   if(r.found&&r.lower>upper)throw std::logic_error("incumbent below certified lower bound");
+   if(r.found&&r.lower==upper){r.optimal=true;break;}
    if(status==AnytimeWorkspace::Stop::exhausted)break;
    bool improved=r.found&&r.path.size()<previous;
    bool capped=status==AnytimeWorkspace::Stop::capacity;

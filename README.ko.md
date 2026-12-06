@@ -22,6 +22,34 @@ Docker 없이도 아래 빌드를 수행한 후 `python web/server.py --solver b
 
 ## 벤치마크
 
+### Portfolio 및 레코드 한도 비교 (Korf50)
+
+[실험 #47654744973](https://github.com/Neogr1/24-Puzzle/actions/runs/47654744973). 300회 탐색과 집계 작업이 성공했으며 모든 해 경로를 독립 재생 검증했습니다. 단일 스레드, 보드당 10초입니다.
+
+| 구성 | 평균 오차 | P95 오차 | 최적해 일치 | 평균 탐색 시간 | 평균 확장 노드 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Block 다중, 300만 | 2.91% | 7.55% | 10/50 | 9.967초 | 4,680,806 |
+| Direct + Lazy 다중, 300만 | 2.78% | 6.25% | 10/50 | 9.952초 | 5,408,848 |
+| Portfolio 다중, 300만 | 2.58% | **5.94%** | 12/50 | 9.941초 | 5,297,508 |
+| Direct + Lazy 다중, 500만 | 2.46% | 6.25% | 13/50 | 9.949초 | 5,244,396 |
+| Portfolio 다중, 500만 | 2.72% | 7.34% | 13/50 | 9.963초 | 5,083,710 |
+| Portfolio 단일, 500만 | **2.26%** | 6.25% | **15/50** | **9.926초** | 6,082,856 |
+
+모든 구성에서 50개를 해결했습니다. 평균 오차는 단일 분할 500만 Portfolio, P95는 다중 분할 300만 Portfolio가 가장 낮습니다. [집계 CSV](benchmarks/portfolio_summary.csv) · [원본 Artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47654744973/artifacts/15990197622)
+
+평균 오차 기준 최선의 구성:
+
+```sh
+./build/puzzle24 bench --pdb 6666 --zero-aware --zero-direct --lazy-partitions --packed-pdb --adaptive --compact --portfolio --nodes 5000000 --seconds 10 --corpus benchmarks/korf50.txt --count 50
+```
+
+### Perimeter 및 경로 결합 (실험)
+
+`--perimeter 10`은 탐색 시간 예산 내에서 목표 상태 주변의 정확한 역방향 BFS 테이블을 생성합니다. 정방향 탐색이 해당 상태에 도달하면 최적 접미 경로를 결합합니다. `--stitch`는 제어 구간마다 기존 최선 경로의 중간 상태를 이미 탐색한 best-g 레코드와 대조합니다. 더 짧은 접두 경로를 발견하고 전체 경로의 재생 검증을 통과한 경우에만 교체합니다. 두 옵션은 Adaptive 탐색에서 사용하며 웹 UI에서 Portfolio와 결합해 실행할 수 있습니다.
+
+[동일 Korf50 비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-hybrid.yml)는 단일 분할 500만 Portfolio, 두 기법 각각과 결합, 다중 분할 300만 결합을 비교합니다. DeepCubeA396은 최종 평가용으로 유지합니다.
+
+
 ### 직접 조회 / 지연 평가 결과 (Korf50 및 DeepCubeA100)
 
 [실험 #47652196596](https://github.com/Neogr1/24-Puzzle/actions/runs/47652196596), 탐색 750회 전체 해결. 10초, 300만 레코드 기준입니다.

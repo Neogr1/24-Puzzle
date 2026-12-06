@@ -1,5 +1,6 @@
 #pragma once
 #include "incremental.hpp"
+#include "perimeter.hpp"
 #include <chrono>
 #include <cmath>
 #include <limits>
@@ -25,6 +26,7 @@ class AnytimeWorkspace {
     bool incremental;
     bool compact;
     unsigned move_offset;
+    const Perimeter* perimeter;
     std::vector<uint32_t> slots;
     IncrementalHeuristic evaluator;
     std::vector<Record> records;
@@ -62,8 +64,8 @@ class AnytimeWorkspace {
     }
 public:
     enum class Stop { goal, deadline, capacity, exhausted };
-    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0):
-        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),evaluator(h) {
+    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr):
+        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),evaluator(h) {
         records.reserve(std::min<size_t>(cap,1000000));
         if(compact){size_t n=1;while(n<cap+cap/2+1)n*=2;slots.assign(n,NONE);}
         else best_g.reserve(std::min<size_t>(cap,1000000));
@@ -82,6 +84,28 @@ public:
         clean(admissible_open);
         return admissible_open.empty()?incumbent:std::min(incumbent,int(admissible_open.top().f));
     }
+    // Reuse already-discovered prefixes to checkpoints on the incumbent.
+    // A checkpoint may be CLOSED; its immutable parent chain is still valid.
+    template<class Result>
+    bool stitch(Result& result) const {
+        if(!result.found||result.path.empty())return false;
+        const std::string original=result.path;
+        Board b=start;int z=blank(b);uint32_t best_id=NONE;size_t best_cut=0,best=original.size();
+        for(size_t i=0;i<=original.size();++i){
+            auto id=lookup(pack(b));
+            if(id!=NONE&&size_t(records[id].g)+original.size()-i<best){
+                best=size_t(records[id].g)+original.size()-i;best_id=id;best_cut=i;
+            }
+            if(i==original.size())break;
+            int m=int(std::find(LABEL,LABEL+4,original[i])-LABEL);int p=m<4?neighbor(z,m):-1;
+            if(p<0)throw std::logic_error("invalid incumbent checkpoint");
+            std::swap(b[z],b[p]);z=p;
+        }
+        if(best_id==NONE)return false;
+        auto candidate=path(best_id)+original.substr(best_cut);
+        if(candidate.size()!=best||!replay(start,candidate))throw std::logic_error("invalid stitched solution");
+        result.path=std::move(candidate);return true;
+    }
     template<class Result,class TimePoint>
     Stop advance(TimePoint deadline,Result& result) {
         uint64_t iterations=0;
@@ -94,6 +118,21 @@ public:
             uint32_t id=weighted_open.top().id;
             Record r=records[id];
             if(r.g+r.h>=static_cast<uint32_t>(upper)){weighted_open.pop();records[id].open=false;continue;}
+            // An exact suffix closes this record safely: every continuation
+            // through it is at least as long as g + exact distance.
+            // A later lower-g arrival still reopens the state.
+            if(perimeter&&r.h<=perimeter->depth()){
+                int d=perimeter->distance(r.key);
+                if(d>=0){
+                    weighted_open.pop();records[id].open=false;
+                    if(size_t(r.g)+d<static_cast<size_t>(upper)){
+                        auto p=path(id)+perimeter->suffix(r.key);
+                        if(p.size()!=size_t(r.g)+d||!replay(start,p))throw std::logic_error("invalid perimeter solution");
+                        result.path=std::move(p);result.found=true;return Stop::goal;
+                    }
+                    continue;
+                }
+            }
             Board b=unpack(r.key);
             if(r.h==0 && b==goal()){
                 weighted_open.pop();records[id].open=false;

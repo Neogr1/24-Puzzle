@@ -14,7 +14,7 @@
 namespace p24 {
 using Clock=std::chrono::steady_clock;
 struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;};
-struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
+struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;bool grouped_open=false;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
 struct Node {Key key;uint32_t parent;uint16_t g,h;uint8_t move;};
 struct Item {double f;uint16_t h;uint32_t id;bool operator<(const Item& o)const{return f!=o.f?f>o.f:(h!=o.h?h>o.h:id<o.id);}};
 struct Phase {bool exhausted=false;int lower=0;};
@@ -95,7 +95,7 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
    // Control intervals and smoothed weights limit heap rebuild overhead.
    double interval=std::min(remaining,std::clamp(o.seconds*(r.found?0.13:0.08),0.08,1.5));
    auto stop=now+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(interval));
-   if(!workspace){workspace=std::make_unique<AnytimeWorkspace>(b,h,o.nodes,o.incremental,o.compact,o.portfolio?generation%4:0,tail.get(),o.fast_state,o.bucket_lower);++generation;}
+   if(!workspace){workspace=std::make_unique<AnytimeWorkspace>(b,h,o.nodes,o.incremental,o.compact,o.portfolio?generation%4:0,tail.get(),o.fast_state,o.bucket_lower,o.grouped_open);++generation;}
    // Preserve the initial weighted search; use a tighter, incumbent-relative
    // ranking after the first solution. All puzzle solutions have equal parity.
    bool potential=r.found&&(o.potential_mode==1||(o.potential_mode==2&&(quality_stalls/2)%2==0));

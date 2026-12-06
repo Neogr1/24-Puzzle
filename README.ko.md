@@ -108,6 +108,12 @@ New-NetFirewallRule -DisplayName "24-Puzzle LAN (TCP 8080)" -Direction Inbound -
 
 기존 Baseline이 더 좋은 해 품질을 보였으므로 추천 전략을 유지합니다. Stress30의 실제 최적해는 알려져 있지 않습니다. [Korf CSV](benchmarks/potential_summary.csv) · [Stress CSV](benchmarks/stress30_summary.csv)
 
+### Weighted OPEN 그룹화 (실험)
+
+`--grouped-open`은 동일한 (g,h) 노드를 버킷에 묶고 비어 있지 않은 버킷마다 가중 힙 항목 하나만 유지합니다. 동일 버킷에서는 기존 최신 ID 우선 규칙을 유지하며, 가중치가 바뀔 때 전체 레코드 대신 버킷 힙을 재구성합니다. 평가 함수, 동점 순서 및 독립적인 허용적 하한 관리는 동일합니다. Potential 순서와는 함께 사용할 수 없으며 기본값은 기존 힙입니다.
+
+[비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-grouped-open.yml)는 Korf50 및 고정 Stress30에서 10초 제한, 기존/그룹화 힙, 500만/800만 레코드를 교차 비교합니다. 큐 순서 일치, 고정 레코드 예산 탐색 일치 및 독립 BFS 거리 검증을 수행합니다. 성능 향상은 실측 결과로 판단합니다.
+
 ### 6타일 순열 Ranking 최적화 (실험)
 
 `--rank-fixed`는 6타일 순열의 기존 사전식 순위를 고정 연산으로 계산합니다. `--rank-split`은 3+3 분할에 384KiB 조회 테이블을 적용하고 POPCNT 호출 수를 줄입니다. 기존 PDB 인덱스와 압축 형식은 그대로 유지하며 다른 크기의 패턴은 기존 Ranking을 사용합니다.

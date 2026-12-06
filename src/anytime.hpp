@@ -1,6 +1,7 @@
 #pragma once
 #include "incremental.hpp"
 #include "perimeter.hpp"
+#include "grouped_open.hpp"
 #include <chrono>
 #include <cmath>
 #include <limits>
@@ -27,7 +28,7 @@ class AnytimeWorkspace {
     bool compact;
     unsigned move_offset;
     const Perimeter* perimeter;
-    bool fast_state, bucket_lower;
+    bool fast_state, bucket_lower, grouped_open;
     std::vector<uint32_t> f_counts;
     uint32_t min_f=UINT32_MAX;
     std::vector<uint32_t> slots;
@@ -35,6 +36,7 @@ class AnytimeWorkspace {
     std::vector<Record> records;
     std::unordered_map<Key,uint32_t,Hash> best_g;
     Queue weighted_open, admissible_open;
+    GroupedOpen grouped;
     double weight = 1;
     int potential_target=-1;
     // Minimize the inverse of estimated potential, h/(B-g), for a strict
@@ -81,10 +83,15 @@ class AnytimeWorkspace {
         records.push_back({key,parent,g,static_cast<uint16_t>(h),move,true,z});
         if(compact){size_t i=slot(key);if(slots[i]!=NONE)close(slots[i]);slots[i]=id;}
         else{if(bucket_lower){auto old=lookup(key);if(old!=NONE)close(old);}best_g[key]=id;}
-        weighted_open.push({priority(g,h),static_cast<uint16_t>(h),id});
+        if(grouped_open)grouped.push(id,g,static_cast<uint16_t>(h));
+        else weighted_open.push({priority(g,h),static_cast<uint16_t>(h),id});
         if(bucket_lower)count_add(g+h);else admissible_open.push({double(g+h),static_cast<uint16_t>(h),id});
     }
     void clean(Queue& q) { while (!q.empty() && !live(q.top().id)) q.pop(); }
+    bool open_empty()const{return grouped_open?grouped.empty():weighted_open.empty();}
+    uint32_t open_top()const{return grouped_open?grouped.top():weighted_open.top().id;}
+    void open_pop(){if(grouped_open)grouped.pop();else weighted_open.pop();}
+    void clean_weighted(){while(!open_empty()&&!live(open_top()))open_pop();}
     std::string path(uint32_t id) const {
         std::string p;
         for (;records[id].parent!=NONE;id=records[id].parent) p+=LABEL[records[id].move];
@@ -93,8 +100,8 @@ class AnytimeWorkspace {
     }
 public:
     enum class Stop { goal, deadline, capacity, exhausted };
-    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false):
-        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),fast_state(fast),bucket_lower(buckets),evaluator(h) {
+    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false):
+        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),evaluator(h) {
         records.reserve(std::min<size_t>(cap,1000000));
         if(compact){size_t n=1;while(n<cap+cap/2+1)n*=2;slots.assign(n,NONE);}
         else best_g.reserve(std::min<size_t>(cap,1000000));
@@ -102,7 +109,9 @@ public:
     }
     void reweight(double w,int target=-1) {
         if(target==potential_target&&(target>=0||w==weight)){weight=w;return;}
+        if(grouped_open&&target>=0)throw std::invalid_argument("grouped OPEN requires weighted priority");
         weight=w;potential_target=target;
+        if(grouped_open){grouped.reweight(w);return;}
         std::vector<Entry> entries; entries.reserve(compact?records.size():best_g.size());
         for(uint32_t id=0;id<records.size();++id) if(live(id)) {
             const auto& r=records[id]; entries.push_back({priority(r.g,r.h),r.h,id});
@@ -143,18 +152,18 @@ public:
             if((iterations++&255)==0 && std::chrono::steady_clock::now()>=deadline)return Stop::deadline;
             int upper=result.found?int(result.path.size()):std::numeric_limits<int>::max();
             if(lower(upper)>=upper && result.found)return Stop::exhausted;
-            clean(weighted_open);
-            if(weighted_open.empty())return Stop::exhausted;
-            uint32_t id=weighted_open.top().id;
+            clean_weighted();
+            if(open_empty())return Stop::exhausted;
+            uint32_t id=open_top();
             Record r=records[id];
-            if(r.g+r.h>=static_cast<uint32_t>(upper)){weighted_open.pop();close(id);continue;}
+            if(r.g+r.h>=static_cast<uint32_t>(upper)){open_pop();close(id);continue;}
             // An exact suffix closes this record safely: every continuation
             // through it is at least as long as g + exact distance.
             // A later lower-g arrival still reopens the state.
             if(perimeter&&r.h<=perimeter->depth()){
                 int d=perimeter->distance(r.key);
                 if(d>=0){
-                    weighted_open.pop();close(id);
+                    open_pop();close(id);
                     if(size_t(r.g)+d<static_cast<size_t>(upper)){
                         auto p=path(id)+perimeter->suffix(r.key);
                         if(p.size()!=size_t(r.g)+d||!replay(start,p))throw std::logic_error("invalid perimeter solution");
@@ -165,14 +174,14 @@ public:
             }
             Board b=unpack(r.key);
             if(r.h==0 && b==goal()){
-                weighted_open.pop();close(id);
+                open_pop();close(id);
                 auto p=path(id);if(!replay(start,p))throw std::logic_error("invalid anytime path");
                 if(!result.found||p.size()<result.path.size()){result.path=std::move(p);result.found=true;return Stop::goal;}
                 continue;
             }
             // Do not discard a frontier record if the complete expansion does not fit.
             if(records.size()+4>cap)return Stop::capacity;
-            weighted_open.pop();close(id);
+            open_pop();close(id);
             ++result.expanded;
             if(progress_enabled&&(result.expanded&32767)==0)search_progress(result.expanded,result.lower,result.found?int(result.path.size()):-1,result.peak_nodes);
             int z=fast_state?r.blank_pos:blank(b);bool reset_done=false;if(incremental&&!fast_state){evaluator.reset(b);reset_done=true;}

@@ -108,6 +108,12 @@ All solved 50/50. The combined configuration improves expansions by 41.0%. Incre
 
 Baseline remains the recommended strategy. The stress set has unknown optima. [Korf CSV](benchmarks/potential_summary.csv) · [Stress CSV](benchmarks/stress30_summary.csv).
 
+### Grouped weighted OPEN (experimental)
+
+`--grouped-open` stores one weighted-heap item per nonempty (g,h) bucket, with record IDs kept in insertion order and popped newest-first. Reweighting rebuilds the bucket heap rather than scanning all records. The weighted score and tie-break order remain unchanged; the independent admissible lower-bound accounting is unchanged. Potential ordering is not supported by this option. The original heap remains the default.
+
+[Paired benchmark](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-grouped-open.yml) compares ordinary and grouped OPEN at 5M and 8M record limits, on Korf50 and the fixed Stress30 set at 10 s. Tests compare queue order against the ordinary heap, fixed-budget workspace traces, and independent BFS distances. Memory and speed improvements are hypotheses until measured.
+
 ### Six-tile permutation ranking (experimental)
 
 `--rank-fixed` specializes the lexicographic partial-permutation rank for six tiles. `--rank-split` uses a 384 KiB table of three-position masks and rank contributions, reducing the number of population counts from four in fixed mode to three. Both return the original archive index. Other pattern sizes retain the generic rank function.

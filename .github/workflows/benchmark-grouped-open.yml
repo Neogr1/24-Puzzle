@@ -1,0 +1,68 @@
+name: Grouped weighted OPEN and record budget
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/benchmark-grouped-open.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+      - run: |
+          mkdir -p results/korf50 results/stress30
+          shard=${{ matrix.shard }}
+          common=(--pdb 6666 --seconds 10 --adaptive --compact --portfolio --packed-pdb --zero-aware --zero-direct --lazy-partitions --fast-state --bucket-lower --fast-lines)
+          if [ "$shard" = 0 ]; then
+            ./build/puzzle24 validate --pdb 6666 --zero-aware --zero-direct --lazy-partitions --packed-pdb --fast-lines --steps 14 --count 4 > results/validation.txt
+          fi
+          for mode in baseline grouped grouped8 baseline8; do
+            flags=(); nodes=5000000
+            case "$mode" in
+              grouped) flags=(--grouped-open);;
+              grouped8) flags=(--grouped-open); nodes=8000000;;
+              baseline8) nodes=8000000;;
+            esac
+            ./build/puzzle24 bench "${common[@]}" --nodes "$nodes" "${flags[@]}" --corpus benchmarks/korf50.txt --offset "$((shard*5))" --count 5 > "results/korf50/${mode}_${shard}.csv"
+            ./build/puzzle24 bench "${common[@]}" --nodes "$nodes" "${flags[@]}" --steps -1 --seed 20261206 --offset "$((shard*3))" --count 3 > "results/stress30/${mode}_${shard}.csv"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: grouped-open-${{ matrix.shard }}
+          path: results/
+          if-no-files-found: error
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: grouped-open-*
+          path: results
+          merge-multiple: true
+      - run: |
+          python3 tools/score_paired.py results/korf50 --corpus korf50.txt --modes baseline grouped grouped8 baseline8 > results/korf50-summary.md
+          python3 tools/score_stress.py results/stress30 --count 30 --modes baseline grouped grouped8 baseline8 > results/stress30-summary.md
+          cat results/korf50-summary.md results/stress30-summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: grouped-open-results
+          path: results/

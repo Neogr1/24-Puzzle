@@ -3,6 +3,7 @@
 #include "progress.hpp"
 #include "rank_six.hpp"
 #include "zero_aware.hpp"
+#include "dynamic_cover.hpp"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -64,7 +65,41 @@ struct Pdb {
  }
  int eval(const Board& pos)const{int h=0;for(size_t j=0;j<groups.size();j++){U64 id=0;int distance=0;for(int t:groups[j]){id=(id<<5)|pos[t];if(residual[j])distance+=md(t,pos[t]);}h+=lookup(j,id,distance,pos[BLANK]);}return h;}
 };
-struct Heuristic {std::vector<Pdb> pdbs;bool symmetry=true,lazy_partitions=false,fast_lines=false;int operator()(const Board& b)const{int h=line_conflict(b);if(pdbs.empty())return h;Board pos{},tr{};for(int i=0;i<N;i++){pos[b[i]]=i;tr[transpose(b[i])]=transpose(i);}for(auto& p:pdbs){h=std::max(h,p.eval(pos));if(symmetry)h=std::max(h,p.eval(tr));}return h;}};
+struct Heuristic {
+    std::vector<Pdb> pdbs;
+    bool symmetry=true,lazy_partitions=false,fast_lines=false,dynamic_partitions=false;
+    DynamicCover dynamic_cover;
+    void configure_dynamic(){
+        if(!dynamic_partitions)return;
+        if(!symmetry||pdbs.empty()||pdbs.size()>2)throw std::invalid_argument("dynamic partitions require symmetry and one or two six-tile partitions");
+        std::vector<uint32_t> masks;
+        for(const auto& p:pdbs){
+            if(!p.zero_mode||p.groups.size()!=4)throw std::invalid_argument("dynamic partitions require zero-aware six-tile groups");
+            for(int s=0;s<2;++s)for(const auto& g:p.groups){
+                uint32_t mask=0;for(int t:g)mask|=1u<<(s?transpose(t):t);masks.push_back(mask);
+            }
+        }
+        dynamic_cover.build(masks);
+    }
+    int operator()(const Board& b)const{
+        int h=line_conflict(b);if(pdbs.empty())return h;
+        Board pos{},tr{};for(int i=0;i<N;i++){pos[b[i]]=i;tr[transpose(b[i])]=transpose(i);}
+        if(dynamic_partitions){
+            DynamicCover::Values values{};size_t index=0;
+            for(const auto& p:pdbs)for(int s=0;s<2;++s){
+                const auto& ps=s?tr:pos;
+                for(size_t g=0;g<p.groups.size();++g){
+                    U64 id=0;int distance=0;
+                    for(int tile:p.groups[g]){id=(id<<5)|ps[tile];distance+=md(tile,ps[tile]);}
+                    int d=p.lookup(g,id,distance,ps[BLANK]);
+                    values[index++]=d-distance;
+                }
+            }
+            return std::max(h,manhattan(b)+dynamic_cover.residual(values));
+        }
+        for(auto& p:pdbs){h=std::max(h,p.eval(pos));if(symmetry)h=std::max(h,p.eval(tr));}return h;
+    }
+};
 inline std::vector<uint8_t> generate(const std::vector<int>& group,ZeroAware* extra=nullptr){
  if(extra)*extra=ZeroAware{};
  progress("preparing","allocate");

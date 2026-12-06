@@ -51,6 +51,13 @@ Test `curl http://localhost:8080/api/config` on the host and `curl http://192.16
 
 ## Benchmarks
 
+### Dynamic disjoint PDB covers (experimental)
+
+The current 6666 partition and its transposed view supply eight six-tile patterns. There are ten maximal disjoint covers: two complete four-pattern partitions and eight three-pattern covers. `--dynamic-partitions` evaluates the maximum of these additive cost partitions, adding Manhattan distance for uncovered tiles. Equivalently, add the largest sum of nonoverlapping pattern residuals to total Manhattan distance. Since each cover charges each moved tile at most once, the bound is admissible; exact zero-aware patterns also preserve consistency. No additional PDB files are required. The incremental evaluator updates only the affected pattern in each symmetry and recomputes the small cover maximum; fixed-partition lazy skips are bypassed for this mode. The option supports one or two zero-aware six-tile partitions with transpose symmetry.
+
+[Paired experiment](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-dynamic.yml) compares the champion, dynamic covers, and dynamic covers + fingerprint on Korf50/Stress30 at 10 s / 5M records. Root-heuristic audits on Korf50 and OwnUniform100 measure actual bound gains, independently of wall-clock search noise. Full/incremental equality, dominance and depth-14 BFS checks accompany the run. New options remain experimental until results are available.
+
+
 ### Grouped OPEN result and new competitive objective
 
 [Run 47664251454](https://github.com/Neogr1/24-Puzzle/actions/runs/47664251454): 320 replay-validated solutions, 10 s.

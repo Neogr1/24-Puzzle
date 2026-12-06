@@ -51,6 +51,13 @@ New-NetFirewallRule -DisplayName "24-Puzzle LAN (TCP 8080)" -Direction Inbound -
 
 ## 벤치마크
 
+### 동적 비중첩 PDB 분할 (실험)
+
+기존 6666 및 전치 대칭으로 얻는 8개 6타일 패턴에서 최대 비중첩 조합 10개(완전 분할 2개, 3패턴 조합 8개)를 구성합니다. `--dynamic-partitions`는 각 조합의 PDB 합과 미포함 타일의 Manhattan Distance를 더한 값 중 최대를 사용합니다. 전체 Manhattan Distance에 서로 겹치지 않는 패턴 잔차 합의 최대를 더하는 것과 같습니다. 한 이동의 비용을 중복 계산하지 않으므로 허용적이며 정확한 Zero-Aware 패턴에서는 일관성도 유지합니다. 추가 PDB 파일은 필요 없습니다. 증분 평가에서는 이동 영향을 받는 패턴만 갱신하고 조합 최댓값을 계산합니다. 기존 고정 분할의 Lazy Skip은 이 모드에서 사용하지 않습니다. 전치 대칭이 있는 6타일 Zero-Aware 분할 1~2개를 지원합니다.
+
+[비교 실험](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-dynamic.yml)은 기존 모델, 동적 분할, 동적 분할 + Fingerprint를 Korf50/Stress30에서 동일 10초·500만 레코드로 비교합니다. Korf50 및 OwnUniform100의 초기 휴리스틱 개선량을 별도로 측정하며, 전체/증분 평가 일치, 기존 하한 지배 및 깊이 14 BFS 검증을 수행합니다.
+
+
 ### Grouped OPEN 결과 및 신규 경쟁 목표
 
 [실험 #47664251454](https://github.com/Neogr1/24-Puzzle/actions/runs/47664251454), 320회 전체 해결 및 경로 검증, 10초.

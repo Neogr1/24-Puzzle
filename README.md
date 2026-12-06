@@ -78,7 +78,26 @@ Combined expands 24.2% more nodes than the paired baseline. Depth-14 validation 
 ./build/puzzle24 bench --pdb 6666 --zero-aware --zero-direct --lazy-partitions --packed-pdb --adaptive --compact --portfolio --fast-state --bucket-lower --nodes 5000000 --seconds 10 --corpus benchmarks/korf50.txt --count 50
 ```
 
-### Table-driven linear conflict (experimental)
+### Table-driven linear conflict (Korf50)
+
+[Run 47658362741](https://github.com/Neogr1/24-Puzzle/actions/runs/47658362741), 200 replay-validated paths, 10 s / 5M records.
+
+| Configuration | Mean error | P95 | Exact length | Mean time | Mean expansions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 2.92% | 7.55% | 10/50 | 9.945 s | 4,958,015 |
+| Fast Lines | 2.56% | 6.67% | 13/50 | 9.934 s | 5,330,335 |
+| Fast State + Bucket | 2.38% | 6.25% | 15/50 | 9.885 s | 6,215,002 |
+| All three | **2.03%** | **5.71%** | **16/50** | **9.876 s** | **6,989,385** |
+
+All solved 50/50. The combined configuration improves expansions by 41.0%. Incremental heuristic evaluation for 1M moves: 0.195536 s → 0.149954 s, equal checksum 81831694. Depth-14 validation passed (218,893 states, 728,278 directed moves). [CSV](benchmarks/fast_lines_summary.csv).
+
+### Incumbent-relative potential search (experimental)
+
+After the initial weighted search finds an incumbent of length U, `--potential` ranks OPEN by h/(U−2−g), with out-of-target states ranked last. The target reflects the fixed solution-length parity of a sliding puzzle. The admissible lower-bound queue, reopen rules and path validation are unchanged. `--potential-mix` alternates potential and weighted ordering in response to a lack of improvements; `--stall-restart` permits a restart after three stalled control intervals if sufficient time remains. These are optional policies, evaluated against the latest combined baseline.
+
+[Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-potential.yml): paired Korf50 plus 30 deterministic uniform solvable boards (seed 20261206), 10 s / 5M records per board. The generated stress set has no reference optimal lengths: report solution lengths, certified error upper bounds and excess over the best observed feasible solution, not actual optimality error.
+
+### Table-driven linear conflict (implementation)
 
 `--fast-lines` replaces repeated line LIS computations with a 7,776-byte lookup table and incremental base-six row/column codes. The heuristic value is unchanged. The Korf50 [ablation workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-fast-lines.yml) checks exact heuristic equality and compares four configurations at the same search budget.
 

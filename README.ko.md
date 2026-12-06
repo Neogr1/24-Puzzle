@@ -78,7 +78,26 @@ New-NetFirewallRule -DisplayName "24-Puzzle LAN (TCP 8080)" -Direction Inbound -
 ./build/puzzle24 bench --pdb 6666 --zero-aware --zero-direct --lazy-partitions --packed-pdb --adaptive --compact --portfolio --fast-state --bucket-lower --nodes 5000000 --seconds 10 --corpus benchmarks/korf50.txt --count 50
 ```
 
-### Linear Conflict 조회 테이블 (실험)
+### Linear Conflict 최적화 결과 (Korf50)
+
+[실험 #47658362741](https://github.com/Neogr1/24-Puzzle/actions/runs/47658362741), 200개 경로 검증, 10초 / 500만 레코드.
+
+| 구성 | 평균 오차 | P95 | 최적해 일치 | 평균 시간 | 평균 확장 노드 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 2.92% | 7.55% | 10/50 | 9.945초 | 4,958,015 |
+| Fast Lines | 2.56% | 6.67% | 13/50 | 9.934초 | 5,330,335 |
+| Fast State + Bucket | 2.38% | 6.25% | 15/50 | 9.885초 | 6,215,002 |
+| 전체 결합 | **2.03%** | **5.71%** | **16/50** | **9.876초** | **6,989,385** |
+
+모든 구성에서 50/50 해결. 전체 결합은 평균 확장 노드 41.0% 증가. 증분 휴리스틱 100만 회는 0.195536초 → 0.149954초로 단축되며 체크섬 81831694가 일치합니다. 깊이 14 검증(218,893개 상태, 728,278개 방향성 이동) 통과. [CSV](benchmarks/fast_lines_summary.csv).
+
+### 목표 비용 기반 Potential Search (실험)
+
+최초 해 U를 Weighted Search로 찾은 뒤 `--potential`은 OPEN을 h/(U−2−g)로 정렬하고 목표 비용을 초과하는 상태를 후순위로 둡니다. 슬라이딩 퍼즐 해 길이의 홀짝성이 고정되므로 U−2를 개선 목표로 사용합니다. 허용적 하한 관리, 재개방 및 해 경로 검증은 유지합니다. `--potential-mix`는 해 품질 정체에 따라 Potential과 Weighted 순서를 전환합니다. `--stall-restart`는 세 제어 구간 동안 개선이 없고 시간이 충분히 남았을 때 재시작을 허용합니다.
+
+[비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-potential.yml): Korf50과 자체 생성 완전 무작위 풀이 가능 보드 30개(seed 20261206), 동일 10초 / 500만 레코드. 자체 스트레스 세트의 최적해 길이는 알려져 있지 않으므로 해 길이, 증명 가능한 오차 상한, 비교 구성 중 가장 짧은 발견 해 대비 초과분을 측정합니다.
+
+### Linear Conflict 조회 테이블 (구현)
 
 `--fast-lines`는 반복적인 행·열 LIS 계산을 7,776바이트 조회 테이블 및 6진수 기반 증분 인덱스로 대체합니다. 휴리스틱 값은 변경하지 않습니다. [Korf50 비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-fast-lines.yml)에서 동일한 탐색 예산으로 네 가지 구성을 비교하고 정확한 거리값 일치를 검증합니다.
 

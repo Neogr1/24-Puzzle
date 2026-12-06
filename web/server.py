@@ -92,7 +92,7 @@ class App:
         if type(seconds) not in (int,float) or not math.isfinite(seconds) or not 0.1<=seconds<=120:raise ValueError("Search time must be 0.1–120 seconds")
         if type(nodes) is not int or not 1000<=nodes<=5000000:raise ValueError("Node limit must be 1,000–5,000,000")
         strategy=data.get("strategy",self.recommended["strategy"] if "profile" not in data else "adaptive")
-        if strategy not in ("adaptive","portfolio","stitch","perimeter","hybrid","fast","buckets","fastbuckets","optimal","ida"):raise ValueError("Unknown search strategy")
+        if strategy not in ("adaptive","portfolio","stitch","perimeter","hybrid","fast","buckets","fastbuckets","lines","fastall","optimal","ida"):raise ValueError("Unknown search strategy")
         if not self.busy.acquire(blocking=False):raise BlockingIOError("Solver is busy")
         try:
             if self.missing(profile):raise ValueError("Generate the selected PDBs first")
@@ -105,8 +105,9 @@ class App:
                 if strategy!="adaptive":args.append("--portfolio")
                 if strategy in ("stitch","hybrid"):args.append("--stitch")
                 if strategy in ("perimeter","hybrid"):args+=["--perimeter","10"]
-                if strategy in ("fast","fastbuckets"):args.append("--fast-state")
-                if strategy in ("buckets","fastbuckets"):args.append("--bucket-lower")
+                if strategy in ("fast","fastbuckets","fastall"):args.append("--fast-state")
+                if strategy in ("buckets","fastbuckets","fastall"):args.append("--bucket-lower")
+                if strategy in ("lines","fastall"):args.append("--fast-lines")
             elif strategy=="optimal":args+=["--weight","1"]
             else:args+=["--ida","--weight","1"]
             begin=time.monotonic()

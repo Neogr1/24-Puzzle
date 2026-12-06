@@ -14,7 +14,7 @@
 namespace p24 {
 using Clock=std::chrono::steady_clock;
 struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;};
-struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
+struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
 struct Node {Key key;uint32_t parent;uint16_t g,h;uint8_t move;};
 struct Item {double f;uint16_t h;uint32_t id;bool operator<(const Item& o)const{return f!=o.f?f>o.f:(h!=o.h?h>o.h:id<o.id);}};
 struct Phase {bool exhausted=false;int lower=0;};
@@ -85,7 +85,7 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
   if(o.perimeter_depth)tail=std::make_unique<Perimeter>(o.perimeter_depth);
   double weight=2.2;
   auto search_end=o.refine?t+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(o.seconds*0.85)):end;
-  unsigned stalls=0, attempts=0, generation=0;
+  unsigned stalls=0, quality_stalls=0, attempts=0, generation=0;
   static constexpr std::array<double,6> bias{0.,-0.16,0.18,-0.32,0.36,0.55};
   std::array<unsigned,6> trials{};std::array<double,6> rewards{};unsigned arm=0;
   while(Clock::now()<(r.found?search_end:end)){
@@ -96,7 +96,11 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
    double interval=std::min(remaining,std::clamp(o.seconds*(r.found?0.13:0.08),0.08,1.5));
    auto stop=now+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(interval));
    if(!workspace){workspace=std::make_unique<AnytimeWorkspace>(b,h,o.nodes,o.incremental,o.compact,o.portfolio?generation%4:0,tail.get(),o.fast_state,o.bucket_lower);++generation;}
-   workspace->reweight(weight);
+   // Preserve the initial weighted search; use a tighter, incumbent-relative
+   // ranking after the first solution. All puzzle solutions have equal parity.
+   bool potential=r.found&&(o.potential_mode==1||(o.potential_mode==2&&(quality_stalls/2)%2==0));
+   int improvement_target=potential?int(r.path.size())-2:-1;
+   workspace->reweight(weight,improvement_target);
    size_t previous=r.found?r.path.size():SIZE_MAX;
    int old_lower=r.lower;
    auto status=workspace->advance(stop,r);
@@ -111,7 +115,13 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
    if(r.found&&r.lower==upper){r.optimal=true;break;}
    if(status==AnytimeWorkspace::Stop::exhausted)break;
    bool improved=r.found&&r.path.size()<previous;
-   bool capped=status==AnytimeWorkspace::Stop::capacity;
+   if(improved)quality_stalls=0;else if(r.found)++quality_stalls;
+   // A voluntary restart is allowed only after sustained lack of shorter paths,
+   // with enough budget left for another substantial search. Keep incumbent/L.
+   bool stalled=o.stall_restart&&r.found&&quality_stalls>=3&&status==AnytimeWorkspace::Stop::deadline&&
+       std::chrono::duration<double>(end-Clock::now()).count()>2*interval;
+   bool capped=status==AnytimeWorkspace::Stop::capacity||stalled;
+   if(stalled)quality_stalls=0;
    if(o.portfolio){++trials[arm];rewards[arm]+=(improved?(previous==SIZE_MAX?2.0:double(previous-r.path.size())):0.0)+0.25*std::max(0,r.lower-old_lower);}
    if(capped)workspace.reset();
    if(improved||r.lower>old_lower)stalls=0;else ++stalls;

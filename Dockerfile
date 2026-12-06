@@ -12,6 +12,6 @@ WORKDIR /app
 COPY --from=build /app/build/puzzle24 /app/puzzle24
 COPY --from=build /app/db /app/db
 COPY web/ web/
-COPY benchmarks/korf50.txt benchmarks/deepcubea100.txt benchmarks/direct_zero_summary.csv benchmarks/portfolio_summary.csv benchmarks/hybrid_summary.csv benchmarks/
+COPY benchmarks/korf50.txt benchmarks/deepcubea100.txt benchmarks/direct_zero_summary.csv benchmarks/portfolio_summary.csv benchmarks/hybrid_summary.csv benchmarks/fast_state_summary.csv benchmarks/fast_lines_summary.csv benchmarks/
 EXPOSE 8080
 CMD ["python","web/server.py","--host","0.0.0.0","--solver","/app/puzzle24"]

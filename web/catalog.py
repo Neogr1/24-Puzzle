@@ -20,6 +20,18 @@ SOURCES=(
         "portfolio5":("fastdual","portfolio",5000000,"Portfolio Dual · 5M"),
         "single5":("zero","portfolio",5000000,"Portfolio Single · 5M"),
     }),
+    ("fast_state_summary.csv",47657714952,{
+        "baseline":("zero","portfolio",5000000,"Portfolio Single · 5M"),
+        "fast":("zero","fast",5000000,"Fast State · 5M"),
+        "buckets":("zero","buckets",5000000,"Lower Buckets · 5M"),
+        "combined":("zero","fastbuckets",5000000,"Fast State + Buckets · 5M"),
+    }),
+    ("fast_lines_summary.csv",47658362741,{
+        "baseline":("zero","portfolio",5000000,"Portfolio Single · 5M"),
+        "lines":("zero","lines",5000000,"Fast Lines · 5M"),
+        "combined":("zero","fastbuckets",5000000,"Fast State + Buckets · 5M"),
+        "linescombined":("zero","fastall",5000000,"Fast State + Buckets + Lines · 5M"),
+    }),
     ("hybrid_summary.csv",47656385821,{
         "single5":("zero","portfolio",5000000,"Portfolio Single · 5M"),
         "stitch5":("zero","stitch",5000000,"Portfolio + Stitch"),

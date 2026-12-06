@@ -36,6 +36,15 @@ class AnytimeWorkspace {
     std::unordered_map<Key,uint32_t,Hash> best_g;
     Queue weighted_open, admissible_open;
     double weight = 1;
+    int potential_target=-1;
+    // Minimize the inverse of estimated potential, h/(B-g), for a strict
+    // improvement target B. The independent admissible frontier is unchanged.
+    double priority(uint32_t g,int h)const{
+        if(potential_target<0)return g+weight*h;
+        if(uint64_t(g)+h>uint64_t(potential_target))return std::numeric_limits<double>::infinity();
+        if(h==0)return 0;
+        return double(h)/double(potential_target-int(g));
+    }
     size_t slot(Key key) const {
         size_t i=Hash{}(key)&(slots.size()-1);
         while(slots[i]!=NONE && !(records[slots[i]].key==key))i=(i+1)&(slots.size()-1);
@@ -72,7 +81,7 @@ class AnytimeWorkspace {
         records.push_back({key,parent,g,static_cast<uint16_t>(h),move,true,z});
         if(compact){size_t i=slot(key);if(slots[i]!=NONE)close(slots[i]);slots[i]=id;}
         else{if(bucket_lower){auto old=lookup(key);if(old!=NONE)close(old);}best_g[key]=id;}
-        weighted_open.push({g+weight*h,static_cast<uint16_t>(h),id});
+        weighted_open.push({priority(g,h),static_cast<uint16_t>(h),id});
         if(bucket_lower)count_add(g+h);else admissible_open.push({double(g+h),static_cast<uint16_t>(h),id});
     }
     void clean(Queue& q) { while (!q.empty() && !live(q.top().id)) q.pop(); }
@@ -91,12 +100,12 @@ public:
         else best_g.reserve(std::min<size_t>(cap,1000000));
         add(pack(start),NONE,0,h(start),255,uint8_t(blank(start)));
     }
-    void reweight(double w) {
-        if(w==weight)return;
-        weight=w;
+    void reweight(double w,int target=-1) {
+        if(target==potential_target&&(target>=0||w==weight)){weight=w;return;}
+        weight=w;potential_target=target;
         std::vector<Entry> entries; entries.reserve(compact?records.size():best_g.size());
         for(uint32_t id=0;id<records.size();++id) if(live(id)) {
-            const auto& r=records[id]; entries.push_back({r.g+w*r.h,r.h,id});
+            const auto& r=records[id]; entries.push_back({priority(r.g,r.h),r.h,id});
         }
         weighted_open=Queue(std::less<Entry>(),std::move(entries));
     }

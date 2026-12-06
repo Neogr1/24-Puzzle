@@ -14,7 +14,7 @@
 namespace p24 {
 using Clock=std::chrono::steady_clock;
 struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;};
-struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;size_t focal=0;const Learned* model=nullptr;};
+struct Options {double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;size_t focal=0;const Learned* model=nullptr;};
 struct Node {Key key;uint32_t parent;uint16_t g,h;uint8_t move;};
 struct Item {double f;uint16_t h;uint32_t id;bool operator<(const Item& o)const{return f!=o.f?f>o.f:(h!=o.h?h>o.h:id<o.id);}};
 struct Phase {bool exhausted=false;int lower=0;};
@@ -83,7 +83,9 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
   std::unique_ptr<AnytimeWorkspace> workspace;
   double weight=2.2;
   auto search_end=o.refine?t+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(o.seconds*0.85)):end;
-  unsigned stalls=0, attempts=0;
+  unsigned stalls=0, attempts=0, generation=0;
+  static constexpr std::array<double,6> bias{0.,-0.16,0.18,-0.32,0.36,0.55};
+  std::array<unsigned,6> trials{};std::array<double,6> rewards{};unsigned arm=0;
   while(Clock::now()<(r.found?search_end:end)){
    auto now=Clock::now();
    double remaining=std::chrono::duration<double>((r.found?search_end:end)-now).count();
@@ -91,7 +93,7 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
    // Control intervals and smoothed weights limit heap rebuild overhead.
    double interval=std::min(remaining,std::clamp(o.seconds*(r.found?0.13:0.08),0.08,1.5));
    auto stop=now+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(interval));
-   if(!workspace)workspace=std::make_unique<AnytimeWorkspace>(b,h,o.nodes,o.incremental,o.compact);
+   if(!workspace){workspace=std::make_unique<AnytimeWorkspace>(b,h,o.nodes,o.incremental,o.compact,o.portfolio?generation%4:0);++generation;}
    workspace->reweight(weight);
    size_t previous=r.found?r.path.size():SIZE_MAX;
    int old_lower=r.lower;
@@ -106,6 +108,7 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
    if(status==AnytimeWorkspace::Stop::exhausted)break;
    bool improved=r.found&&r.path.size()<previous;
    bool capped=status==AnytimeWorkspace::Stop::capacity;
+   if(o.portfolio){++trials[arm];rewards[arm]+=(improved?(previous==SIZE_MAX?2.0:double(previous-r.path.size())):0.0)+0.25*std::max(0,r.lower-old_lower);}
    if(capped)workspace.reset();
    if(improved||r.lower>old_lower)stalls=0;else ++stalls;
    if(!r.found){
@@ -115,7 +118,12 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
     double gap=double(upper)/std::max(1,r.lower)-1.0;
     // The gap is a certified upper bound, not the reference optimal distance.
     double target=std::clamp(1.05+1.7*gap*(1.0-0.55*elapsed),1.05,2.5);
-    if(capped){
+    if(o.portfolio){
+     if(capped){unsigned total=0;for(auto n:trials)total+=n;unsigned chosen=arm;double best_score=-1e30;
+      for(unsigned i=0;i<bias.size();++i){if(i==arm)continue;double score=trials[i]?rewards[i]/trials[i]+std::sqrt(2.0*std::log(double(total)+1)/trials[i]):1e6-double(i)*0.001;if(score>best_score){best_score=score;chosen=i;}}arm=chosen;}
+     double aim=std::clamp(target+bias[arm]*(1.0-0.4*elapsed),1.02,2.8);
+     if(capped)weight=aim;else if(improved||stalls>=2||std::abs(weight-aim)>=0.15)weight=std::clamp(0.45*weight+0.55*aim,1.0,4.0);
+    }else if(capped){
      ++attempts;
      static constexpr double offsets[]={0.0,0.20,-0.10,0.35,-0.20,0.10};
      weight=std::clamp(target+offsets[attempts%6],1.02,2.6);

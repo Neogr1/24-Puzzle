@@ -4,7 +4,42 @@
 
 C++20 anytime solver for the 5×5 sliding puzzle. Finds short feasible paths under time and search-record limits, using an admissible lower bound to quantify solution quality.
 
+## Web UI
+
+Run the local browser interface on Windows, macOS or Linux with Docker and Compose:
+
+```sh
+git clone https://github.com/Neogr1/24-Puzzle.git
+cd 24-Puzzle
+docker compose up --build
+```
+
+Open [http://localhost:8080](http://localhost:8080). The image builds the C++ solver and generates the 55554 PDB. Choose a larger profile and **Generate selected PDB** in the UI to provision missing groups; Docker stores them in the named volume. A 6-tile zero-aware group can require substantial generation memory; allocate at least 8 GB to Docker for larger profiles, or use 55554. First build/generation and PDB loading are separate from search time. Stop with `docker compose down` (keeps the volume).
+
+Native alternative: build the C++ binary as below, then `python web/server.py --solver build/puzzle24` (Windows multi-config builds: `python web/server.py --solver build/Release/puzzle24.exe`). Python 3.10+ standard library only. The native UI can generate missing PDBs itself.
+
+The UI accepts 1–24 with 0 as blank, or the CLI convention. It supports random solvable boards, legal tile moves, Korf50 / DeepCubeA100 cases, solver profiles, time/record budgets, path playback and same-session result comparisons. Each request runs the native solver; PDB loading and process startup are included in the separate wall-clock metric. The service is bound to localhost by default; no cloud service or trained model is required.
+
 ## Benchmarks
+
+### Direct index / lazy evaluation (Korf50 and DeepCubeA100)
+
+[Run 47652196596](https://github.com/Neogr1/24-Puzzle/actions/runs/47652196596), 750 searches; all solved. 10 s, 3M records. Each suite is reported separately.
+
+| Configuration | Korf50 mean | Korf50 P95 | Korf50 expansions | DeepCubeA100 mean | DeepCubeA100 P95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Block, dual | **2.77%** | 7.34% | 4,133,707 | 1.13% | 4.40% |
+| Direct, dual | 2.84% | **7.08%** | 4,453,126 | 1.15% | 4.44% |
+| Lazy, dual | 2.97% | **7.08%** | 4,627,113 | 1.11% | 4.40% |
+| Direct + Lazy, dual | 2.89% | 7.34% | 4,816,389 | 1.09% | 4.40% |
+| Direct + Lazy, single | 3.00% | 7.55% | 5,954,140 | **1.03%** | **4.26%** |
+
+Combined expands 16.5% more nodes on Korf50 than block, without a corresponding mean-error improvement. Direct/lazy remains optional. Full metrics: [CSV](benchmarks/direct_zero_summary.csv). The depth-12 validator passed in both suites.
+
+### Adaptive portfolio (experimental)
+
+`--portfolio --adaptive` rotates legal-move expansion order across workspaces and selects weight biases using observed incumbent improvements and lower-bound gains, with exploration of untried biases. No reference optimum is used. At the same 10 s budget, the next Korf50 benchmark isolates the portfolio effect and increases the retained record limit from 3M to 5M. [Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-portfolio.yml).
+
 
 ### External reference evaluation
 

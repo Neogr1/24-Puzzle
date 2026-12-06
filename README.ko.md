@@ -4,7 +4,42 @@
 
 5×5 슬라이딩 퍼즐을 위한 C++20 Anytime Solver입니다. 제한된 시간과 탐색 레코드 수 안에서 짧은 해를 찾고, 허용적(admissible) 휴리스틱을 통해 최적해의 하한을 계산합니다.
 
+## 웹 실행 환경
+
+Windows, macOS, Linux에서 Docker 및 Compose로 로컬 웹 UI를 실행합니다.
+
+```sh
+git clone https://github.com/Neogr1/24-Puzzle.git
+cd 24-Puzzle
+docker compose up --build
+```
+
+[http://localhost:8080](http://localhost:8080)에 접속합니다. 이미지는 C++ 솔버를 빌드하고 55554 PDB를 생성합니다. 더 큰 구성을 선택한 후 **선택 PDB 생성** 버튼을 누르면 누락된 그룹을 생성하며 Docker 볼륨에 저장합니다. 6타일 Zero-Aware 생성은 메모리 사용량이 크므로 대형 구성에는 Docker 메모리 8GB 이상을 권장합니다. 최초 빌드·생성 및 PDB 로딩 시간은 탐색 시간과 별개입니다. `docker compose down`으로 종료하면 볼륨은 유지됩니다.
+
+Docker 없이도 아래 빌드를 수행한 후 `python web/server.py --solver build/puzzle24`로 실행할 수 있습니다(Windows 다중 구성 빌드: `python web/server.py --solver build/Release/puzzle24.exe`). Python 3.10 이상 표준 라이브러리만 사용합니다. 누락된 PDB는 웹 UI에서 생성할 수 있습니다.
+
+1~24 타일과 0 빈칸 또는 CLI 형식 입력, 무작위 보드, 타일 직접 이동, Korf50 / DeepCubeA100 입력, 탐색 옵션, 풀이 애니메이션 및 실행별 비교를 지원합니다. 요청마다 네이티브 솔버를 구동하며 PDB 로딩 및 프로세스 시작 시간은 전체 실행 시간으로 별도 표시합니다. 기본 로컬 접속 전용이며 클라우드 서비스나 학습 모델은 필요하지 않습니다.
+
 ## 벤치마크
+
+### 직접 조회 / 지연 평가 결과 (Korf50 및 DeepCubeA100)
+
+[실험 #47652196596](https://github.com/Neogr1/24-Puzzle/actions/runs/47652196596), 탐색 750회 전체 해결. 10초, 300만 레코드 기준입니다.
+
+| 구성 | Korf50 평균 오차 | Korf50 P95 | Korf50 평균 확장 | DeepCubeA100 평균 오차 | DeepCubeA100 P95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Block, 다중 | **2.77%** | 7.34% | 4,133,707 | 1.13% | 4.40% |
+| Direct, 다중 | 2.84% | **7.08%** | 4,453,126 | 1.15% | 4.44% |
+| Lazy, 다중 | 2.97% | **7.08%** | 4,627,113 | 1.11% | 4.40% |
+| Direct + Lazy, 다중 | 2.89% | 7.34% | 4,816,389 | 1.09% | 4.40% |
+| Direct + Lazy, 단일 | 3.00% | 7.55% | 5,954,140 | **1.03%** | **4.26%** |
+
+결합 방식은 Block보다 Korf50 평균 확장 노드가 16.5% 많았지만 평균 해 품질은 소폭 악화되었습니다. Direct/Lazy는 선택 옵션을 유지합니다. [전체 지표 CSV](benchmarks/direct_zero_summary.csv). 두 데이터셋의 깊이 12 정확성 검증을 통과했습니다.
+
+### Adaptive Portfolio (실험)
+
+`--portfolio --adaptive`는 재시작마다 합법 이동의 확장 순서를 바꾸고, 현재 해 개선 및 하한 증가에 따른 보상과 미탐색 가중치 후보에 대한 탐색 보너스로 가중치 편향을 선택합니다. 알려진 최적해는 사용하지 않습니다. 동일한 10초 제한에서 Portfolio 효과와 300만 → 500만 레코드 확대 효과를 분리 비교합니다. [Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-portfolio.yml).
+
 
 ### 외부 최적해 기준 데이터셋
 

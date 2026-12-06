@@ -1,0 +1,11 @@
+suite,mode,solved,exact_length,mean_length,mean_error_pct,p95_error_pct,mean_seconds,mean_expanded
+korf50,block,50,11,103.62,2.77,7.34,9.932,4133707
+korf50,direct,50,10,103.70,2.84,7.08,9.926,4453126
+korf50,lazy,50,10,103.82,2.97,7.08,9.929,4627113
+korf50,combined,50,12,103.74,2.89,7.34,9.920,4816389
+korf50,single,50,12,103.86,3.00,7.55,9.975,5954140
+deepcubea100,block,100,64,89.53,1.13,4.40,9.118,4112320
+deepcubea100,direct,100,65,89.55,1.15,4.44,9.096,4568854
+deepcubea100,lazy,100,65,89.51,1.11,4.40,9.093,4607878
+deepcubea100,combined,100,66,89.49,1.09,4.40,9.086,4785410
+deepcubea100,single,100,64,89.43,1.03,4.26,9.094,5923175

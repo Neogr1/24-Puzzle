@@ -56,3 +56,9 @@ Korf50 외 DeepCubeA 496개 최적 거리 참조 데이터 추가. 100개 고정
 - DeepCubeA100: Zero-Aware 단독 평균 1.04%, P95 4.26%, 100/100 해결. Korf50 목표는 미달.
 - 6타일 실제 그룹 직접 조회: 300만 조회 0.139130초 → 0.096459초, 배열 190,973,532B → 120,371,260B.
 - Zero-Aware 일관성을 이용한 정확한 지연 평가 구현. Korf50과 DeepCubeA100에서 5개 구성 비교. DeepCubeA396은 최종 검증용으로 보존.
+
+## 웹 실행 및 탐색 정책
+
+- 직접 조회 실험 완료: Korf50 최선 평균 2.77%, P95 최저 7.08% (다른 구성). DeepCubeA100 단일 Direct/Lazy 평균 1.03%, P95 4.26%.
+- 로컬 웹 UI, Docker Compose, PDB 준비 및 네이티브 탐색 연동, 자동 스모크 테스트 구성.
+- Adaptive Portfolio와 500만 레코드 비교 Workflow 구성. 독립 DeepCubeA396은 최종 검증용으로 유지.

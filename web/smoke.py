@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Exercise a running local server and the real native solver."""
+import json
+import time
+from urllib.request import urlopen, Request
+from urllib.error import HTTPError
+BASE="http://127.0.0.1:8080"
+def get(path):
+    with urlopen(BASE+path,timeout=10) as r:return r.read()
+def post(path,data,code=200):
+    req=Request(BASE+path,data=json.dumps(data).encode(),headers={"Content-Type":"application/json"})
+    try:
+        with urlopen(req,timeout=200) as r:
+            assert r.status==code
+            return json.load(r)
+    except HTTPError as e:
+        assert e.code==code,(e.code,e.read())
+        return json.load(e)
+def main():
+    for _ in range(60):
+        try:config=json.loads(get("/api/config"));break
+        except OSError:time.sleep(1)
+    else:raise RuntimeError("Server did not start")
+    assert b"24 Puzzle" in get("/") and b"buildFrames" in get("/app.js")
+    assert len(json.loads(get("/api/cases/korf50")))==50
+    assert len(json.loads(get("/api/cases/deepcubea100")))==100
+    assert any(p["id"]=="balanced" and p["ready"] for p in config["profiles"])
+    b=list(range(25));b[-2],b[-1]=b[-1],b[-2]
+    for profile,strategy in [("light","adaptive"),("balanced","portfolio"),("balanced","optimal"),("balanced","ida")]:
+        r=post("/api/solve",dict(board=b,profile=profile,strategy=strategy,seconds=2,nodes=300000))
+        assert r["found"] and r["optimal"] and r["length"]==1 and r["path"]=="R",r
+    b[0],b[1]=b[1],b[0]
+    assert "error" in post("/api/solve",dict(board=b),400)
+    assert "error" in post("/api/prepare",dict(profile="unknown"),400)
+    assert post("/api/prepare",dict(profile="balanced"))["ready"]
+    print("PASS: static UI, datasets, four native search modes, parity, profile validation")
+if __name__=="__main__":main()

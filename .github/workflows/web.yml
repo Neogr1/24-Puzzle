@@ -1,0 +1,17 @@
+name: Web UI smoke test
+on:
+  push:
+    paths: ['web/**','src/**','Dockerfile','compose.yaml','.github/workflows/web.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: docker compose up --build -d
+      - run: python3 web/smoke.py
+      - if: always()
+        run: docker compose logs && docker compose down -v

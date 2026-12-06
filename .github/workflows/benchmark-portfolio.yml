@@ -1,0 +1,71 @@
+name: Korf50 adaptive portfolio and memory budget
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/benchmark-portfolio.yml']
+  workflow_dispatch:
+    inputs:
+      pdb_run_id:
+        description: Successful zero-aware generation run
+        required: true
+        default: '47648344624'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.pdb_run_id || '47648344624' }}
+          pattern: zero-pdb-*
+          path: db
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+      - run: |
+          mkdir -p results
+          shard=${{ matrix.shard }}
+          if [ "$shard" = 0 ]; then
+            ./build/puzzle24 validate --pdb 6666,6666b --zero-aware --zero-direct --lazy-partitions --packed-pdb --steps 12 --count 4 > results/validation.txt
+          fi
+          for mode in block3 combined3 portfolio3 combined5 portfolio5 single5; do
+            p=6666,6666b; nodes=3000000; flags=(--zero-direct --lazy-partitions)
+            case "$mode" in
+              block3) flags=();;
+              portfolio3) flags+=(--portfolio);;
+              combined5) nodes=5000000;;
+              portfolio5) nodes=5000000; flags+=(--portfolio);;
+              single5) p=6666; nodes=5000000; flags+=(--portfolio);;
+            esac
+            ./build/puzzle24 bench --pdb "$p" --corpus benchmarks/korf50.txt --offset "$((shard*5))" --count 5 --seconds 10 --nodes "$nodes" --adaptive --compact --packed-pdb --zero-aware "${flags[@]}" > "results/${mode}_${shard}.csv"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: portfolio-${{ matrix.shard }}
+          path: results/
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: portfolio-*
+          path: results
+          merge-multiple: true
+      - run: |
+          python3 tools/score_paired.py results --corpus korf50.txt --modes block3 combined3 portfolio3 combined5 portfolio5 single5 > results/summary.md
+          cat results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: portfolio-results
+          path: results/

@@ -24,6 +24,7 @@ class AnytimeWorkspace {
     size_t cap;
     bool incremental;
     bool compact;
+    unsigned move_offset;
     std::vector<uint32_t> slots;
     IncrementalHeuristic evaluator;
     std::vector<Record> records;
@@ -61,8 +62,8 @@ class AnytimeWorkspace {
     }
 public:
     enum class Stop { goal, deadline, capacity, exhausted };
-    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false):
-        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),evaluator(h) {
+    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0):
+        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),evaluator(h) {
         records.reserve(std::min<size_t>(cap,1000000));
         if(compact){size_t n=1;while(n<cap+cap/2+1)n*=2;slots.assign(n,NONE);}
         else best_g.reserve(std::min<size_t>(cap,1000000));
@@ -105,7 +106,8 @@ public:
             weighted_open.pop();records[id].open=false;
             ++result.expanded;
             int z=blank(b);if(incremental)evaluator.reset(b);
-            for(int m=0;m<4;++m){
+            for(int i=0;i<4;++i){
+                int m=(i+move_offset)%4;
                 if(r.move!=255 && m==(r.move^1))continue;
                 int p=neighbor(z,m);if(p<0)continue;
                 int tile=b[p];std::swap(b[z],b[p]);Key k=pack(b);uint32_t g=r.g+1;

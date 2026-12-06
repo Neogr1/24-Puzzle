@@ -15,7 +15,8 @@ namespace p24 {
 // even when a better g-value supersedes an ancestor. Reopen improved states.
 class AnytimeWorkspace {
     static constexpr uint32_t NONE = UINT32_MAX;
-    struct Record { Key key; uint32_t parent, g; uint16_t h; uint8_t move; bool open; uint8_t blank_pos; uint16_t tracked; };
+    struct Record { Key key; uint32_t parent, g; uint16_t h; uint8_t move; bool open; uint8_t blank_pos; RootPatternTracker::Packed tracked; };
+    static_assert(sizeof(Record)==32);
     struct Entry {
         double f; uint16_t h; uint32_t id;
         bool operator<(const Entry& b) const {
@@ -91,7 +92,7 @@ class AnytimeWorkspace {
             }
         }
     }
-    void add(Key key,uint32_t parent,uint32_t g,int h,uint8_t move,uint8_t z,uint16_t tracked=0) {
+    void add(Key key,uint32_t parent,uint32_t g,int h,uint8_t move,uint8_t z,RootPatternTracker::Packed tracked={}) {
         uint32_t id=static_cast<uint32_t>(records.size());
         records.push_back({key,parent,g,static_cast<uint16_t>(h),move,true,z,tracked});
         if(compact){size_t hash=Hash{}(key),i=slot(key,hash);if(slots[i]!=NONE)close(decode(slots[i]));slots[i]=encode(id,hash);}
@@ -119,7 +120,7 @@ public:
         records.reserve(std::min<size_t>(cap,1000000));
         if(compact){size_t n=1;while(n<cap+cap/2+1)n*=2;slots.assign(n,NONE);}
         else best_g.reserve(std::min<size_t>(cap,1000000));
-        uint16_t tracked=tracker?tracker->root():0;
+        RootPatternTracker::Packed tracked=tracker?tracker->root():RootPatternTracker::Packed{};
         add(pack(start),NONE,0,std::max(h(start),RootPatternTracker::sum(tracked)),255,uint8_t(blank(start)),tracked);
     }
     // Keep every improving live frontier node and its immutable parent chain.
@@ -271,7 +272,7 @@ public:
                         if(incremental&&!reset_done){std::swap(b[z],b[p]);evaluator.reset(b);std::swap(b[z],b[p]);reset_done=true;}
                         h=incremental?evaluator.after(b,tile,p,z):heuristic(b);
                     }
-                    uint16_t tracked=tracker?tracker->after(r.tracked,projections,tile,p,z):0;
+                    RootPatternTracker::Packed tracked=tracker?tracker->after(r.tracked,projections,tile,p,z):RootPatternTracker::Packed{};
                     if(tracker)h=std::max(h,RootPatternTracker::sum(tracked));
                     if(g+h<static_cast<uint32_t>(upper))add(k,id,g,h,m,uint8_t(p),tracked);
                 }

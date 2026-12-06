@@ -6,28 +6,32 @@
 
 namespace p24 {
 // Per-input exact large-pattern solve, followed by cheap admissible tracking.
-// No global 12-tile table. A fixed-size failure TT is discarded after setup.
+// No global large-tile table. Optionally retain completed failure bounds.
 class RootPatternTracker {
 public:
     using Clock=std::chrono::steady_clock;
     struct Projection {U64 id=0;uint32_t occ=0;};
-    using Projections=std::array<Projection,2>;
+    using Projections=std::array<Projection,3>;
+    using Packed=std::array<uint8_t,3>;
 private:
     const Pdb& pdb;
     static constexpr uint32_t FULL=(1u<<N)-1;
-    static constexpr U64 MASK=(U64(1)<<30)-1;
+    int sides=0,k=0,bits=0;
+    U64 mask=0;
+    bool keep_failures=false;
     std::array<uint32_t,N> adj{};
-    std::array<std::array<int,2>,2> groups{};
+    std::array<std::array<int,2>,3> groups{};
     std::array<int,N> owner{},shift{};
-    std::array<int,2> root_lower{};
+    std::array<int,3> root_lower{};
     // Keyed by the ordered positions; component membership makes lookup exact.
     struct Witness{uint32_t component;int distance;};
-    std::array<std::unordered_map<U64,std::vector<Witness>>,2> witness;
+    std::array<std::unordered_map<U64,std::vector<Witness>>,3> witness;
     struct State {Projection p;int z;std::array<int,2> md,h;};
     struct Entry {Key key{};int bound=-1;};
     struct Step {State state;int h;};
     enum class Status {found,exhausted,timeout};
     std::vector<Entry> tt;
+    std::array<std::vector<Entry>,3> failures;
     std::vector<State> trail,solution;
     uint64_t attempts=0;
     uint32_t component(uint32_t occ,int z)const{
@@ -40,9 +44,9 @@ private:
     State state(const Board& b,int side)const{
         auto p=project(b);State s{p[side],blank(b),{},{}};
         for(int j=0;j<2;++j){
-            U64 id=(s.p.id>>(30*(1-j)))&MASK;
+            U64 id=(s.p.id>>(bits*(1-j)))&mask;
             const auto& tiles=pdb.groups[groups[side][j]];
-            for(int i=0;i<6;++i)s.md[j]+=md(tiles[i],int((id>>(5*(5-i)))&31));
+            for(int i=0;i<k;++i)s.md[j]+=md(tiles[i],int((id>>(5*(k-1-i)))&31));
             s.h[j]=pdb.lookup(groups[side][j],id,s.md[j],s.z);
         }
         return s;
@@ -57,22 +61,22 @@ private:
         uint32_t free=component(s.p.occ,s.z);
         if(goal_state(s,free)){solution=trail;return Status::found;}
         if(!remaining)return Status::exhausted;
-        Key k{s.p.id,uint64_t(free)};
-        auto& e=tt[Hash{}(k)&(tt.size()-1)];
-        if(e.bound>=remaining&&e.key==k)return Status::exhausted;
+        Key state_key{s.p.id,uint64_t(free)};
+        auto& e=tt[Hash{}(Key{state_key.lo,0})&(tt.size()-1)];
+        if(e.bound>=remaining&&e.key==state_key)return Status::exhausted;
         ++expanded;
         // Up to four incident blank edges per tracked tile. No path-dependent
         // pruning: a fully exhausted state is reusable in any context.
         std::array<Step,48> children{};int n=0;
         for(int j=0;j<2;++j){
             int g=groups[side][j];
-            for(int i=0;i<6;++i){
-                int bit=30*(1-j)+5*(5-i),from=int((s.p.id>>bit)&31),tile=pdb.groups[g][i];
+            for(int i=0;i<k;++i){
+                int bit=bits*(1-j)+5*(k-1-i),from=int((s.p.id>>bit)&31),tile=pdb.groups[g][i];
                 for(uint32_t dst=adj[from]&free;dst;dst&=dst-1){
                     int to=std::countr_zero(dst);State child=s;child.z=from;
                     child.p.id^=U64(from^to)<<bit;child.p.occ^=(1u<<from)|(1u<<to);
                     child.md[j]+=md(tile,to)-md(tile,from);
-                    child.h[j]=pdb.lookup(g,(child.p.id>>(30*(1-j)))&MASK,child.md[j],from);
+                    child.h[j]=pdb.lookup(g,(child.p.id>>(bits*(1-j)))&mask,child.md[j],from);
                     int hv=child.h[0]+child.h[1];
                     if(hv>=remaining)continue;
                     children[n++]={child,hv};
@@ -86,7 +90,7 @@ private:
             trail.pop_back();
             if(st!=Status::exhausted)return st;
         }
-        if(!(e.key==k)||e.bound<remaining)e={k,remaining};
+        if(!(e.key==state_key)||e.bound<remaining)e={state_key,remaining};
         return Status::exhausted;
     }
     void initialize(const Board& b,int side,Clock::time_point deadline,size_t cache_slots){
@@ -110,32 +114,39 @@ private:
             root_lower[side]=bound+2;
         }
         trail.clear();solution.clear();
+        if(keep_failures)failures[side]=std::move(tt);
     }
 public:
     uint64_t expanded=0;
     int exact_groups=0;
-    mutable uint64_t hits=0;
+    mutable uint64_t hits=0,failure_hits=0;
     double seconds=0;
-    RootPatternTracker(const Board& b,const Pdb& p,int pairing,Clock::time_point deadline,size_t cap):pdb(p){
+    RootPatternTracker(const Board& b,const Pdb& p,int pairing,Clock::time_point deadline,size_t cap,bool retain=false):pdb(p),keep_failures(retain){
         auto start=Clock::now();
-        if(!p.zero_mode||p.groups.size()!=4||std::any_of(p.groups.begin(),p.groups.end(),[](const auto& g){return g.size()!=6;}))
-            throw std::invalid_argument("root tracking requires exact zero-aware 6666 PDB");
+        if(!p.zero_mode||(p.groups.size()!=4&&p.groups.size()!=6))
+            throw std::invalid_argument("root tracking requires exact zero-aware 6666 or 444444 PDB");
+        sides=int(p.groups.size()/2);k=12/sides;bits=5*k;mask=(U64(1)<<bits)-1;
+        if(std::any_of(p.groups.begin(),p.groups.end(),[&](const auto& g){return int(g.size())!=k;}))
+            throw std::invalid_argument("invalid root tracking constituent size");
         if(pairing<0||pairing>2)throw std::invalid_argument("root pairing must be 0..2");
-        static constexpr int pairs[3][4]={{0,1,2,3},{0,2,1,3},{0,3,1,2}};
+        static constexpr int pairs12[3][4]={{0,1,2,3},{0,2,1,3},{0,3,1,2}};
+        static constexpr int pairs8[3][6]={{0,1,2,3,4,5},{0,3,1,4,2,5},{0,2,1,5,3,4}};
         owner.fill(-1);
-        for(int side=0;side<2;++side)for(int j=0;j<2;++j){
-            int g=pairs[pairing][2*side+j];groups[side][j]=g;
-            for(int i=0;i<6;++i){
+        for(int side=0;side<sides;++side)for(int j=0;j<2;++j){
+            int g=sides==2?pairs12[pairing][2*side+j]:pairs8[pairing][2*side+j];groups[side][j]=g;
+            for(int i=0;i<k;++i){
                 int t=p.groups[g][i];if(t<0||t>=BLANK||owner[t]>=0)throw std::invalid_argument("invalid root grouping");
-                owner[t]=side;shift[t]=30*(1-j)+5*(5-i);
+                owner[t]=side;shift[t]=bits*(1-j)+5*(k-1-i);
             }
         }
         for(int t=0;t<BLANK;++t)if(owner[t]<0)throw std::invalid_argument("incomplete root grouping");
         for(int i=0;i<N;++i)for(int m=0;m<4;++m){int q=neighbor(i,m);if(q>=0)adj[i]|=1u<<q;}
         size_t slots=1;while(slots<65536&&slots<=cap/2)slots*=2;
-        auto middle=start+(deadline-start)/2;
-        initialize(b,0,middle,slots);
-        initialize(b,1,deadline,slots);
+        for(int side=0;side<sides;++side){
+            // Redistribute unused preparation time to remaining groups.
+            auto now=Clock::now();auto stop=now+(deadline-now)/(sides-side);
+            initialize(b,side,stop,slots);
+        }
         std::vector<Entry>().swap(tt);
         seconds=std::chrono::duration<double>(Clock::now()-start).count();
     }
@@ -145,15 +156,27 @@ public:
             p[side].id|=U64(cell)<<shift[t];p[side].occ|=1u<<cell;}
         return p;
     }
-    static int sum(uint16_t x){return (x&255)+(x>>8);}
-    uint16_t root()const{return uint16_t(root_lower[0]|(root_lower[1]<<8));}
-    uint16_t after(uint16_t old,const Projections& parent,int tile,int from,int to)const{
-        int side=owner[tile],bit=8*side;
-        int lower=(old>>bit)&255;
+    static int sum(const Packed& x){return int(x[0])+x[1]+x[2];}
+    Packed root()const{return {uint8_t(root_lower[0]),uint8_t(root_lower[1]),uint8_t(root_lower[2])};}
+    int group_count()const{return sides;}
+    Packed after(Packed old,const Projections& parent,int tile,int from,int to)const{
+        int side=owner[tile];
+        int lower=old[side];
         // An edge costs 1 for its own group, 0 for the complement. Distance
         // parity flips; if lower=0, the new distance is at least one.
         lower=std::abs(lower-1);
         U64 id=parent[side].id^(U64(from^to)<<shift[tile]);
+        const auto& cache=failures[side];
+        if(!cache.empty()){
+            const auto& e=cache[Hash{}(Key{id,0})&(cache.size()-1)];
+            if(e.bound>=0&&e.key.lo==id&&(e.key.hi&(U64(1)<<from))){
+                // Every failed threshold has the correct distance parity.
+                // Only exhausted work is retained, including during timeout.
+                int bound=e.bound+2;
+                if((bound-lower)&1)throw std::logic_error("root failure parity mismatch");
+                if(bound>lower){lower=bound;++failure_hits;}
+            }
+        }
         auto it=witness[side].find(id);
         if(it!=witness[side].end()){
             for(const auto& entry:it->second)if(entry.component&(1u<<from)){
@@ -161,7 +184,8 @@ public:
                 lower=entry.distance;++hits;break;
             }
         }
-        return uint16_t((old&~(255u<<bit))|(unsigned(lower)<<bit));
+        if(lower>255)throw std::logic_error("root tracked distance overflow");
+        old[side]=uint8_t(lower);return old;
     }
 };
 }

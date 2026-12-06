@@ -39,3 +39,6 @@ The final gate is a quality-speed target, not superiority over A2 in exactness; 
 
 ## Executed baseline workflow
 [Quality v2](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-quality-v2.yml) measures the frozen Grouped OPEN single 6666 champion (5M records, no fingerprint/reclaim) on DeepCubeA496 and OwnUniform100 at 10 seconds, and Korf50 at 5/10/20 seconds. All outputs include validated paths and machine-readable metrics. This is 746 searches. New reclamation/index experiments are evaluated separately, using Korf50 and Stress30.
+
+### Execution environment record
+The completed Quality-v2 baseline used six CPU models across 20 GitHub-hosted x86_64 VM shards; single-thread pinned, GCC 15.2.0. See [environment CSV](quality_v2_environment.csv) and README. New experiments should save `bash tools/capture_benchmark_env.sh` alongside per-case CSV and resource measurements. CPU affinity does not make heterogeneous hosts equivalent. Compare modes paired within each shard and retain hardware-stratified results.

@@ -139,3 +139,10 @@ Korf50 외 DeepCubeA 496개 최적 거리 참조 데이터 추가. 100개 고정
 - 역방향 및 동적 분할 실험 완료, 기존 대비 평균 품질 악화, 옵션 유지. Compact generator 6타일 전체 일치, RSS 46.5% 감소, 시간 7.5% 증가. 7타일 pilot 진행 중.
 - Incumbent-bounded DFS 구현, 완전히 소진한 하위 문제만 캐시, 이동 문맥 포함, 전체 키 비교 및 홀짝성 하한. 25%/50% 하향 목표 및 50% 상향 목표와 기존 모델 320회 비교. 성능 미확정.
 - 다음: 7타일 구축 가능성 확인 후 혼합 PDB 구성, 직접적인 해 품질 개선이 있는 후보만 채택. 자체 학습 잔차는 장시간 자체 정확 레퍼런스를 먼저 생성하여 검증.
+
+## 방향별 거리 휴리스틱 및 재현성
+
+- Quality-v2 실제 CPU 6종/20샤드, GCC 15.2.0, 단일 논리 CPU 고정, 메모리/탐색 예산/시작 오버헤드 명시. 신규 Linux 환경 수집 스크립트 추가.
+- Inversion Distance 5×5 방향별 홀짝성 보정 및 LC 결합 감사: 646개 중 2개만 LC 개선, 기본 검색 미적용.
+- Walking Distance 5×5 exact count-matrix BFS, 조합 순위 인덱스, 65,650,495개 거리. 4×4 known count/diameter regression, 5×5 BFS 및 무작위 edge 검증, Korf50/OwnUniform100 초기 하한 PDB 비교. 실제 하한 개선이 확인된 경우에만 증분 평가/전체 탐색 실험.
+- 기존 7타일 구축 및 Bounded DFS 실험 병행. 다음 후보: 방향별 비용 분할 PDB(서로 겹치지 않는 비용의 합), 상호작용 잔차 학습, 자체 exact reference 생성.

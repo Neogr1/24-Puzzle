@@ -1,0 +1,4 @@
+suite,cases,mean_md,mean_inversion_parity,mean_lc,mean_directional_inv_lc,improved_vs_lc,max_gain
+korf50,50,75.50,70.02,78.14,78.14,0,0
+deepcubea496,496,65.21370967741936,59.875,68.31048387096774,68.31854838709677,2,2
+own_uniform100,100,75.94,70.34,78.70,78.70,0,0

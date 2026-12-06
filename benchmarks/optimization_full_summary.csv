@@ -1,0 +1,6 @@
+mode,cases,solved,exact_length,mean_length,mean_actual_error_pct,p95_actual_error_pct,mean_seconds,mean_expanded
+adaptive,50,50,6,105.34,4.4701,9.5238,10.064,4812079
+compact,50,50,7,104.46,3.5956,7.4766,10.005,6508927
+packed,50,50,7,104.58,3.7231,7.6190,10.006,6066385
+big,50,50,12,104.34,3.4596,7.6923,10.007,5869285
+opportunistic,50,50,7,104.38,3.5207,7.6190,10.003,7236412

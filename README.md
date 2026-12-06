@@ -22,6 +22,32 @@ C++20 anytime solver for the 5×5 sliding puzzle. Finds short feasible paths und
 
 Mean error target: ≤5%, achieved on this corpus. [Per-case CSV](benchmarks/korf50_full.csv) · [Full artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47544676580/artifacts/15943560963).
 
+### Full optimization ablation
+
+[Run 47547374794](https://github.com/Neogr1/24-Puzzle/actions/runs/47547374794), all 50 Korf boards. The table was recovered from the ten successful shard artifacts; the original summary job failed. Each case has a 10 s search budget; 1.5M records except the 3M variant.
+
+| Mode | Mean actual error | P95 | Exact length | Mean search time | Mean expansions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Adaptive | 4.47% | 9.52% | 6/50 | 10.064 s | 4,812,079 |
+| Compact | 3.60% | **7.48%** | 7/50 | 10.005 s | 6,508,927 |
+| Compact + packed | 3.72% | 7.62% | 7/50 | 10.006 s | 6,066,385 |
+| Compact + packed (3M) | **3.46%** | 7.69% | **12/50** | 10.007 s | 5,869,285 |
+| Compact + opportunistic refinement | 3.52% | 7.62% | 7/50 | 10.003 s | 7,236,412 |
+
+All modes solved 50/50. [Summary CSV](benchmarks/optimization_full_summary.csv). The next target is mean actual error ≤2%, P95 ≤5%, around 10 s per board. These are measured against reference optima, not estimated from lower bounds. The target has not yet been reached.
+
+### Zero-aware and alternate partitions
+
+The sparse zero-aware supplement stores only blank-connected components whose distance exceeds the blank-independent minimum. No distance quantization is used. In an independent explicit-blank 0-1 BFS test, 303,600 abstract states (3 tiles) and 6,375,600 states (4 tiles) matched exactly; 1,448 and 67,651 states respectively had stronger values. The three-tile test is part of CTest.
+
+An alternate connected six-tile partition (`6666b`) is available. The maximum across both disjoint sums and their diagonal reflections is admissible. `--zero-aware` requires a matching `.bin.zero.gz` file per group. The benchmark compares baseline, sparse zero-aware, multiple partitions, and their combination, all at 3M records. [Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-zero-aware.yml).
+
+```sh
+./build/puzzle24 generate --pdb 6666 --zero-aware
+./build/puzzle24 generate --pdb 6666b --zero-aware
+./build/puzzle24 bench --pdb 6666,6666b --zero-aware --packed-pdb --compact --adaptive --nodes 3000000 --seconds 10 --corpus benchmarks/korf50.txt --count 50
+```
+
 ### Optimization ablation (local diagnostic pilot)
 
 Korf cases 1, 8, 27; selected difficult inputs, not a representative sample. 10 s, 1.5M records unless otherwise noted.

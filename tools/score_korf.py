@@ -17,7 +17,7 @@ def load(paths):
                 data[i] = row
     return data
 
-def metrics(data, expected):
+def metrics(data, expected, mean_target=5, p95_target=math.inf):
     rows = list(data.values())
     if set(data) != set(range(1, expected+1)):
         raise ValueError("incomplete corpus coverage")
@@ -36,7 +36,7 @@ def metrics(data, expected):
         f'{len(solved)}/{len(rows)} | {sum(int(r["length"])==int(r["known_optimal"]) for r in solved)} | '
         f'{avg("length", solved):.2f} | {mean_error:.2f}% | {p95:.2f}% | '
         f'{avg("seconds", rows):.3f} | {avg("expanded", rows):,.0f} | '
-        + ("PASS" if len(solved)==expected and mean_error <= 5 else "NOT MET")
+        + ("PASS" if len(solved)==expected and mean_error <= mean_target and p95 <= p95_target else "NOT MET")
     ) if solved else f'0/{len(rows)} | 0 | - | - | - | {avg("seconds",rows):.3f} | {avg("expanded",rows):,.0f} | NOT MET'
 
 def main():

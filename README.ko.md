@@ -22,6 +22,32 @@
 
 평균 실제 오차 5% 이하 목표를 이 데이터셋에서 달성했습니다. [개별 측정값](benchmarks/korf50_full.csv) · [전체 Artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47544676580/artifacts/15943560963)
 
+### 전체 최적화 비교
+
+[실험 #47547374794](https://github.com/Neogr1/24-Puzzle/actions/runs/47547374794)의 성공한 10개 샤드 Artifact를 직접 집계했습니다. 원래 요약 작업은 실패했습니다. 동일 Korf50, 보드당 10초, 150만 레코드 제한(300만 구성 제외)입니다.
+
+| 방식 | 실제 평균 오차 | P95 오차 | 최적해와 동일 | 평균 탐색 시간 | 평균 확장 노드 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Adaptive | 4.47% | 9.52% | 6/50 | 10.064초 | 4,812,079 |
+| Compact | 3.60% | **7.48%** | 7/50 | 10.005초 | 6,508,927 |
+| Compact + 3bit PDB | 3.72% | 7.62% | 7/50 | 10.006초 | 6,066,385 |
+| Compact + 3bit PDB (300만) | **3.46%** | 7.69% | **12/50** | 10.007초 | 5,869,285 |
+| Compact + 즉시 경로 개선 | 3.52% | 7.62% | 7/50 | 10.003초 | 7,236,412 |
+
+모든 방식에서 50개 보드를 해결했습니다. [집계 CSV](benchmarks/optimization_full_summary.csv). 다음 목표는 실제 최적해 대비 평균 오차 2% 이하, P95 5% 이하, 보드당 약 10초입니다. 현재 최선의 구성은 평균 오차 3.46%입니다.
+
+### Zero-Aware PDB 및 추가 분할
+
+빈칸 접근 가능 연결요소별 정확한 거리가 기존 PDB 최솟값보다 큰 경우에만 희소 레코드를 저장합니다. 거리값 손실이 없습니다. 독립적인 빈칸 명시형 0-1 BFS와 비교한 로컬 검증에서 3타일 303,600개, 4타일 6,375,600개 추상 상태의 거리값이 모두 일치했습니다. 각각 1,448개와 67,651개 상태에서 기존 PDB보다 강한 하한을 제공합니다. 3타일 검증은 CTest에 포함됩니다.
+
+새로운 6타일 분할 `6666b`와 기존 분할의 합산 휴리스틱 및 대각선 대칭값 중 최댓값을 취합니다. `--zero-aware` 사용 시 각 그룹의 `.bin.zero.gz` 파일이 필요합니다. 300만 레코드에서 기존, Zero-Aware, 다중 분할, 두 기법 결합을 비교합니다. [생성 및 벤치마크 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-zero-aware.yml).
+
+```sh
+./build/puzzle24 generate --pdb 6666 --zero-aware
+./build/puzzle24 generate --pdb 6666b --zero-aware
+./build/puzzle24 bench --pdb 6666,6666b --zero-aware --packed-pdb --compact --adaptive --nodes 3000000 --seconds 10 --corpus benchmarks/korf50.txt --count 50
+```
+
 ### 추가 최적화 비교 (로컬 진단 실험)
 
 Korf 사례 1, 8, 27의 어려운 입력 3개, 10초, 별도 표시가 없는 경우 150만 레코드 제한. 대표 표본은 아닙니다.

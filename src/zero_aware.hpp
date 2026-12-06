@@ -10,6 +10,9 @@ namespace p24 {
 // Record: rank (31 bits), reachable blank mask (25 bits), distance (8 bits).
 struct ZeroAware {
     std::vector<U64> records, marked;
+    // Each 256-rank block points to its first sorted override record.
+    static constexpr unsigned BLOCK_SHIFT=8;
+    std::vector<uint32_t> blocks;
     static U64 record(uint32_t rank,uint32_t component,uint8_t distance){
         return (U64(rank)<<33)|(U64(component)<<8)|distance;
     }
@@ -18,16 +21,22 @@ struct ZeroAware {
     }
     void index(size_t n){
         marked.assign((n+63)/64,0);
+        if(records.size()>UINT32_MAX)throw std::runtime_error("too many zero-aware records");
+        blocks.assign(((n+(1u<<BLOCK_SHIFT)-1)>>BLOCK_SHIFT)+1,0);
         for(U64 e:records){
             size_t i=e>>33;
             if(i>=n||!(e>>8&0x1ffffff)||uint8_t(e)==255)throw std::runtime_error("invalid zero-aware record");
             marked[i/64]|=U64(1)<<(i%64);
+            ++blocks[(i>>BLOCK_SHIFT)+1];
         }
+        for(size_t i=1;i<blocks.size();++i)blocks[i]+=blocks[i-1];
     }
     int lookup(uint32_t rank,int blank,int base) const {
         if(marked.empty()||!(marked[rank/64]&(U64(1)<<(rank%64))))return base;
-        auto it=std::lower_bound(records.begin(),records.end(),U64(rank)<<33);
-        for(;it!=records.end()&&(*it>>33)==rank;++it)
+        size_t block=rank>>BLOCK_SHIFT;
+        auto end=records.begin()+blocks[block+1];
+        auto it=std::lower_bound(records.begin()+blocks[block],end,U64(rank)<<33);
+        for(;it!=end&&(*it>>33)==rank;++it)
             if((*it>>(8+blank))&1)return uint8_t(*it);
         return base;
     }

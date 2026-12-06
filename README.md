@@ -6,6 +6,20 @@ C++20 anytime solver for the 5×5 sliding puzzle. Finds short feasible paths und
 
 ## Benchmarks
 
+### External reference evaluation
+
+| Corpus | Cases | Mean reference length | Purpose |
+| --- | ---: | ---: | --- |
+| Korf50 | 50 | 102.06 | Development |
+| DeepCubeA holdout | 100 | 88.47 | External evaluation |
+| DeepCubeA reserve | 396 | 89.65 | Independent final evaluation |
+| DeepCubeA full | 496 | 89.41 | Published corpus reproduction |
+
+All 496 published reference paths replay successfully. The reference optimal lengths are attributed to the PDB results in Agostinelli et al. (2019); the full corpus includes the two subsets. The 100-case split is deterministic and fixed before the new benchmark. [Corpus provenance and validation](benchmarks/CORPORA.md) · [External benchmark workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-deepcubea.yml).
+
+Zero-aware lookup now uses a 256-rank block directory to limit binary search within the existing sparse records. The disk format and heuristic values are unchanged.
+
+
 ### Korf50: 10-second quality benchmark
 
 [GitHub Actions run 47544676580](https://github.com/Neogr1/24-Puzzle/actions/runs/47544676580). All 50 reference boards, 6666 PDB, 1.5M search records, single-threaded. Reference optimal lengths are used only for evaluation.

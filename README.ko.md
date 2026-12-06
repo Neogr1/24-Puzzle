@@ -6,6 +6,20 @@
 
 ## 벤치마크
 
+### 외부 최적해 기준 데이터셋
+
+| 데이터셋 | 사례 | 평균 기준 해 길이 | 용도 |
+| --- | ---: | ---: | --- |
+| Korf50 | 50 | 102.06회 | 개발 및 튜닝 |
+| DeepCubeA holdout | 100 | 88.47회 | 외부 평가 |
+| DeepCubeA reserve | 396 | 89.65회 | 독립 최종 평가 |
+| DeepCubeA 전체 | 496 | 89.41회 | 공개 연구 데이터 재현 |
+
+공개된 496개 해 경로를 모두 재생 검증했습니다. 최적해 길이의 근거는 Agostinelli et al. (2019)의 PDB 기준 결과이며, 이 프로젝트에서 모든 최적성을 다시 증명한 것은 아닙니다. 전체 496개는 두 하위 세트를 포함합니다. 신규 평가 전 고정한 100개를 먼저 비교합니다. [데이터 출처 및 검증](benchmarks/CORPORA.md) · [외부 평가 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-deepcubea.yml)
+
+Zero-Aware 조회는 256개 순열 인덱스 단위의 블록 디렉터리를 이용하여 희소 레코드의 이진 탐색 범위를 줄입니다. 디스크 형식 및 휴리스틱 값은 동일합니다.
+
+
 ### Korf50: 10초 해 품질 벤치마크
 
 [GitHub Actions 실험 #47544676580](https://github.com/Neogr1/24-Puzzle/actions/runs/47544676580). 표준 보드 50개 전체, 6666 PDB, 150만 탐색 레코드 제한, 단일 스레드. 알려진 최적해 길이는 평가에만 사용합니다.

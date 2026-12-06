@@ -1,0 +1,86 @@
+name: DeepCubeA external quality benchmark
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/benchmark-deepcubea.yml']
+  workflow_dispatch:
+    inputs:
+      suite:
+        type: choice
+        options: [holdout, reserve, full]
+        default: holdout
+      pdb_run_id:
+        description: Successful zero-aware generation run
+        required: true
+        default: '47648344624'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.pdb_run_id || '47648344624' }}
+          pattern: zero-pdb-*
+          path: db
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+      - name: Validate reference corpora
+        run: python3 tools/validate_corpora.py
+      - name: Paired evaluation
+        env:
+          SUITE: ${{ inputs.suite || 'holdout' }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          case "$SUITE" in
+            holdout) n=100;;
+            reserve) n=396;;
+            full) n=496;;
+            *) exit 1;;
+          esac
+          begin=$((SHARD*n/20))
+          count=$(((SHARD+1)*n/20-begin))
+          mkdir -p results
+          for mode in baseline zero multi zero_multi; do
+            p=6666; flags=()
+            case "$mode" in
+              zero) flags=(--zero-aware);;
+              multi) p=6666,6666b;;
+              zero_multi) p=6666,6666b; flags=(--zero-aware);;
+            esac
+            ./build/puzzle24 bench --pdb "$p" --corpus "benchmarks/deepcubea$n.txt" --offset "$begin" --count "$count" --seconds 10 --nodes 3000000 --adaptive --compact --packed-pdb "${flags[@]}" > "results/${mode}_${SHARD}.csv"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: deepcubea-shard-${{ matrix.shard }}
+          path: results/
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: deepcubea-shard-*
+          path: results
+          merge-multiple: true
+      - env:
+          SUITE: ${{ inputs.suite || 'holdout' }}
+        run: |
+          case "$SUITE" in holdout) n=100;; reserve) n=396;; full) n=496;; esac
+          python3 tools/score_external.py results --expected "$n" > results/summary.md
+          cat results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: deepcubea-results
+          path: results/

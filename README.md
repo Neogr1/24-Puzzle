@@ -91,6 +91,25 @@ Combined expands 24.2% more nodes than the paired baseline. Depth-14 validation 
 
 All solved 50/50. The combined configuration improves expansions by 41.0%. Incremental heuristic evaluation for 1M moves: 0.195536 s → 0.149954 s, equal checksum 81831694. Depth-14 validation passed (218,893 states, 728,278 directed moves). [CSV](benchmarks/fast_lines_summary.csv).
 
+### Potential search results
+
+[Run 47660554991](https://github.com/Neogr1/24-Puzzle/actions/runs/47660554991): 320 successful searches, all paths checked, 10 s / 5M records.
+
+| Mode | Korf50 mean | Korf50 P95 | Korf50 exact length | Stress30 mean length | Stress30 mean certified gap upper bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline (Fast All) | **2.11%** | **5.94%** | **15/50** | **100.83** | 11.44% |
+| Potential | 4.92% | 10.31% | 9/50 | 104.23 | 14.98% |
+| Mixed | 2.92% | 7.21% | 12/50 | 101.77 | 11.22% |
+| Mixed + restart | 2.70% | 6.19% | 13/50 | 101.63 | **11.09%** |
+
+Baseline remains the recommended strategy. The stress set has unknown optima. [Korf CSV](benchmarks/potential_summary.csv) · [Stress CSV](benchmarks/stress30_summary.csv).
+
+### Six-tile permutation ranking (experimental)
+
+`--rank-fixed` specializes the lexicographic partial-permutation rank for six tiles. `--rank-split` uses a 384 KiB table of three-position masks and rank contributions, reducing the number of population counts from four in fixed mode to three. Both return the original archive index. Other pattern sizes retain the generic rank function.
+
+Local standalone C++ microbenchmark, GCC -O3, 2M valid six-position tuples, median of three trials: reference 29.116 ms, fixed 24.196 ms, split 22.274 ms, equal checksum 127509969505357. These are ranking-only times, not full solver times. [CSV](benchmarks/rank_micro.csv). [Paired full benchmark](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-rank.yml) checks all 127,512,000 ranks and compares three configurations on Korf50 and the same Stress30 inputs.
+
 ### Incumbent-relative potential search (experimental)
 
 After the initial weighted search finds an incumbent of length U, `--potential` ranks OPEN by h/(U−2−g), with out-of-target states ranked last. The target reflects the fixed solution-length parity of a sliding puzzle. The admissible lower-bound queue, reopen rules and path validation are unchanged. `--potential-mix` alternates potential and weighted ordering in response to a lack of improvements; `--stall-restart` permits a restart after three stalled control intervals if sufficient time remains. These are optional policies, evaluated against the latest combined baseline.

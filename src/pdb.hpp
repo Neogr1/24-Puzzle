@@ -1,5 +1,6 @@
 #pragma once
 #include "puzzle.hpp"
+#include "rank_six.hpp"
 #include "zero_aware.hpp"
 #include <filesystem>
 #include <fstream>
@@ -45,15 +46,15 @@ inline std::vector<uint8_t> pack_residual(const std::vector<uint8_t>& raw,const 
     visit(visit,0,0,0);if(!valid||i!=raw.size())return {};return packed;
 }
 struct Pdb {
- std::vector<std::vector<int>> groups;std::vector<std::vector<uint8_t>> tables;std::vector<bool> residual;bool packed_mode,zero_mode;
+ std::vector<std::vector<int>> groups;std::vector<std::vector<uint8_t>> tables;std::vector<bool> residual;bool packed_mode,zero_mode;int rank_mode;
  std::vector<ZeroAware> zero_tables;
- Pdb(const std::string& name,const fs::path& root,bool packed=false,bool zero=false,bool direct=false):packed_mode(packed),zero_mode(zero){
+ Pdb(const std::string& name,const fs::path& root,bool packed=false,bool zero=false,bool direct=false,int ranking=0):packed_mode(packed),zero_mode(zero),rank_mode(ranking){
     groups=partition(name);for(auto& g:groups){auto p=root/name/(group_name(g)+".bin");auto d=read_pdb(p,entries(g.size()),g);U64 id=0;for(int t:g)id=(id<<5)|t;if(d[rank(id,g.size())]!=0)throw std::runtime_error("bad goal PDB value");
       if(zero_mode){auto z=ZeroAware::read(p.string()+".zero.gz",d.size(),g);int base=z.lookup(rank(id,g.size()),BLANK,0);if(base!=0)throw std::runtime_error("bad zero-aware goal value");if(direct)z.enable_direct(d);zero_tables.push_back(std::move(z));}
       auto encoded=packed?pack_residual(d,g):std::vector<uint8_t>{};residual.push_back(!encoded.empty());tables.push_back(encoded.empty()?std::move(d):std::move(encoded));}
  }
  int lookup(size_t g,U64 id,int distance,int blank=BLANK)const{
-    size_t i=rank(id,groups[g].size());const auto& table=tables[g];int base;
+    size_t i=rank_selected(id,groups[g].size(),rank_mode);const auto& table=tables[g];int base;
     if(!residual[g])base=table[i];else {size_t bit=i*3,off=bit/8;unsigned word=unsigned(table[off])|(unsigned(table[off+1])<<8);base=distance+2*int((word>>(bit%8))&7);}
     return zero_mode?zero_tables[g].lookup(i,blank,base):base;
  }

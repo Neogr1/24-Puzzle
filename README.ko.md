@@ -91,6 +91,25 @@ New-NetFirewallRule -DisplayName "24-Puzzle LAN (TCP 8080)" -Direction Inbound -
 
 모든 구성에서 50/50 해결. 전체 결합은 평균 확장 노드 41.0% 증가. 증분 휴리스틱 100만 회는 0.195536초 → 0.149954초로 단축되며 체크섬 81831694가 일치합니다. 깊이 14 검증(218,893개 상태, 728,278개 방향성 이동) 통과. [CSV](benchmarks/fast_lines_summary.csv).
 
+### Potential Search 실험 결과
+
+[실험 #47660554991](https://github.com/Neogr1/24-Puzzle/actions/runs/47660554991): 320회 전체 해결 및 경로 검증, 10초 / 500만 레코드.
+
+| 방식 | Korf50 평균 오차 | Korf50 P95 | 최적 길이 일치 | Stress30 평균 해 길이 | Stress30 평균 오차 상한 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline (Fast All) | **2.11%** | **5.94%** | **15/50** | **100.83** | 11.44% |
+| Potential | 4.92% | 10.31% | 9/50 | 104.23 | 14.98% |
+| 혼합 | 2.92% | 7.21% | 12/50 | 101.77 | 11.22% |
+| 혼합 + 재시작 | 2.70% | 6.19% | 13/50 | 101.63 | **11.09%** |
+
+기존 Baseline이 더 좋은 해 품질을 보였으므로 추천 전략을 유지합니다. Stress30의 실제 최적해는 알려져 있지 않습니다. [Korf CSV](benchmarks/potential_summary.csv) · [Stress CSV](benchmarks/stress30_summary.csv)
+
+### 6타일 순열 Ranking 최적화 (실험)
+
+`--rank-fixed`는 6타일 순열의 기존 사전식 순위를 고정 연산으로 계산합니다. `--rank-split`은 3+3 분할에 384KiB 조회 테이블을 적용하고 POPCNT 호출 수를 줄입니다. 기존 PDB 인덱스와 압축 형식은 그대로 유지하며 다른 크기의 패턴은 기존 Ranking을 사용합니다.
+
+로컬 독립 C++ 실험(GCC -O3, 유효 순열 200만 개, 3회 중앙값): 기존 29.116ms, 고정 연산 24.196ms, 3+3 분할 22.274ms. 체크섬 127509969505357 일치 및 모든 입력 비교 통과. 순수 Ranking 측정으로 전체 솔버 시간과는 다릅니다. [CSV](benchmarks/rank_micro.csv). [전체 비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-rank.yml)에서 순열 127,512,000개 전체 검증 및 Korf50 / Stress30 세 구성 비교를 수행합니다.
+
 ### 목표 비용 기반 Potential Search (실험)
 
 최초 해 U를 Weighted Search로 찾은 뒤 `--potential`은 OPEN을 h/(U−2−g)로 정렬하고 목표 비용을 초과하는 상태를 후순위로 둡니다. 슬라이딩 퍼즐 해 길이의 홀짝성이 고정되므로 U−2를 개선 목표로 사용합니다. 허용적 하한 관리, 재개방 및 해 경로 검증은 유지합니다. `--potential-mix`는 해 품질 정체에 따라 Potential과 Weighted 순서를 전환합니다. `--stall-restart`는 세 제어 구간 동안 개선이 없고 시간이 충분히 남았을 때 재시작을 허용합니다.

@@ -47,9 +47,9 @@ inline std::vector<uint8_t> pack_residual(const std::vector<uint8_t>& raw,const 
 struct Pdb {
  std::vector<std::vector<int>> groups;std::vector<std::vector<uint8_t>> tables;std::vector<bool> residual;bool packed_mode,zero_mode;
  std::vector<ZeroAware> zero_tables;
- Pdb(const std::string& name,const fs::path& root,bool packed=false,bool zero=false):packed_mode(packed),zero_mode(zero){
+ Pdb(const std::string& name,const fs::path& root,bool packed=false,bool zero=false,bool direct=false):packed_mode(packed),zero_mode(zero){
     groups=partition(name);for(auto& g:groups){auto p=root/name/(group_name(g)+".bin");auto d=read_pdb(p,entries(g.size()),g);U64 id=0;for(int t:g)id=(id<<5)|t;if(d[rank(id,g.size())]!=0)throw std::runtime_error("bad goal PDB value");
-      if(zero_mode){auto z=ZeroAware::read(p.string()+".zero.gz",d.size(),g);int base=z.lookup(rank(id,g.size()),BLANK,0);if(base!=0)throw std::runtime_error("bad zero-aware goal value");zero_tables.push_back(std::move(z));}
+      if(zero_mode){auto z=ZeroAware::read(p.string()+".zero.gz",d.size(),g);int base=z.lookup(rank(id,g.size()),BLANK,0);if(base!=0)throw std::runtime_error("bad zero-aware goal value");if(direct)z.enable_direct(d);zero_tables.push_back(std::move(z));}
       auto encoded=packed?pack_residual(d,g):std::vector<uint8_t>{};residual.push_back(!encoded.empty());tables.push_back(encoded.empty()?std::move(d):std::move(encoded));}
  }
  int lookup(size_t g,U64 id,int distance,int blank=BLANK)const{
@@ -59,7 +59,7 @@ struct Pdb {
  }
  int eval(const Board& pos)const{int h=0;for(size_t j=0;j<groups.size();j++){U64 id=0;int distance=0;for(int t:groups[j]){id=(id<<5)|pos[t];if(residual[j])distance+=md(t,pos[t]);}h+=lookup(j,id,distance,pos[BLANK]);}return h;}
 };
-struct Heuristic {std::vector<Pdb> pdbs;bool symmetry=true;int operator()(const Board& b)const{int h=line_conflict(b);if(pdbs.empty())return h;Board pos{},tr{};for(int i=0;i<N;i++){pos[b[i]]=i;tr[transpose(b[i])]=transpose(i);}for(auto& p:pdbs){h=std::max(h,p.eval(pos));if(symmetry)h=std::max(h,p.eval(tr));}return h;}};
+struct Heuristic {std::vector<Pdb> pdbs;bool symmetry=true,lazy_partitions=false;int operator()(const Board& b)const{int h=line_conflict(b);if(pdbs.empty())return h;Board pos{},tr{};for(int i=0;i<N;i++){pos[b[i]]=i;tr[transpose(b[i])]=transpose(i);}for(auto& p:pdbs){h=std::max(h,p.eval(pos));if(symmetry)h=std::max(h,p.eval(tr));}return h;}};
 inline std::vector<uint8_t> generate(const std::vector<int>& group,ZeroAware* extra=nullptr){
  if(extra)*extra=ZeroAware{};
  const int k=group.size();const uint32_t full=(1u<<N)-1;const size_t n=entries(k);uint32_t adj[N]{};for(int p=0;p<N;p++)for(int m=0;m<4;m++){int q=neighbor(p,m);if(q>=0)adj[p]|=1u<<q;}

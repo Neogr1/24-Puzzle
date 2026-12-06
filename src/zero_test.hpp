@@ -25,18 +25,27 @@ inline void test_zero_aware(){
             if(distance+cost<d){d=distance+cost;if(cost)q.push_back((U64(p)<<bits)|child);else q.push_front((U64(p)<<bits)|child);}
         }
     }
+    ZeroAware direct=extra;direct.enable_direct(base);
     size_t checked=0,stronger=0;
     for(size_t i=0;i<base.size();++i){
         int minimum=255;
         for(int z=0;z<25;++z){
             int d=exact[i*25+z];if(d==255)continue;
             minimum=std::min(minimum,d);++checked;
-            if(extra.lookup(i,z,base[i])!=d)throw std::logic_error("zero-aware explicit BFS mismatch");
+            if(extra.lookup(i,z,base[i])!=d||direct.lookup(i,z,base[i])!=d)throw std::logic_error("zero-aware explicit BFS mismatch");
             if(d>base[i])++stronger;
         }
         if(minimum!=base[i])throw std::logic_error("blank-independent minimum mismatch");
     }
     if(checked!=entries(k)*(25-k)||stronger==0)throw std::logic_error("zero-aware coverage");
+    // Exercise singletons, multiple components, odd distances and escaped high distances.
+    ZeroAware synthetic;
+    std::vector<uint8_t> small_base{4,5,6,7};
+    synthetic.records={ZeroAware::record(0,1,6),ZeroAware::record(1,2,9),ZeroAware::record(1,4,11),ZeroAware::record(2,8,130)};
+    std::sort(synthetic.records.begin(),synthetic.records.end());synthetic.index(small_base.size());
+    auto encoded=synthetic;encoded.enable_direct(small_base);
+    for(unsigned rank=0;rank<small_base.size();++rank)for(int z=0;z<25;++z)
+        if(encoded.lookup(rank,z,small_base[rank])!=synthetic.lookup(rank,z,small_base[rank]))throw std::logic_error("direct encoding mismatch");
     std::cout<<"zero-aware PASS: "<<checked<<" abstract states, "<<extra.records.size()<<" overrides, "<<stronger<<" stronger values\n";
 }
 }

@@ -1,0 +1,88 @@
+name: Direct zero-aware index and lazy partition benchmark
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/benchmark-direct-zero.yml']
+  workflow_dispatch:
+    inputs:
+      pdb_run_id:
+        description: Successful zero-aware generation run
+        required: true
+        default: '47648344624'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [korf50, deepcubea100]
+        shard: [0,1,2,3,4,5,6,7,8,9]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.pdb_run_id || '47648344624' }}
+          pattern: zero-pdb-*
+          path: db
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+      - name: Validate and compare
+        env:
+          SUITE: ${{ matrix.suite }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mkdir -p results
+          if [ "$SUITE" = korf50 ]; then n=50; else n=100; fi
+          count=$((n/10))
+          if [ "$SHARD" = 0 ]; then
+            ./build/puzzle24 validate --pdb 6666,6666b --zero-aware --zero-direct --lazy-partitions --packed-pdb --steps 12 --count 4 > results/validation.txt
+            ./build/puzzle24 heuristic-bench --pdb 6666,6666b --zero-aware --packed-pdb --count 1000000 > results/h_block.csv
+            ./build/puzzle24 heuristic-bench --pdb 6666,6666b --zero-aware --zero-direct --packed-pdb --count 1000000 > results/h_direct.csv
+            python3 - <<'PY'
+          import csv
+          def checks(path):
+              return [r['checksum'] for r in csv.DictReader(open(path))]
+          assert checks('results/h_block.csv') == checks('results/h_direct.csv')
+          PY
+          fi
+          for mode in block direct lazy combined single; do
+            p=6666,6666b
+            flags=()
+            case "$mode" in
+              direct) flags=(--zero-direct);;
+              lazy) flags=(--lazy-partitions);;
+              combined) flags=(--zero-direct --lazy-partitions);;
+              single) p=6666; flags=(--zero-direct --lazy-partitions);;
+            esac
+            ./build/puzzle24 bench --pdb "$p" --corpus "benchmarks/$SUITE.txt" --offset "$((SHARD*count))" --count "$count" --seconds 10 --nodes 3000000 --adaptive --compact --packed-pdb --zero-aware "${flags[@]}" > "results/${mode}_${SHARD}.csv"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: direct-${{ matrix.suite }}-${{ matrix.shard }}
+          path: results/
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        suite: [korf50, deepcubea100]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: direct-${{ matrix.suite }}-*
+          path: results
+          merge-multiple: true
+      - run: |
+          python3 tools/score_paired.py results --corpus "${{ matrix.suite }}.txt" --modes block direct lazy combined single > results/summary.md
+          cat results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: direct-results-${{ matrix.suite }}
+          path: results/

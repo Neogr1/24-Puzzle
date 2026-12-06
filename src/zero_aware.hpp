@@ -1,5 +1,6 @@
 #pragma once
 #include "puzzle.hpp"
+#include "zero_direct.hpp"
 #include <filesystem>
 #include <fstream>
 #include <zlib.h>
@@ -13,6 +14,8 @@ struct ZeroAware {
     // Each 256-rank block points to its first sorted override record.
     static constexpr unsigned BLOCK_SHIFT=8;
     std::vector<uint32_t> blocks;
+    DirectOverrides direct;
+    bool direct_enabled=false;
     static U64 record(uint32_t rank,uint32_t component,uint8_t distance){
         return (U64(rank)<<33)|(U64(component)<<8)|distance;
     }
@@ -31,7 +34,16 @@ struct ZeroAware {
         }
         for(size_t i=1;i<blocks.size();++i)blocks[i]+=blocks[i-1];
     }
+    void enable_direct(const std::vector<uint8_t>& base){
+        if(direct_enabled)return;
+        if(marked.size()!=(base.size()+63)/64)throw std::runtime_error("direct base size mismatch");
+        direct.build(records,marked,base);
+        direct_enabled=true;
+        std::vector<U64>().swap(records);
+        std::vector<uint32_t>().swap(blocks);
+    }
     int lookup(uint32_t rank,int blank,int base) const {
+        if(direct_enabled)return direct.lookup(marked,rank,blank,base);
         if(marked.empty()||!(marked[rank/64]&(U64(1)<<(rank%64))))return base;
         size_t block=rank>>BLOCK_SHIFT;
         auto end=records.begin()+blocks[block+1];

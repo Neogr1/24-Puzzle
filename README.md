@@ -20,6 +20,36 @@ All 496 published reference paths replay successfully. The reference optimal len
 Zero-aware lookup now uses a 256-rank block directory to limit binary search within the existing sparse records. The disk format and heuristic values are unchanged.
 
 
+### DeepCubeA100 results
+
+[Run 47649338954](https://github.com/Neogr1/24-Puzzle/actions/runs/47649338954), 100 paired boards, 10 s, 3M records. All 400 paths were replay-verified when recovering the shard results.
+
+| Mode | Solved | Mean error | P95 error | Exact length | Mean search time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 100/100 | 1.58% | 5.88% | 57/100 | 9.325 s |
+| Multi partition | 100/100 | 1.50% | 6.06% | 58/100 | 9.306 s |
+| Zero-aware | 100/100 | **1.04%** | **4.26%** | 65/100 | **9.115 s** |
+| Zero-aware + multi | 100/100 | 1.13% | 4.94% | 65/100 | 9.122 s |
+
+Both zero-aware configurations meet the 2% / 5% goal on DeepCubeA100. The harder Korf50 and untouched DeepCubeA396 reserve remain separate evaluation targets. [Summary CSV](benchmarks/deepcubea100_summary.csv) · [Per-case lengths](benchmarks/deepcubea100_results.csv).
+
+### Direct zero-aware lookup and lazy partitions
+
+Local microbenchmark using the actual six-tile group `0_1_2_5_6_7` (artifact 15987406168), 3M uniform rank/blank queries, identical checksums.
+
+| Metric | Block index | Direct index |
+| --- | ---: | ---: |
+| Lookup time | 0.139130 s | 0.096459 s |
+| Index storage (logical array bytes) | 190,973,532 | 120,371,260 |
+
+Of 20,349,395 distinct ranks with overrides, most have one component override (21,630,269 total records). The direct index uses bitmap rank, one 32-bit inline value for singletons, and a separate payload for multiple components or high distances. Distance parity is checked when constructing the index. The local test checked every recorded component and 3M additional queries. These are group-level lookup results, not whole-solver measurements.
+
+`--zero-direct` enables the direct index, using the existing archive. `--lazy-partitions` skips exact zero-aware sums whose parent value plus one cannot exceed the child's current lower bound. Both preserve the original maximum heuristic; the lazy option applies to A* child evaluation, not DFS updates. [Paired Korf50 / DeepCubeA100 workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-direct-zero.yml).
+
+```sh
+./build/puzzle24 bench --pdb 6666,6666b --zero-aware --zero-direct --lazy-partitions --packed-pdb --adaptive --compact --nodes 3000000 --seconds 10 --corpus benchmarks/korf50.txt --count 50
+```
+
 ### Korf50: 10-second quality benchmark
 
 [GitHub Actions run 47544676580](https://github.com/Neogr1/24-Puzzle/actions/runs/47544676580). All 50 reference boards, 6666 PDB, 1.5M search records, single-threaded. Reference optimal lengths are used only for evaluation.

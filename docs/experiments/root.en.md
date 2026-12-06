@@ -55,3 +55,16 @@ A full 12-tile labelled PDB has P(25,12)=2,490,952,020,480,000 rank entries even
 `--root-live-cache` preserves proven propagated bounds on the ordered large-pattern projection and its exact zero-cost blank component, across different full-board paths and forward workspace restarts. Each group has a bounded 65,536-slot direct-mapped table; collisions discard data, never bypass the full key check. At expansion refresh both projected bounds; at child generation merge the moved group's bound with the shared entry, optional initialization failure cache and exact witness. Cache writes store only admissible bounds, not estimates. This does not raise an existing OPEN record in place: the new bounds affect subsequent children, not the old certificate. Track useful hits, writes, generated children whose bound exceeds the base heuristic, and total gains.
 
 Independent local 3x3 4+4 exact projection BFS oracle (`python3 tools/check_live_root.py`): 5,520 states per group; 160,000 admissibility/parity checks on 80,000 random-walk edges passed; unbounded Python reference cache raised mean propagated sum from 6.7693 to 16.0301, with 74,816 improved steps. This is an invariant/idea check, not a measured 5x5 speed or solution-quality gain. [Paired 5x5 workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-root-live.yml) tests baseline / initialization cache / live cache / both at equal 10 s and 5M forward records, records actual memory overhead and counts.
+
+## Shared projected bounds: measured result
+
+[Run 47675941012](https://github.com/Neogr1/24-Puzzle/actions/runs/47675941012), all 320 paths verified; depth-12 BFS (42,272 states, 141,084 edges, 100,000 random attempts) and independent 3×3 oracle passed.
+
+| Mode | Korf50 mean error | P95 | Exact lengths | Stress30 mean length | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 1.835% | 4.35% | 18/50 | 100.63 | 964.04 |
+| Initialization cache | 2.184% | 5.61% | 15/50 | 101.03 | 993.02 |
+| Live cache | 2.171% | 5.83% | 17/50 | 101.10 | 993.13 |
+| Both | 2.531% | 7.48% | 16/50 | 101.23 | 995.35 |
+
+Live cache had 17,125,145 useful projection-bound hits, but only 180,997/755,771,375 recorded child evaluations (0.024%) raised the existing full-board heuristic. Both caches 298,283/719,847,151 (0.041%). Counts measure this implementation's evaluation events, not unique boards. Initial large-pattern gain +4.48 is real but fails to persist where it matters. Stop this line for now, retain optional code, focus exact labels/learned ordering and stronger zero-aware bounds. No recommended model change. Baseline's lower measured error is another run of the same configuration, not an algorithmic improvement. [CSV](../../benchmarks/root_live_summary.csv).

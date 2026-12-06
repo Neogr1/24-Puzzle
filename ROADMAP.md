@@ -4,7 +4,7 @@
 
 ## 현재 기준
 
-- 추천: Grouped OPEN 6666 Zero-Aware, 500만 레코드, Korf50 역사적 최고 평균 1.9102%, P95 4.3478%.
+- 추천: Grouped OPEN 6666 Zero-Aware, 500만 레코드, Korf50 최신 paired 기준선 평균 1.8353%, P95 4.3478% (동일 모델의 재측정).
 - 경쟁 기준선: DeepCubeA496 345/496 최적 길이, 평균 초과 0.754회, 평균 탐색 8.762초. 동일 하드웨어 직접 비교 미완료.
 - 12+12/8+8+8 및 7665 base는 전체 품질 또는 자원 대비 이득 부족으로 미채택. 기존 7타일 파일 보존.
 
@@ -12,7 +12,7 @@
 
 | 과제 | 상태 | 다음 결정 |
 | --- | --- | --- |
-| 투영 상태 공유 하한 | [320회 비교 중](https://github.com/Neogr1/24-Puzzle/actions/runs/47675941012), 기본 CI 통과 | 실제 강화 노드 비율, tail/평균 품질, RSS 확인 후 채택 판단 |
+| 투영 상태 공유 하한 | [320회 비교 완료](https://github.com/Neogr1/24-Puzzle/actions/runs/47675941012), 미채택 | 평균 2.171% vs 기준선 1.835%; 기존 하한 강화 0.024%에 그쳐 잠정 보류 |
 | 자체 정확 거리 데이터 | [144개 구축 실험](https://github.com/Neogr1/24-Puzzle/actions/workflows/own-exact-labels.yml), 로컬 전처리 fixture 통과 | 난이도별 증명 성공률, 누출 없는 정확 레이블 확보; [연구 문서](docs/research/own-exact.ko.md) |
 | 7타일 Zero-Aware | 연구 | 정확한 blank-component 비용 및 32bit rank 포맷, 메모리/압축 pilot |
 | 학습 기반 잔차 | 연구 | 자체 정확 데이터에서 PDB 잔차 예측, 탐색 순서 전용; 누출 방지 평가 |

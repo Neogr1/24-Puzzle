@@ -40,10 +40,10 @@ Grouped OPEN with single 6666 zero-aware PDB, transpose symmetry, compact portfo
 
 | Measured corpus | Solved | Exact length | Mean error / extra moves | Mean search |
 | --- | ---: | ---: | ---: | ---: |
-| Korf50 historical best (10 s) | 50/50 | 16/50 | 1.9102% (P95 4.3478%) | 9.864 s |
+| Korf50 latest paired baseline (10 s) | 50/50 | 18/50 | 1.8353% (P95 4.3478%) | 9.859 s |
 | DeepCubeA496 frozen baseline (10 s) | 496/496 | 345/496 | +0.754 moves | 8.762 s |
 
-[Historical best](benchmarks/grouped_open_summary.csv) · [Frozen baseline](benchmarks/quality_v2_baseline.csv). These are different runs and corpora, not a controlled head-to-head comparison. Target: ≥99% exact lengths, ≤0.02 mean extra moves, ≤2 maximum extra, ≤5 s mean, 100% solved. See [protocol](benchmarks/PROTOCOL_V2.md).
+[Latest paired baseline](benchmarks/root_live_summary.csv) · [Frozen baseline](benchmarks/quality_v2_baseline.csv). Same recommended configuration; Korf50 is a fresh measurement, not a new algorithm. These are different runs and corpora, not a controlled head-to-head comparison. Target: ≥99% exact lengths, ≤0.02 mean extra moves, ≤2 maximum extra, ≤5 s mean, 100% solved. See [protocol](benchmarks/PROTOCOL_V2.md).
 
 ## Benchmark environment
 

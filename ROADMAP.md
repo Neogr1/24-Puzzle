@@ -146,3 +146,5 @@ Korf50 외 DeepCubeA 496개 최적 거리 참조 데이터 추가. 100개 고정
 - Inversion Distance 5×5 방향별 홀짝성 보정 및 LC 결합 감사: 646개 중 2개만 LC 개선, 기본 검색 미적용.
 - Walking Distance 5×5 exact count-matrix BFS, 조합 순위 인덱스, 65,650,495개 거리. 4×4 known count/diameter regression, 5×5 BFS 및 무작위 edge 검증, Korf50/OwnUniform100 초기 하한 PDB 비교. 실제 하한 개선이 확인된 경우에만 증분 평가/전체 탐색 실험.
 - 기존 7타일 구축 및 Bounded DFS 실험 병행. 다음 후보: 방향별 비용 분할 PDB(서로 겹치지 않는 비용의 합), 상호작용 잔차 학습, 자체 exact reference 생성.
+
+- Bounded DFS 320회 완료. 기준선 평균 1.91455%, P95 4.4444%, 17/50 최적 길이. DFS 25%/50%/상향50% 모두 해 품질 저하, 기본 모델 미적용. 신규 거리 감사의 C++ 빌드 및 4×4 Walking Distance 회귀 테스트 통과; 5×5 전체 생성/검증은 실행 중.

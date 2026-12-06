@@ -94,6 +94,19 @@ Reverse pilot ([run 47667435530](https://github.com/Neogr1/24-Puzzle/actions/run
 
 Compact generation ([run 47668838239](https://github.com/Neogr1/24-Puzzle/actions/runs/47668838239)): six-tile group 0, all 127,512,000 base bytes identical; all 21,630,269 zero-aware overrides match decompressed SHA-256. Peak RSS 1,206,948 → 646,192 KiB (-46.5%), wall time 115.91 → 124.64 s. Seven-tile pilot is separate. [CSV](benchmarks/compact_generation.csv).
 
+### Incumbent-bounded DFS results
+
+[Run 47670024057](https://github.com/Neogr1/24-Puzzle/actions/runs/47670024057), 320 replay-validated searches (Korf50 and Stress30, 10 s / 5M records).
+
+| Mode | Mean error | P95 error | Exact length | Mean expansions | Stress30 mean length |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline | **1.915%** | **4.44%** | **17/50** | 8,696,538 | **100.57** |
+| Polish25 | 2.059% | 5.50% | 16/50 | 13,700,523 | 101.17 |
+| Polish50 | 3.135% | 7.62% | 11/50 | 18,763,487 | 101.97 |
+| Ascending50 | 3.042% | 7.62% | 12/50 | 18,912,756 | 102.17 |
+
+All configurations solved every board. Despite more expansions, bounded DFS produced worse path quality and only 0/1/1 improvements to incumbents across Korf50 in the three polish variants. Ascending50 certified three optimal solutions versus one in the baseline, not enough to justify adoption. Keep Grouped OPEN as the recommendation. [CSV](benchmarks/polish_summary.csv).
+
 ### Incumbent-bounded DFS polish (experimental)
 
 `--polish-percent 25|50` reserves the corresponding fraction of the same total wall budget once an incumbent exists, releases the weighted workspace, and explores the admissible bound U-2 with an incrementally updated PDB, low-h child ordering and bounded full-key transposition cache. Cache entries include incoming move and remaining budget; only exhausted subtrees are recorded. No cache hit from an unfinished search is used to prune. Exhausting a bound certifies the next parity-compatible lower bound. `--polish-ascending` instead starts at the certified lower bound. If the first solution arrives late, the unused reserved phase can shrink or disappear. Both policies preserve valid incumbent on timeout. [Paired Korf50/Stress30 experiment](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-polish.yml).

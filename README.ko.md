@@ -94,6 +94,19 @@ Quality-v2 원본 646개 보드에서 방향별 Inversion + LC는 LC보다 2/646
 
 Compact 생성([#47668838239](https://github.com/Neogr1/24-Puzzle/actions/runs/47668838239)): 6타일 그룹 0 기본 거리 127,512,000개 바이트 일치, Zero-Aware 레코드 21,630,269개 압축 해제 SHA-256 일치. 최대 RSS 1,206,948 → 646,192KiB(-46.5%), 경과 시간 115.91 → 124.64초. 7타일 구축은 별도 실험입니다. [CSV](benchmarks/compact_generation.csv)
 
+### Incumbent-bounded DFS 결과
+
+[실험 #47670024057](https://github.com/Neogr1/24-Puzzle/actions/runs/47670024057), 320회 전체 경로 검증(Korf50 및 Stress30, 10초 / 500만 레코드).
+
+| 방식 | 평균 오차 | P95 오차 | 최적 길이 | 평균 확장 노드 | Stress30 평균 해 길이 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 기준선 | **1.915%** | **4.44%** | **17/50** | 8,696,538 | **100.57** |
+| Polish25 | 2.059% | 5.50% | 16/50 | 13,700,523 | 101.17 |
+| Polish50 | 3.135% | 7.62% | 11/50 | 18,763,487 | 101.97 |
+| Ascending50 | 3.042% | 7.62% | 12/50 | 18,912,756 | 102.17 |
+
+모든 보드를 해결했지만 확장 노드가 크게 증가한 것과 달리 해 품질은 악화되었습니다. Korf50에서 DFS 단계의 incumbent 개선 횟수는 세 방식에서 각각 0/1/1회였습니다. Ascending50은 최적성 증명 3개로 기준선 1개보다 많지만 전체 해 품질 저하를 상쇄하지 못합니다. Grouped OPEN 추천 유지. [CSV](benchmarks/polish_summary.csv).
+
 ### Incumbent-bounded DFS 개선 탐색 (실험)
 
 `--polish-percent 25|50`은 해를 확보한 이후 동일 총 시간 예산의 일부를 제한 깊이 DFS에 배분합니다. Weighted Workspace를 해제하고, U−2 비용 이하에서 증분 PDB, 낮은 h 우선 자식 탐색, 제한 크기 전체 상태 TT를 사용합니다. TT는 직전 이동 및 남은 비용을 포함하고 완전히 탐색한 실패 하위 문제만 저장합니다. 탐색이 완료되지 않은 상태는 가지치기에 사용하지 않습니다. 비용 한도를 모두 탐색하면 홀짝성에 따라 최적해 하한을 올릴 수 있습니다. `--polish-ascending`은 기존 증명된 하한부터 시작합니다. 최초 해가 늦게 발견되면 DFS 예산이 줄거나 없어질 수 있으며 시간 초과 시 기존 해를 유지합니다. [Korf50/Stress30 비교](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-polish.yml).

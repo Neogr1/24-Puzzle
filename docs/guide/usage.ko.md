@@ -1,0 +1,85 @@
+# 실행 가이드
+
+[문서 목차](../README.md) | [English](usage.en.md)
+
+## 웹 실행 환경
+
+Windows, macOS, Linux에서 Docker 및 Compose로 로컬 웹 UI를 실행합니다.
+
+```sh
+git clone https://github.com/Neogr1/24-Puzzle.git
+cd 24-Puzzle
+docker compose up --build
+```
+
+[http://localhost:8080](http://localhost:8080)에 접속합니다. 이미지는 C++ 솔버를 빌드하고 55554 PDB를 생성합니다. 실측 기준 추천 모델이 자동 선택됩니다. **PDB 준비** 버튼을 누르면 누락된 그룹을 생성하며, 즉시 실행하려면 빠른 시작을 선택합니다. 생성 데이터는 Docker 볼륨에 저장합니다. 6타일 Zero-Aware 생성은 메모리 사용량이 크므로 대형 구성에는 Docker 메모리 8GB 이상을 권장합니다. 최초 빌드·생성 및 PDB 로딩 시간은 탐색 시간과 별개입니다. `docker compose down`으로 종료하면 볼륨은 유지됩니다.
+
+Docker 없이도 아래 빌드를 수행한 후 `python web/server.py --solver build/puzzle24`로 실행할 수 있습니다(Windows 다중 구성 빌드: `python web/server.py --solver build/Release/puzzle24.exe`). Python 3.10 이상 표준 라이브러리만 사용합니다. 누락된 PDB는 웹 UI에서 생성할 수 있습니다.
+
+1~24 타일과 0 빈칸 또는 CLI 형식 입력, 무작위 보드, 타일 직접 이동, Korf50 / DeepCubeA100 입력, 탐색 옵션, 풀이 애니메이션 및 실행별 비교를 지원합니다. 요청마다 네이티브 솔버를 구동하며 PDB 로딩 및 프로세스 시작 시간은 전체 실행 시간으로 별도 표시합니다. 네이티브 서버는 기본적으로 localhost에 바인딩되며 Docker Compose는 모든 IPv4 인터페이스에 포트를 공개합니다. 클라우드 서비스나 학습 모델은 필요하지 않습니다.
+
+### 실시간 진행 상태 및 풀이 재생
+
+웹 러너는 실제 PDB 생성 BFS 계층, 그룹 완료 수, 파일 로딩, 런타임 인덱스 구축, 탐색 시간 예산, 확장 노드, 현재 최선 해 및 증명된 하한을 표시합니다. 순열 확보율은 Zero-Aware 전체 구축 완료율이 아닙니다. 로딩·탐색·검증 시간을 구분하며, 풀이 경로는 다섯 이동씩 표시하고 각 이동을 클릭하여 해당 단계로 이동할 수 있습니다. 원본 복원은 경로를 삭제하지 않습니다. 네이티브 `--progress` 옵션은 stderr에만 진행 정보를 기록하므로 stdout 결과 형식은 그대로입니다.
+
+### LAN 접속 (Windows, Linux, macOS)
+
+기존 저장소를 업데이트하고 웹 컨테이너를 다시 실행합니다.
+
+```sh
+git pull
+docker compose up -d --build
+docker compose ps
+```
+
+기존 `pdb-data` Named Volume은 유지됩니다. PDB를 보존하려면 `docker compose down -v`를 실행하지 마세요.
+
+Docker 호스트에서는 http://localhost:8080, 같은 LAN의 다른 PC나 스마트폰에서는 호스트의 사설 IPv4 주소(예: http://192.168.123.111:8080)로 접속합니다. Windows는 `ipconfig`, Linux는 `ip -4 addr`, macOS는 시스템 설정 → 네트워크 → 연결된 네트워크 → TCP/IP에서 사용 중인 이더넷/Wi-Fi IPv4 주소를 확인합니다. Docker/WSL 가상 어댑터 주소는 사용하지 않습니다.
+
+Windows에서 필요할 경우 신뢰할 수 있는 개인 네트워크에서 **관리자 권한 PowerShell**로 실행합니다.
+
+```powershell
+Get-NetConnectionProfile
+New-NetFirewallRule -DisplayName "24-Puzzle LAN (TCP 8080)" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8080 -Profile Private -RemoteAddress LocalSubnet
+```
+
+위 규칙은 개인(Private) 네트워크 및 로컬 서브넷에만 적용됩니다. GUI에서는 고급 보안이 포함된 Windows Defender 방화벽 → 인바운드 규칙 → 새 규칙 → 포트 → TCP 8080 → 연결 허용 → 개인 프로필을 선택하고 규칙의 범위에서 원격 IP를 로컬 서브넷으로 제한합니다. Linux/macOS도 필요한 경우 호스트 방화벽에서 TCP 8080을 허용합니다.
+
+호스트에서 `curl http://localhost:8080/api/config`, 다른 기기에서 `curl http://192.168.123.111:8080/api/config`로 응답을 확인합니다(예시 IP는 실제 호스트 주소로 변경). HTTP API는 localhost 및 RFC 1918 사설 IPv4 Host 헤더를 허용하고 POST 동일 출처 검사를 유지합니다. 인증 기능이 없으므로 신뢰할 수 있는 LAN에서만 사용하고 인터넷으로 8080 포트를 포워딩하지 마세요. 로컬 전용으로 되돌리려면 Compose 바인딩을 `127.0.0.1:8080:8080`으로 변경합니다. 접속이 안 되면 Wi-Fi 클라이언트 격리 설정도 확인합니다.
+
+## 빌드
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+```
+
+C++20 컴파일러와 zlib 개발 라이브러리가 필요합니다. Ubuntu에서는 `g++`, `cmake`, `zlib1g-dev`를 설치하면 됩니다. Python 도구에는 NumPy가 필요하며, 선택적으로 신경망을 학습하려면 PyTorch가 필요합니다.
+
+## 실행
+
+보드는 타일 ID 0~24를 각각 한 번씩 포함하며, 24는 빈칸입니다. 목표 상태는 행 우선 순서로 0~24가 배치된 상태입니다. 이동 방향은 빈칸의 이동을 기준으로 합니다.
+
+시간 제한은 PDB 로딩 시간을 제외한 탐색 시간에 적용됩니다. 노드 제한은 RAM 용량이 아니라 유지하는 탐색 레코드 수에 대한 제한입니다.
+
+```sh
+echo '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 24 23' | ./build/puzzle24 solve --seconds 1
+./build/puzzle24 bench --count 3 --steps -1 --seed 42 --seconds 10 --nodes 1500000
+```
+
+### PDB 생성 및 압축
+
+`--pdb` 옵션을 사용하기 전에 패턴 데이터베이스를 생성합니다.
+
+```sh
+./build/puzzle24 generate --pdb 444444
+./build/puzzle24 generate --pdb 55554
+python -m pip install numpy
+python tools/compress.py db/444444/*.bin db/55554/*.bin
+./build/puzzle24 verify --pdb 444444
+./build/puzzle24 verify --pdb 55554
+./build/puzzle24 bench --pdb 55554 --steps -1 --count 3 --seed 42 --seconds 10 --nodes 1500000
+```
+
+Gzip 압축 파일만으로도 원본 바이너리 없이 솔버를 실행할 수 있습니다. 생성기는 6666 PDB와 그룹별 생성 옵션인 `--group 0..3`도 지원합니다. [완료된 6666 생성 작업](https://github.com/Neogr1/24-Puzzle/actions/runs/47541531730)에서 그룹별 Artifact 4개를 받아 Gzip 파일을 `db/6666/`에 압축 해제하거나 직접 생성합니다.

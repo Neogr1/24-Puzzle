@@ -1,0 +1,110 @@
+# Quality baselines and reference corpora
+
+[Documentation index](../README.md) | [한국어](quality.ko.md)
+
+## Quality-v2 baseline and completed experiments
+
+[Quality-v2 run 47667435449](https://github.com/Neogr1/24-Puzzle/actions/runs/47667435449): 746 replay-validated searches.
+
+| Corpus / budget | Solved | Exact length | Certified | Mean length | Mean extra | Worst extra | Mean search s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| DeepCubeA496 / 10s | 496/496 | 345/496 | 84 | 90.165 | 0.754 | 8 | 8.762 |
+| OwnUniform100 / 10s | 100/100 | unknown | 5 | 103.620 | unknown | unknown | 9.713 |
+| Korf50 / 5s | 50/50 | 11/50 | 1 | 104.300 | 3.52 | 16 | 4.973 |
+| Korf50 / 10s | 50/50 | 14/50 | 1 | 102.940 | 2.16 | 8 | 9.873 |
+| Korf50 / 20s | 50/50 | 20/50 | 1 | 102.540 | 1.76 | 6 | 19.674 |
+
+[CSV](../../benchmarks/quality_v2_baseline.csv). Public reference exact-length rate 69.56%, below the competitive gate. Historical DeepCubeA timing is not a matched hardware comparison.
+
+Reverse pilot ([run 47667435530](https://github.com/Neogr1/24-Puzzle/actions/runs/47667435530)): baseline 1.872%, reverse10 1.951%, reverse20 2.030% mean Korf50 error. Reverse budget is a ceiling, not fixed consumption (mean actual reverse times 0.045/0.052 s). Dynamic covers ([run 47668535344](https://github.com/Neogr1/24-Puzzle/actions/runs/47668535344)): baseline 2.032%, dynamic 2.077%, dynamic + fingerprint 2.114%; incremental evaluation 0.150436 → 0.163950 s per 1M moves. Initial bound gain 0.20 Korf50 / 0.06 OwnUniform100. Both pilots remain optional. [Reverse CSV](../../benchmarks/reverse_summary.csv) · [Dynamic CSV](../../benchmarks/dynamic_summary.csv).
+
+Compact generation ([run 47668838239](https://github.com/Neogr1/24-Puzzle/actions/runs/47668838239)): six-tile group 0, all 127,512,000 base bytes identical; all 21,630,269 zero-aware overrides match decompressed SHA-256. Peak RSS 1,206,948 → 646,192 KiB (-46.5%), wall time 115.91 → 124.64 s. Seven-tile pilot is separate. [CSV](../../benchmarks/compact_generation.csv).
+
+## Grouped OPEN result and new competitive objective
+
+[Run 47664251454](https://github.com/Neogr1/24-Puzzle/actions/runs/47664251454): 320 replay-validated solutions, 10 s.
+
+| Mode | Korf50 mean | P95 | Exact length | Mean search | Stress30 mean length |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original 5M | 2.10% | 5.94% | 16/50 | 9.876 s | 100.63 |
+| Grouped 5M | **1.91%** | **4.35%** | 16/50 | **9.864 s** | 100.63 |
+| Grouped 8M | 2.55% | 7.55% | 16/50 | 9.873 s | 100.90 |
+| Original 8M | 2.71% | 7.48% | 14/50 | 9.884 s | 101.37 |
+
+Grouped 5M meets the former 2% / 5% milestone and becomes the recommended historical configuration. Its mean expansions increase from 7,523,791 to 8,700,127 (+15.6%). More records did not improve solution quality. [CSV](../../benchmarks/grouped_open_summary.csv).
+
+New final objective: independently developed solver with >=99% exact length, <=0.02 mean extra moves, <=2 worst extra moves, <=5 s mean search and 100% coverage on the public reference corpus. Competitive milestone: >=97%, <=0.08 mean extra, <=4 worst extra, <=10 s. See [benchmark protocol v2](../../benchmarks/PROTOCOL_V2.md) for historical DeepCubeA comparison, fixed corpus roles and measurement rules. The current champion is being measured on the full 496-case reference, new OwnUniform100 and Korf50 time curve.
+
+## External reference evaluation
+
+| Corpus | Cases | Mean reference length | Purpose |
+| --- | ---: | ---: | --- |
+| Korf50 | 50 | 100.78 | Development |
+| DeepCubeA holdout | 100 | 88.47 | External evaluation |
+| DeepCubeA reserve | 396 | 89.65 | Independent final evaluation |
+| DeepCubeA full | 496 | 89.41 | Published corpus reproduction |
+
+All 496 published reference paths replay successfully. The reference optimal lengths are attributed to the PDB results in Agostinelli et al. (2019); the full corpus includes the two subsets. The 100-case split is deterministic and fixed before the new benchmark. [Corpus provenance and validation](../../benchmarks/CORPORA.md) · [External benchmark workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-deepcubea.yml).
+
+Zero-aware lookup now uses a 256-rank block directory to limit binary search within the existing sparse records. The disk format and heuristic values are unchanged.
+
+
+## DeepCubeA100 results
+
+[Run 47649338954](https://github.com/Neogr1/24-Puzzle/actions/runs/47649338954), 100 paired boards, 10 s, 3M records. All 400 paths were replay-verified when recovering the shard results.
+
+| Mode | Solved | Mean error | P95 error | Exact length | Mean search time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 100/100 | 1.58% | 5.88% | 57/100 | 9.325 s |
+| Multi partition | 100/100 | 1.50% | 6.06% | 58/100 | 9.306 s |
+| Zero-aware | 100/100 | **1.04%** | **4.26%** | 65/100 | **9.115 s** |
+| Zero-aware + multi | 100/100 | 1.13% | 4.94% | 65/100 | 9.122 s |
+
+Both zero-aware configurations meet the 2% / 5% goal on DeepCubeA100. The harder Korf50 and untouched DeepCubeA396 reserve remain separate evaluation targets. [Summary CSV](../../benchmarks/deepcubea100_summary.csv) · [Per-case lengths](../../benchmarks/deepcubea100_results.csv).
+
+## Korf50: 10-second quality benchmark
+
+[GitHub Actions run 47544676580](https://github.com/Neogr1/24-Puzzle/actions/runs/47544676580). All 50 reference boards, 6666 PDB, 1.5M search records, single-threaded. Reference optimal lengths are used only for evaluation.
+
+| Metric | Fixed schedule | Adaptive |
+| --- | ---: | ---: |
+| Solved | 50/50 | 50/50 |
+| Exact-length paths | 3/50 | 7/50 |
+| Mean solution length | 110.54 | 104.82 |
+| Mean actual error | 9.52% | **3.95%** |
+| P95 actual error | 23.30% | 9.26% |
+| Mean search time | 4.159 s | 10.013 s |
+| Mean expansions | 1,819,467 | 4,816,688 |
+
+Mean error target: ≤5%, achieved on this corpus. [Per-case CSV](../../benchmarks/korf50_full.csv) · [Full artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47544676580/artifacts/15943560963).
+
+## Uniform solvable boards
+
+GitHub Actions [run 47541531730](https://github.com/Neogr1/24-Puzzle/actions/runs/47541531730), 10 identical boards, seed 42, 10 s and 1.5M search-record limit per case, diagonal symmetry, single-threaded search. Times exclude PDB loading.
+
+| Metric | 55554 | 6666 |
+| --- | ---: | ---: |
+| Solved | 10/10 | 10/10 |
+| Certified optimal | 1/10 | 1/10 |
+| Mean solution length | 115.4 | **109.0** |
+| Mean lower bound | 88.8 | **91.0** |
+| Mean gap upper bound | 28.44% | **18.56%** |
+| Mean search time | 3.927 s | **3.328 s** |
+| Mean expanded nodes | 1,997,802 | **1,749,281** |
+
+Gap upper bound = mean of (solution length / lower bound − 1) per board. The actual suboptimality can be smaller.
+
+| Case | 55554 length | 6666 length | 55554 LB | 6666 LB |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 123 | 121 | 93 | 93 |
+| 1 | 137 | 133 | 97 | 99 |
+| 2 | 130 | 124 | 94 | 96 |
+| 3 | 95 | 93 | 87 | 91 |
+| 4 | 68 | 68 | 68 | 68 |
+| 5 | 135 | 143 | 99 | 101 |
+| 6 | 137 | 117 | 99 | 101 |
+| 7 | 79 | 75 | 69 | 73 |
+| 8 | 137 | 115 | 97 | 99 |
+| 9 | 113 | 101 | 85 | 89 |
+
+[Per-case metrics](../../benchmarks/ci_6666.csv) · [Full CI artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47541531730/artifacts/15941931275)

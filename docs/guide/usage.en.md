@@ -1,0 +1,76 @@
+# Usage guide
+
+[Documentation index](../README.md) | [한국어](usage.ko.md)
+
+## Web UI
+
+Run the local browser interface on Windows, macOS or Linux with Docker and Compose:
+
+```sh
+git clone https://github.com/Neogr1/24-Puzzle.git
+cd 24-Puzzle
+docker compose up --build
+```
+
+Open [http://localhost:8080](http://localhost:8080). The image builds the C++ solver and generates the 55554 PDB. The highest-ranked measured model is selected automatically. Click **PDB preparation** to provision missing groups, or select Quick Start for a ready profile; Docker stores them in the named volume. A 6-tile zero-aware group can require substantial generation memory; allocate at least 8 GB to Docker for larger profiles, or use 55554. First build/generation and PDB loading are separate from search time. Stop with `docker compose down` (keeps the volume).
+
+Native alternative: build the C++ binary as below, then `python web/server.py --solver build/puzzle24` (Windows multi-config builds: `python web/server.py --solver build/Release/puzzle24.exe`). Python 3.10+ standard library only. The native UI can generate missing PDBs itself.
+
+The UI accepts 1–24 with 0 as blank, or the CLI convention. It supports random solvable boards, legal tile moves, Korf50 / DeepCubeA100 cases, solver profiles, time/record budgets, path playback and same-session result comparisons. Each request runs the native solver; PDB loading and process startup are included in the separate wall-clock metric. The native server binds to localhost by default; Docker Compose publishes the service on all IPv4 interfaces. No cloud service or trained model is required.
+
+### Live progress and playback
+
+The web runner reports native PDB generation layers, completed groups, file loading, runtime index construction, search time budget, expanded nodes, current incumbent and certified lower bound. PDB rank coverage is not a total completion percentage for zero-aware generation. Loading, search and verification times are displayed separately. The five-move path groups can be clicked to seek to a move; Restore returns to the original board without discarding the solution. Progress is opt-in via `--progress` on stderr; the native stdout format is unchanged.
+
+### LAN access (Windows, Linux, macOS)
+
+Update and recreate the web container:
+
+```sh
+git pull
+docker compose up -d --build
+docker compose ps
+```
+
+The existing `pdb-data` volume is preserved. Do not use `docker compose down -v` to keep generated PDBs.
+
+On the Docker host open http://localhost:8080. On another PC or phone on the same LAN, use the host's private IPv4 address, for example http://192.168.123.111:8080. Find the active Ethernet/Wi-Fi IPv4 address with `ipconfig` (Windows), `ip -4 addr` (Linux), or System Settings → Network → active connection → TCP/IP (macOS). Do not use a Docker/WSL virtual adapter address.
+
+On Windows, if necessary, run the following in **Administrator PowerShell** on a trusted private network:
+
+```powershell
+Get-NetConnectionProfile
+New-NetFirewallRule -DisplayName "24-Puzzle LAN (TCP 8080)" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8080 -Profile Private -RemoteAddress LocalSubnet
+```
+
+The rule applies to Private networks and local subnets only. Alternatively create an inbound TCP 8080 allow rule in Windows Defender Firewall with Advanced Security, select the Private profile, and limit remote addresses to the local subnet. On Linux/macOS allow the port in the host firewall if necessary.
+
+Test `curl http://localhost:8080/api/config` on the host and `curl http://192.168.123.111:8080/api/config` from another device. Replace the example IP as needed. The API accepts localhost and RFC 1918 private IPv4 Host headers and retains the same-origin POST check. There is no authentication: use only on trusted LANs, never forward port 8080 to the internet. To restore local-only access, change the Compose binding to `127.0.0.1:8080:8080`. Check Wi-Fi client isolation if remote access still fails.
+
+## Build
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+```
+Requires a C++20 compiler and zlib development libraries. Ubuntu: install g++, cmake, zlib1g-dev. Python tools require NumPy; optional training requires PyTorch.
+
+## Run
+The board contains each tile ID 0..24 once, with 24 as blank, goal 0..24 in row-major order. Moves are blank directions. Time budget covers search, not PDB loading. Node budget limits retained search records, not bytes of RAM.
+
+```sh
+echo '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 24 23' | ./build/puzzle24 solve --seconds 1
+./build/puzzle24 bench --count 3 --steps -1 --seed 42 --seconds 10 --nodes 1500000
+```
+
+Generate pattern files before using --pdb:
+```sh
+./build/puzzle24 generate --pdb 444444
+./build/puzzle24 generate --pdb 55554
+python -m pip install numpy
+python tools/compress.py db/444444/*.bin db/55554/*.bin
+./build/puzzle24 verify --pdb 444444
+./build/puzzle24 verify --pdb 55554
+./build/puzzle24 bench --pdb 55554 --steps -1 --count 3 --seed 42 --seconds 10 --nodes 1500000
+```
+The gzip archives work without raw binaries. The generator also supports 6666 and --group 0..3. Download the four 6666 artifacts from [the completed generation run](https://github.com/Neogr1/24-Puzzle/actions/runs/47541531730) and extract the gzip files into `db/6666/`, or generate them locally.

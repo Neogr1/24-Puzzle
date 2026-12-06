@@ -1,0 +1,119 @@
+# 휴리스틱 및 PDB 실험
+
+[문서 목차](../README.md) | [English](heuristics.en.md)
+
+## 방향별 거리 휴리스틱 연구
+
+Takahashi의 [Inversion Distance / Walking Distance](https://michael.kim/blog/puzzle/)를 5×5로 일반화합니다. 가로 이동은 행 우선 inversion 수를 바꾸지 않고 세로 이동은 최대 4개를 바꿉니다. 열 방향은 위치와 타일 번호를 모두 전치하여 동일 계산을 수행합니다. 방향별 ceil(I/4)를 해당 방향 이동 횟수의 홀짝성에 맞춰 올립니다. MD/PDB와 단순 합산하면 중복 계산되므로 같은 방향 하한은 max, 서로 다른 방향 하한은 합산합니다.
+
+Quality-v2 원본 646개 보드에서 방향별 Inversion + LC는 LC보다 2/646개에서만 개선되며 최대 증가량은 2회입니다. 따라서 Inversion은 진단용으로 유지합니다. [CSV](../../benchmarks/inversion_audit.csv). 더 강한 후보인 WalkingTable은 목표 행별 타일 개수와 빈칸 행의 추상 상태 전체를 BFS로 계산합니다. 전치된 보드에 같은 테이블을 사용하여 수평 이동 하한도 얻습니다. 65,650,495개 상태를 조합 순위 인덱스로 밀집 저장합니다(거리 배열 약 62.61MiB, 인덱스 별도). `walking-generate`, `walking-validate`, `distance-audit --walking` 실험 명령을 추가하며 일반 솔버의 추천 설정은 변경하지 않습니다. 4×4 회귀 검증은 24,964개 상태 및 최대 방향 거리 35입니다. [검증 및 비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-directional.yml).
+
+
+## 7타일 기본 PDB 구축 성공
+
+[실험 #47668838239](https://github.com/Neogr1/24-Puzzle/actions/runs/47668838239), 그룹 `0_1_2_5_6_7_10`: 기본 거리 2,422,728,000개, 추상 상태 확장 4,066,649,868개, 최대 Frontier 459,073,045개(데이터 2,295,365,225바이트), raw 저장 포함 구축 2569.03초, gzip 압축 해제 SHA-256 일치. [Artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47668838239/artifacts/15997104604) 전체 크기 659,419,042바이트(메타데이터 포함). 단일 그룹의 결과이며 전체 분할 및 솔버 실행 시간·메모리는 아직 미측정입니다.
+
+[7665 감사 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-seven.yml)는 기존 파일을 재사용하고 raw digest를 확인한 뒤 나머지 기본 그룹을 생성합니다. 기존 6666 Zero-Aware, 기본 7665 및 두 모델의 max 결합의 하한/전체·증분 평가 비용을 측정합니다. `--base-pdb 7665`는 아직 존재하지 않는 7타일 Zero-Aware 파일을 요구하지 않고 결합을 가능하게 합니다. 전체 탐색 실험 전 구체 BFS/증분 검증을 수행하고 환경/RSS를 기록합니다. 기본 모델은 변경하지 않습니다.
+
+## Compact PDB 생성 및 7타일 실험
+
+`--compact-generate`는 순열별 32bit 빈칸 방문 마스크 대신 연결요소별 1바이트 방문 플래그를 사용합니다. 타일 점유 위치 조합별 연결요소를 미리 계산하며 bitmap/popcount 인덱스로 조회합니다. Frontier는 순열 및 연결요소 번호를 5바이트에 저장하고 deque에서 소비합니다. 7타일 점유 조합 480,700개 전체에서 빈 공간 연결요소는 최대 6개입니다. 거리+방문 배열은 기존 표현을 7타일로 확장할 경우 12,113,640,000바이트가 필요한 데 비해 4,845,456,000바이트로 줄어듭니다(Frontier/인덱스 제외).
+
+실험용 7665 분할은 기본 PDB만 지원합니다. 기존 Zero-Aware 파일 형식은 7타일 순위 전체를 표현하지 못합니다. 런타임 잔차 저장은 3/4bit를 지원하며 범위를 초과하면 raw로 유지합니다. [생성 실험](https://github.com/Neogr1/24-Puzzle/actions/workflows/generate-compact.yml)은 6타일 기본/Zero-Aware 전체 출력 일치 및 RSS·시간을 검증한 뒤 가용 메모리·디스크와 Frontier 한도를 확인하여 7타일 그룹 하나의 구축을 시도합니다. 전체 7타일 솔버의 성능은 아직 측정되지 않았습니다.
+
+## 동적 비중첩 PDB 분할 (실험)
+
+기존 6666 및 전치 대칭으로 얻는 8개 6타일 패턴에서 최대 비중첩 조합 10개(완전 분할 2개, 3패턴 조합 8개)를 구성합니다. `--dynamic-partitions`는 각 조합의 PDB 합과 미포함 타일의 Manhattan Distance를 더한 값 중 최대를 사용합니다. 전체 Manhattan Distance에 서로 겹치지 않는 패턴 잔차 합의 최대를 더하는 것과 같습니다. 한 이동의 비용을 중복 계산하지 않으므로 허용적이며 정확한 Zero-Aware 패턴에서는 일관성도 유지합니다. 추가 PDB 파일은 필요 없습니다. 증분 평가에서는 이동 영향을 받는 패턴만 갱신하고 조합 최댓값을 계산합니다. 기존 고정 분할의 Lazy Skip은 이 모드에서 사용하지 않습니다. 전치 대칭이 있는 6타일 Zero-Aware 분할 1~2개를 지원합니다.
+
+[비교 실험](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-dynamic.yml)은 기존 모델, 동적 분할, 동적 분할 + Fingerprint를 Korf50/Stress30에서 동일 10초·500만 레코드로 비교합니다. Korf50 및 OwnUniform100의 초기 휴리스틱 개선량을 별도로 측정하며, 전체/증분 평가 일치, 기존 하한 지배 및 깊이 14 BFS 검증을 수행합니다.
+
+
+## Linear Conflict 최적화 결과 (Korf50)
+
+[실험 #47658362741](https://github.com/Neogr1/24-Puzzle/actions/runs/47658362741), 200개 경로 검증, 10초 / 500만 레코드.
+
+| 구성 | 평균 오차 | P95 | 최적해 일치 | 평균 시간 | 평균 확장 노드 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 2.92% | 7.55% | 10/50 | 9.945초 | 4,958,015 |
+| Fast Lines | 2.56% | 6.67% | 13/50 | 9.934초 | 5,330,335 |
+| Fast State + Bucket | 2.38% | 6.25% | 15/50 | 9.885초 | 6,215,002 |
+| 전체 결합 | **2.03%** | **5.71%** | **16/50** | **9.876초** | **6,989,385** |
+
+모든 구성에서 50/50 해결. 전체 결합은 평균 확장 노드 41.0% 증가. 증분 휴리스틱 100만 회는 0.195536초 → 0.149954초로 단축되며 체크섬 81831694가 일치합니다. 깊이 14 검증(218,893개 상태, 728,278개 방향성 이동) 통과. [CSV](../../benchmarks/fast_lines_summary.csv).
+
+## 6타일 Ranking 실험 결과 (Korf50 및 Stress30)
+
+[실험 #47663485038](https://github.com/Neogr1/24-Puzzle/actions/runs/47663485038), 240회 전체 해결 및 경로 검증, 10초 / 500만 레코드.
+
+| Ranking | Korf50 평균 오차 | P95 | 최적해 일치 | 평균 탐색 시간 | Stress30 평균 해 길이 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 기존 | 2.111% | **4.35%** | 14/50 | 9.882초 | **100.77** |
+| 고정 6타일 | **2.031%** | **4.35%** | **16/50** | 9.880초 | 100.83 |
+| 3+3 분할 | 2.112% | 5.94% | 15/50 | 9.881초 | **100.77** |
+
+기존 및 고정 Ranking이 이번 실험에서 P95 5% 목표를 충족했습니다. 반올림 전 평균 오차는 2%를 초과합니다. Stress30 최적해는 미확인입니다. 이전 최고 평균 기록 2.029% 구성을 추천 상태로 유지합니다.
+
+| 연산 실험 | 기존 | 고정 6타일 | 3+3 분할 |
+| --- | ---: | ---: | ---: |
+| Ranking 200만 회, 3회 중앙값 | 10.823ms | 9.963ms | 6.001ms |
+| 증분 휴리스틱 100만 회 | 135.571ms | 137.360ms | 139.594ms |
+
+유효 순열 127,512,000개 전체가 기존 인덱스와 일치하고 휴리스틱 체크섬(81831694) 및 깊이 14 검증(218,893개 상태, 728,278개 이동)을 통과했습니다. 분할 Ranking의 순수 연산 이점은 증분 휴리스틱에 이어지지 않았습니다. 재측정 및 결합 실험 전에는 선택 옵션으로 유지합니다.
+
+[Ranking 집계](../../benchmarks/rank_summary.csv) · [Stress 집계](../../benchmarks/rank_stress_summary.csv) · [CI 순수 연산](../../benchmarks/rank_ci_micro.csv) · [휴리스틱 측정](../../benchmarks/rank_heuristic.csv).
+
+## 6타일 순열 Ranking 최적화 (실험)
+
+`--rank-fixed`는 6타일 순열의 기존 사전식 순위를 고정 연산으로 계산합니다. `--rank-split`은 3+3 분할에 384KiB 조회 테이블을 적용하고 POPCNT 호출 수를 줄입니다. 기존 PDB 인덱스와 압축 형식은 그대로 유지하며 다른 크기의 패턴은 기존 Ranking을 사용합니다.
+
+로컬 독립 C++ 실험(GCC -O3, 유효 순열 200만 개, 3회 중앙값): 기존 29.116ms, 고정 연산 24.196ms, 3+3 분할 22.274ms. 체크섬 127509969505357 일치 및 모든 입력 비교 통과. 순수 Ranking 측정으로 전체 솔버 시간과는 다릅니다. [CSV](../../benchmarks/rank_micro.csv). [전체 비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-rank.yml)에서 순열 127,512,000개 전체 검증 및 Korf50 / Stress30 세 구성 비교를 수행합니다.
+
+## Linear Conflict 조회 테이블 (구현)
+
+`--fast-lines`는 반복적인 행·열 LIS 계산을 7,776바이트 조회 테이블 및 6진수 기반 증분 인덱스로 대체합니다. 휴리스틱 값은 변경하지 않습니다. [Korf50 비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-fast-lines.yml)에서 동일한 탐색 예산으로 네 가지 구성을 비교하고 정확한 거리값 일치를 검증합니다.
+
+## Zero-Aware PDB 및 추가 분할
+
+빈칸 접근 가능 연결요소별 정확한 거리가 기존 PDB 최솟값보다 큰 경우에만 희소 레코드를 저장합니다. 거리값 손실이 없습니다. 독립적인 빈칸 명시형 0-1 BFS와 비교한 로컬 검증에서 3타일 303,600개, 4타일 6,375,600개 추상 상태의 거리값이 모두 일치했습니다. 각각 1,448개와 67,651개 상태에서 기존 PDB보다 강한 하한을 제공합니다. 3타일 검증은 CTest에 포함됩니다.
+
+새로운 6타일 분할 `6666b`와 기존 분할의 합산 휴리스틱 및 대각선 대칭값 중 최댓값을 취합니다. `--zero-aware` 사용 시 각 그룹의 `.bin.zero.gz` 파일이 필요합니다. 300만 레코드에서 기존, Zero-Aware, 다중 분할, 두 기법 결합을 비교합니다. [생성 및 벤치마크 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-zero-aware.yml).
+
+```sh
+./build/puzzle24 generate --pdb 6666 --zero-aware
+./build/puzzle24 generate --pdb 6666b --zero-aware
+./build/puzzle24 bench --pdb 6666,6666b --zero-aware --packed-pdb --compact --adaptive --nodes 3000000 --seconds 10 --corpus benchmarks/korf50.txt --count 50
+```
+
+## Zero-Aware 및 다중 분할 결과 (Korf50)
+
+[실험 #47648344624](https://github.com/Neogr1/24-Puzzle/actions/runs/47648344624), 보드 50개, 10초, 300만 레코드, Adaptive / Compact / 3bit PDB. 탐색 200회는 모두 완료되었으며 파일명 중복으로 마지막 요약 작업만 실패했습니다. 성공한 샤드 10개의 원본 Artifact를 직접 집계한 결과입니다.
+
+| 방식 | 실제 평균 오차 | P95 오차 | 최적해 일치 | 평균 탐색 시간 | 평균 확장 노드 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 3.23% | 7.69% | 11/50 | 10.008초 | 6,688,095 |
+| Zero-Aware | 3.27% | 7.62% | 9/50 | 10.006초 | 5,514,507 |
+| 다중 분할 | 3.40% | 7.69% | 12/50 | 10.009초 | 5,460,649 |
+| Zero-Aware + 다중 분할 | **2.98%** | **7.34%** | 11/50 | 9.957초 | 3,907,679 |
+
+모든 구성에서 50개 보드를 해결했습니다. 결합 방식이 가장 좋은 해 품질을 기록했으나 2% / 5% 목표에는 아직 도달하지 않았습니다. 기존 PDB에 추가되는 Zero-Aware 압축 파일은 6666이 269.57MB, 6666b가 272.07MB입니다. 기존 증분 조회 100만 회는 0.129초, Zero-Aware 적용 시 0.278초였습니다. 신규 블록 인덱스는 독립 4타일 추상 상태 6,375,600개 검증을 통과했으며, 6타일 성능은 외부 평가에서 비교합니다.
+
+[집계 CSV](../../benchmarks/zero_aware_summary.csv) · [사례별 해 길이](../../benchmarks/zero_aware_full.csv)
+
+## PDB 저장 용량
+
+| 분할 | 원본 | 무손실 압축 |
+| --- | ---: | ---: |
+| 444444 | 1.82 MB | 27.84 KB |
+| 55554 | 25.81 MB | 533.00 KB |
+| 6666 | 510.05 MB | 15.62 MB |
+
+6666은 그룹당 127,512,000개 상태를 저장합니다. 모든 그룹의 최대 MD 차분값은 5입니다. Gzip 압축 결과를 비교하여 3개 그룹에는 3bit Bit Plane, 나머지 1개 그룹에는 Byte 인코딩을 적용했습니다. [그룹별 생성 및 압축 결과](../../benchmarks/6666_compression.csv).
+
+## 증분 휴리스틱 평가
+
+동일 CI에서 합법적인 이동 100만 회를 평가했습니다.
+
+| 분할 | 전체 재계산 | 증분 평가 | 속도 향상 |
+| --- | ---: | ---: | ---: |
+| 55554 | 0.254초 | 0.112초 | 2.27배 |
+| 6666 | 0.296초 | 0.133초 | 2.22배 |

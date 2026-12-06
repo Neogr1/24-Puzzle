@@ -1,0 +1,224 @@
+# Search and data-structure experiments
+
+[Documentation index](../README.md) | [한국어](search.ko.md)
+
+## Shared projected lower bounds (experimental)
+
+`--root-live-cache` preserves proven propagated bounds on the ordered large-pattern projection and its exact zero-cost blank component, across different full-board paths and forward workspace restarts. Each group has a bounded 65,536-slot direct-mapped table; collisions discard data, never bypass the full key check. At expansion refresh both projected bounds; at child generation merge the moved group's bound with the shared entry, optional initialization failure cache and exact witness. Cache writes store only admissible bounds, not estimates. This does not raise an existing OPEN record in place: the new bounds affect subsequent children, not the old certificate. Track useful hits, writes, generated children whose bound exceeds the base heuristic, and total gains.
+
+Independent local 3x3 4+4 exact projection BFS oracle (`python3 tools/check_live_root.py`): 5,520 states per group; 160,000 admissibility/parity checks on 80,000 random-walk edges passed; unbounded Python reference cache raised mean propagated sum from 6.7693 to 16.0301, with 74,816 improved steps. This is an invariant/idea check, not a measured 5x5 speed or solution-quality gain. [Paired 5x5 workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-root-live.yml) tests baseline / initialization cache / live cache / both at equal 10 s and 5M forward records, records actual memory overhead and counts.
+
+## Incumbent-bounded DFS results
+
+[Run 47670024057](https://github.com/Neogr1/24-Puzzle/actions/runs/47670024057), 320 replay-validated searches (Korf50 and Stress30, 10 s / 5M records).
+
+| Mode | Mean error | P95 error | Exact length | Mean expansions | Stress30 mean length |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline | **1.915%** | **4.44%** | **17/50** | 8,696,538 | **100.57** |
+| Polish25 | 2.059% | 5.50% | 16/50 | 13,700,523 | 101.17 |
+| Polish50 | 3.135% | 7.62% | 11/50 | 18,763,487 | 101.97 |
+| Ascending50 | 3.042% | 7.62% | 12/50 | 18,912,756 | 102.17 |
+
+All configurations solved every board. Despite more expansions, bounded DFS produced worse path quality and only 0/1/1 improvements to incumbents across Korf50 in the three polish variants. Ascending50 certified three optimal solutions versus one in the baseline, not enough to justify adoption. Keep Grouped OPEN as the recommendation. [CSV](../../benchmarks/polish_summary.csv).
+
+## Incumbent-bounded DFS polish (experimental)
+
+`--polish-percent 25|50` reserves the corresponding fraction of the same total wall budget once an incumbent exists, releases the weighted workspace, and explores the admissible bound U-2 with an incrementally updated PDB, low-h child ordering and bounded full-key transposition cache. Cache entries include incoming move and remaining budget; only exhausted subtrees are recorded. No cache hit from an unfinished search is used to prune. Exhausting a bound certifies the next parity-compatible lower bound. `--polish-ascending` instead starts at the certified lower bound. If the first solution arrives late, the unused reserved phase can shrink or disappear. Both policies preserve valid incumbent on timeout. [Paired Korf50/Stress30 experiment](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-polish.yml).
+
+
+## Frontier retention results
+
+[Run 47665479559](https://github.com/Neogr1/24-Puzzle/actions/runs/47665479559), all 320 paths replay-validated. Korf50, 10 s / 5M records.
+
+| Mode | Mean error | P95 | Mean expansions | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Grouped baseline | 1.993% | 4.35% | 8,326,330 | 965.86 |
+| Fingerprint | 1.955% | 4.44% | 8,795,228 | 963.70 |
+| Reclaim | 2.118% | 5.50% | 7,843,360 | 979.91 |
+| Combined | 2.116% | 5.71% | 8,860,647 | 979.75 |
+
+Reclaim reduced restarts from 122 to 61 but did not improve path quality. Fingerprint is promising but the earlier grouped 1.910% record remains the recommendation. [CSV](../../benchmarks/reclaim_summary.csv).
+
+## Target-directed reverse frontier (experimental)
+
+`--reverse-percent 10` or `--reverse-percent 20` reserves a fraction of the single-thread wall-clock budget and record cap for a reverse weighted search from the goal toward the input, using target-specific Manhattan and LIS line conflict. Forward PDB search uses the remaining budget and record capacity and joins exact full-state matches to stored feasible suffixes. A match does not prove the suffix optimal and never closes the forward node solely because a match was found. The ordinary forward admissible lower bound is preserved. This is an asymmetric two-phase bidirectional pilot, not simultaneous MM/NBS or an exact bidirectional algorithm. [Paired 240-search benchmark](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-reverse.yml) records meetings, reverse nodes/time and total quality. Counterbalanced mode order, CPU affinity, equal total record/time budgets.
+
+The full quality-v2 baseline workflow was corrected to compute shard offsets before counts (Bash local assignment evaluation); the original incomplete run is not a valid result.
+
+## Frontier retention and fingerprint index (experimental)
+
+`--reclaim-open` retains all improving live OPEN records and their immutable ancestor chains at the record cap, forgetting only unneeded duplicate-table entries. A compaction must recover at least 20% of records or the original restart is used. Rebuild best-g, grouped OPEN and lower buckets; preserve the incumbent and certified lower bound. `--fingerprint-index` stores a 9-bit hash tag in the unused upper bits of a 32-bit slot and still verifies full key equality on tag matches. It is limited to compact indices with <=8,388,607 records. Compare each option and their combination at 5M/10 s on Korf50 and Stress30, with RSS, restart and reclaimed-record counters. [Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-reclaim.yml).
+
+
+## Hybrid search (Korf50)
+
+[Run 47656385821](https://github.com/Neogr1/24-Puzzle/actions/runs/47656385821), 250 replay-validated solutions, 10 s per board.
+
+| Configuration | Mean error | P95 | Exact length | Mean search time |
+| --- | ---: | ---: | ---: | ---: |
+| Portfolio single 5M (repeat) | 2.69% | 6.67% | 14/50 | 9.940 s |
+| Stitch | 2.65% | 6.67% | 14/50 | 9.936 s |
+| Perimeter | 2.61% | 6.67% | 14/50 | 9.936 s |
+| Hybrid single | 2.65% | 6.67% | 14/50 | 9.938 s |
+| Hybrid dual 3M | **2.60%** | **6.25%** | 13/50 | 9.944 s |
+
+[CSV](../../benchmarks/hybrid_summary.csv). Best historical mean remains 2.26% (portfolio single 5M); the repeat was 2.69%. The model picker ranks measured Korf50 runs by mean error, then P95 and time, and shows repeat results separately. The recommended model is selected even when its PDB needs preparation; Quick Start selects a ready smaller profile. No automatic large download or generation is performed.
+
+## Packed state and lower-bound buckets (Korf50)
+
+[Run 47657714952](https://github.com/Neogr1/24-Puzzle/actions/runs/47657714952): 200 replay-validated paths, single 6666 Zero-Aware Direct + Lazy, packed PDB, adaptive portfolio, 5M records, 10 s per board.
+
+| Configuration | Solved | Mean error | P95 | Exact length | Mean search time | Mean expansions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 50/50 | 2.87% | 7.48% | 13/50 | 9.921 s | 5,176,774 |
+| Fast State | 50/50 | 2.49% | 6.25% | 14/50 | 9.913 s | 5,930,451 |
+| Lower Buckets | 50/50 | 2.68% | 7.34% | 13/50 | 9.892 s | 5,615,408 |
+| Combined | 50/50 | **2.26%** | **6.25%** | **15/50** | **9.879 s** | **6,427,337** |
+
+Combined expands 24.2% more nodes than the paired baseline. Depth-14 validation passed: 218,893 states, 728,278 directed moves, and 100,000 random move attempts. The 2% mean / 5% P95 target remains open. [Summary CSV](../../benchmarks/fast_state_summary.csv) · [Raw artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47657714952/artifacts/15991690067).
+
+```sh
+./build/puzzle24 bench --pdb 6666 --zero-aware --zero-direct --lazy-partitions --packed-pdb --adaptive --compact --portfolio --fast-state --bucket-lower --nodes 5000000 --seconds 10 --corpus benchmarks/korf50.txt --count 50
+```
+
+## Potential search results
+
+[Run 47660554991](https://github.com/Neogr1/24-Puzzle/actions/runs/47660554991): 320 successful searches, all paths checked, 10 s / 5M records.
+
+| Mode | Korf50 mean | Korf50 P95 | Korf50 exact length | Stress30 mean length | Stress30 mean certified gap upper bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline (Fast All) | **2.11%** | **5.94%** | **15/50** | **100.83** | 11.44% |
+| Potential | 4.92% | 10.31% | 9/50 | 104.23 | 14.98% |
+| Mixed | 2.92% | 7.21% | 12/50 | 101.77 | 11.22% |
+| Mixed + restart | 2.70% | 6.19% | 13/50 | 101.63 | **11.09%** |
+
+Baseline remains the recommended strategy. The stress set has unknown optima. [Korf CSV](../../benchmarks/potential_summary.csv) · [Stress CSV](../../benchmarks/stress30_summary.csv).
+
+## Grouped weighted OPEN (experimental)
+
+`--grouped-open` stores one weighted-heap item per nonempty (g,h) bucket, with record IDs kept in insertion order and popped newest-first. Reweighting rebuilds the bucket heap rather than scanning all records. The weighted score and tie-break order remain unchanged; the independent admissible lower-bound accounting is unchanged. Potential ordering is not supported by this option. The original heap remains the default.
+
+[Paired benchmark](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-grouped-open.yml) compares ordinary and grouped OPEN at 5M and 8M record limits, on Korf50 and the fixed Stress30 set at 10 s. Tests compare queue order against the ordinary heap, fixed-budget workspace traces, and independent BFS distances. Memory and speed improvements are hypotheses until measured.
+
+## Incumbent-relative potential search (experimental)
+
+After the initial weighted search finds an incumbent of length U, `--potential` ranks OPEN by h/(U−2−g), with out-of-target states ranked last. The target reflects the fixed solution-length parity of a sliding puzzle. The admissible lower-bound queue, reopen rules and path validation are unchanged. `--potential-mix` alternates potential and weighted ordering in response to a lack of improvements; `--stall-restart` permits a restart after three stalled control intervals if sufficient time remains. These are optional policies, evaluated against the latest combined baseline.
+
+[Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-potential.yml): paired Korf50 plus 30 deterministic uniform solvable boards (seed 20261206), 10 s / 5M records per board. The generated stress set has no reference optimal lengths: report solution lengths, certified error upper bounds and excess over the best observed feasible solution, not actual optimality error.
+
+## Packed state and lower-bound buckets (experimental)
+
+`--fast-state` updates the packed key by XOR of two tile fields, caches the blank position, and reuses the state heuristic on reopen. `--bucket-lower` replaces the admissible lower-bound heap with exact integer f counts, maintaining counts on expansion and supersession. The weighted priority queue remains unchanged. Both options are available in advanced web settings. [Comparison workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-fast-state.yml).
+
+
+## Portfolio and record budget (Korf50)
+
+[Run 47654744973](https://github.com/Neogr1/24-Puzzle/actions/runs/47654744973), all 300 searches completed and all 300 paths independently replayed in the summary job. Single-threaded, 10 s per board.
+
+| Configuration | Mean error | P95 error | Exact length | Mean search time | Mean expansions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Block dual, 3M | 2.91% | 7.55% | 10/50 | 9.967 s | 4,680,806 |
+| Direct + lazy dual, 3M | 2.78% | 6.25% | 10/50 | 9.952 s | 5,408,848 |
+| Portfolio dual, 3M | 2.58% | **5.94%** | 12/50 | 9.941 s | 5,297,508 |
+| Direct + lazy dual, 5M | 2.46% | 6.25% | 13/50 | 9.949 s | 5,244,396 |
+| Portfolio dual, 5M | 2.72% | 7.34% | 13/50 | 9.963 s | 5,083,710 |
+| Portfolio single, 5M | **2.26%** | 6.25% | **15/50** | **9.926 s** | 6,082,856 |
+
+All configurations solved 50/50. The single-partition portfolio has the best mean error; the dual 3M portfolio has the best P95. [Summary CSV](../../benchmarks/portfolio_summary.csv) · [Raw result artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47654744973/artifacts/15990197622).
+
+Best mean-error configuration:
+
+```sh
+./build/puzzle24 bench --pdb 6666 --zero-aware --zero-direct --lazy-partitions --packed-pdb --adaptive --compact --portfolio --nodes 5000000 --seconds 10 --corpus benchmarks/korf50.txt --count 50
+```
+
+## Perimeter and incumbent stitching (experimental)
+
+`--perimeter 10` builds an exact reverse-BFS table around the goal within the search budget. A forward search record that reaches this perimeter can immediately append its exact suffix. `--stitch` scans incumbent checkpoints against already discovered best-g records at control intervals; it replaces a prefix only when the resulting complete path is shorter and replay-valid. Both are optional and require adaptive search. The web UI exposes their combination with the portfolio strategy.
+
+[Paired Korf50 benchmark](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-hybrid.yml) compares the single 5M portfolio baseline, each optimization separately, their combination, and a dual 3M hybrid. DeepCubeA396 remains untouched for final evaluation.
+
+
+## Direct index / lazy evaluation (Korf50 and DeepCubeA100)
+
+[Run 47652196596](https://github.com/Neogr1/24-Puzzle/actions/runs/47652196596), 750 searches; all solved. 10 s, 3M records. Each suite is reported separately.
+
+| Configuration | Korf50 mean | Korf50 P95 | Korf50 expansions | DeepCubeA100 mean | DeepCubeA100 P95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Block, dual | **2.77%** | 7.34% | 4,133,707 | 1.13% | 4.40% |
+| Direct, dual | 2.84% | **7.08%** | 4,453,126 | 1.15% | 4.44% |
+| Lazy, dual | 2.97% | **7.08%** | 4,627,113 | 1.11% | 4.40% |
+| Direct + Lazy, dual | 2.89% | 7.34% | 4,816,389 | 1.09% | 4.40% |
+| Direct + Lazy, single | 3.00% | 7.55% | 5,954,140 | **1.03%** | **4.26%** |
+
+Combined expands 16.5% more nodes on Korf50 than block, without a corresponding mean-error improvement. Direct/lazy remains optional. Full metrics: [CSV](../../benchmarks/direct_zero_summary.csv). The depth-12 validator passed in both suites.
+
+## Adaptive portfolio (experimental)
+
+`--portfolio --adaptive` rotates legal-move expansion order across workspaces and selects weight biases using observed incumbent improvements and lower-bound gains, with exploration of untried biases. No reference optimum is used. At the same 10 s budget, the next Korf50 benchmark isolates the portfolio effect and increases the retained record limit from 3M to 5M. [Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-portfolio.yml).
+
+
+## Direct zero-aware lookup and lazy partitions
+
+Local microbenchmark using the actual six-tile group `0_1_2_5_6_7` (artifact 15987406168), 3M uniform rank/blank queries, identical checksums.
+
+| Metric | Block index | Direct index |
+| --- | ---: | ---: |
+| Lookup time | 0.139130 s | 0.096459 s |
+| Index storage (logical array bytes) | 190,973,532 | 120,371,260 |
+
+Of 20,349,395 distinct ranks with overrides, most have one component override (21,630,269 total records). The direct index uses bitmap rank, one 32-bit inline value for singletons, and a separate payload for multiple components or high distances. Distance parity is checked when constructing the index. The local test checked every recorded component and 3M additional queries. These are group-level lookup results, not whole-solver measurements.
+
+`--zero-direct` enables the direct index, using the existing archive. `--lazy-partitions` skips exact zero-aware sums whose parent value plus one cannot exceed the child's current lower bound. Both preserve the original maximum heuristic; the lazy option applies to A* child evaluation, not DFS updates. [Paired Korf50 / DeepCubeA100 workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-direct-zero.yml).
+
+```sh
+./build/puzzle24 bench --pdb 6666,6666b --zero-aware --zero-direct --lazy-partitions --packed-pdb --adaptive --compact --nodes 3000000 --seconds 10 --corpus benchmarks/korf50.txt --count 50
+```
+
+## Full optimization ablation
+
+[Run 47547374794](https://github.com/Neogr1/24-Puzzle/actions/runs/47547374794), all 50 Korf boards. The table was recovered from the ten successful shard artifacts; the original summary job failed. Each case has a 10 s search budget; 1.5M records except the 3M variant.
+
+| Mode | Mean actual error | P95 | Exact length | Mean search time | Mean expansions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Adaptive | 4.47% | 9.52% | 6/50 | 10.064 s | 4,812,079 |
+| Compact | 3.60% | **7.48%** | 7/50 | 10.005 s | 6,508,927 |
+| Compact + packed | 3.72% | 7.62% | 7/50 | 10.006 s | 6,066,385 |
+| Compact + packed (3M) | **3.46%** | 7.69% | **12/50** | 10.007 s | 5,869,285 |
+| Compact + opportunistic refinement | 3.52% | 7.62% | 7/50 | 10.003 s | 7,236,412 |
+
+All modes solved 50/50. [Summary CSV](../../benchmarks/optimization_full_summary.csv). The next target is mean actual error ≤2%, P95 ≤5%, around 10 s per board. These are measured against reference optima, not estimated from lower bounds. The target has not yet been reached.
+
+## Optimization ablation (local diagnostic pilot)
+
+Korf cases 1, 8, 27; selected difficult inputs, not a representative sample. 10 s, 1.5M records unless otherwise noted.
+
+| Mode | Mean actual error | Mean search time | Mean expansions |
+| --- | ---: | ---: | ---: |
+| Adaptive | 8.59% | 10.115 s | 4,201,146 |
+| Compact index | **6.74%** | 10.002 s | 5,886,116 |
+| Reserved path refinement | 10.61% | 8.660 s | 3,564,144 |
+| Compact + reserved refinement | 10.64% | 8.509 s | 4,925,660 |
+| Compact + packed PDB | **6.74%** | 10.002 s | 5,651,006 |
+| Compact + packed 6666/55554 | 7.97% | 10.004 s | 4,186,793 |
+| Compact + opportunistic refinement | 7.97% | 10.003 s | 6,656,540 |
+| Compact + packed PDB (3M records) | **2.75%** | 10.003 s | 5,215,938 |
+
+[Measurements](../../benchmarks/optimization_pilot.csv). Packed PDB reduces 6666 table storage in RAM from 510.05 MB to 191.27 MB (excluding search and loader buffers); the original compressed files remain unchanged. Reserved path refinement was slower in quality terms and can leave time unused. The 3M-record configuration achieved lengths 99, 108, and 103 for reference optima 95, 108, and 99. It is the strongest candidate in this diagnostic pilot; confirm on the full corpus before changing defaults.
+
+[Full ablation workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-optimizations.yml)
+
+## Anytime workspace reuse
+
+GitHub Actions [run 47542921916](https://github.com/Neogr1/24-Puzzle/actions/runs/47542921916), 6666, 10 paired uniform boards, 10 s / 1.5M records.
+
+| Metric | Restart | Reuse |
+| --- | ---: | ---: |
+| Solved | 10/10 | 10/10 |
+| Mean length | 109.00 | 109.20 |
+| Mean lower bound | 91.00 | 90.80 |
+| Mean gap upper bound | 18.56% | 19.00% |
+| Mean search time | 4.075 s | 3.502 s |
+| Mean expansions | 1,749,281 | 1,482,613 |
+
+[Experiment artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47542921916/artifacts/15941944100)

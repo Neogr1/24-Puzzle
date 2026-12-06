@@ -1,0 +1,119 @@
+# Heuristics and PDB experiments
+
+[Documentation index](../README.md) | [한국어](heuristics.ko.md)
+
+## Directional distances (research)
+
+Takahashi's [Inversion and Walking Distance](https://michael.kim/blog/puzzle/) are useful alternatives to Manhattan distance. For width 5, a vertical move changes row-major inversions by at most 4 and a horizontal move leaves them unchanged (transpose both positions and labels for the horizontal analogue). The per-direction ceil(I/4) bound is rounded up to the required directional movement parity. Do not add it directly to MD or PDB; combine same-direction bounds by max, then add the two directions.
+
+Root audit on the 646 recorded quality-v2 boards: directional inversion + LC improves only 2/646 over LC, by at most 2 moves, so inversion remains audit-only. [CSV](../../benchmarks/inversion_audit.csv). For a stronger alternative, the new WalkingTable implements exact BFS over goal-row count matrices with a blank row; the same table is queried on the transposed board for horizontal moves. A combinatorial prefix rank avoids a sparse hash table for the 65,650,495 abstract states (62.61 MiB distance payload, plus indexing). `walking-generate`, `walking-validate`, and `distance-audit --walking` are experimental commands; the normal solver and default profile remain unchanged pending root dominance and timing measurements. Four-wide regression checks 24,964 states and max axis distance 35. [Audit workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-directional.yml).
+
+
+## Seven-tile base PDB built
+
+[Successful pilot](https://github.com/Neogr1/24-Puzzle/actions/runs/47668838239), group `0_1_2_5_6_7_10`: 2,422,728,000 base distances, 4,066,649,868 expanded abstract states, 459,073,045 peak frontier records (2,295,365,225 bytes payload), 2569.03 s generation including raw write, gzip round-trip SHA-256 match. The [artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47668838239/artifacts/15997104604) is 659,419,042 bytes including metadata and archive. This is one group, not a full partition; the runtime and memory for solving are not yet measured.
+
+The [7665 audit](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-seven.yml) reuses the artifact, verifies the raw digest, generates remaining base groups, and measures bound dominance and full/incremental evaluation cost for original 6666 zero-aware, base 7665, and their maximum. `--base-pdb 7665` allows the mixed model without requiring nonexistent seven-tile zero-aware files. Exact shallow BFS and incremental validation are required before a full performance comparison. RSS and environment logs are collected. No change to default solver.
+
+## Compact PDB generation and seven-tile pilot (experimental)
+
+`--compact-generate` uses one byte of component visitation flags per ordered tile tuple, instead of a 25-bit position mask in a 32-bit integer. Free-space layouts are enumerated once per occupancy subset and indexed by a bitmap with population-count prefixes. The frontier stores the tuple and component ordinal in five bytes and consumes deque entries as it expands. For seven tiles, all 480,700 occupancy subsets have at most six free-space components. The dense distance + visited arrays require 4,845,456,000 bytes, versus 12,113,640,000 bytes for the former layout (before frontier/index overhead). The original generator remains available for smaller patterns.
+
+The experimental 7665 partition is base-only: the current sparse zero-aware format cannot encode all seven-tile ranks. Runtime residual packing supports three or four bits, falling back to raw if needed. The [generation workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/generate-compact.yml) compares complete six-tile base and zero-aware outputs byte-for-byte, measures RSS/time, then attempts a single seven-tile base group subject to available RAM/disk and frontier limits. It does not yet claim a complete seven-tile solver or measured speed/quality gain.
+
+## Dynamic disjoint PDB covers (experimental)
+
+The current 6666 partition and its transposed view supply eight six-tile patterns. There are ten maximal disjoint covers: two complete four-pattern partitions and eight three-pattern covers. `--dynamic-partitions` evaluates the maximum of these additive cost partitions, adding Manhattan distance for uncovered tiles. Equivalently, add the largest sum of nonoverlapping pattern residuals to total Manhattan distance. Since each cover charges each moved tile at most once, the bound is admissible; exact zero-aware patterns also preserve consistency. No additional PDB files are required. The incremental evaluator updates only the affected pattern in each symmetry and recomputes the small cover maximum; fixed-partition lazy skips are bypassed for this mode. The option supports one or two zero-aware six-tile partitions with transpose symmetry.
+
+[Paired experiment](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-dynamic.yml) compares the champion, dynamic covers, and dynamic covers + fingerprint on Korf50/Stress30 at 10 s / 5M records. Root-heuristic audits on Korf50 and OwnUniform100 measure actual bound gains, independently of wall-clock search noise. Full/incremental equality, dominance and depth-14 BFS checks accompany the run. New options remain experimental until results are available.
+
+
+## Table-driven linear conflict (Korf50)
+
+[Run 47658362741](https://github.com/Neogr1/24-Puzzle/actions/runs/47658362741), 200 replay-validated paths, 10 s / 5M records.
+
+| Configuration | Mean error | P95 | Exact length | Mean time | Mean expansions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 2.92% | 7.55% | 10/50 | 9.945 s | 4,958,015 |
+| Fast Lines | 2.56% | 6.67% | 13/50 | 9.934 s | 5,330,335 |
+| Fast State + Bucket | 2.38% | 6.25% | 15/50 | 9.885 s | 6,215,002 |
+| All three | **2.03%** | **5.71%** | **16/50** | **9.876 s** | **6,989,385** |
+
+All solved 50/50. The combined configuration improves expansions by 41.0%. Incremental heuristic evaluation for 1M moves: 0.195536 s → 0.149954 s, equal checksum 81831694. Depth-14 validation passed (218,893 states, 728,278 directed moves). [CSV](../../benchmarks/fast_lines_summary.csv).
+
+## Six-tile ranking results (Korf50 and Stress30)
+
+[Run 47663485038](https://github.com/Neogr1/24-Puzzle/actions/runs/47663485038): 240 searches completed, all solved and replay-validated, 10 s / 5M records.
+
+| Ranking | Korf50 mean error | P95 | Exact length | Mean search time | Stress30 mean length |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 2.111% | **4.35%** | 14/50 | 9.882 s | **100.77** |
+| Fixed six | **2.031%** | **4.35%** | **16/50** | 9.880 s | 100.83 |
+| Split 3+3 | 2.112% | 5.94% | 15/50 | 9.881 s | **100.77** |
+
+The Korf50 P95 goal is met by the original and fixed ranking in this run. Neither meets the unrounded 2% mean target. Stress30 optima remain unknown. The previous best mean (2.029%) remains the recommendation.
+
+| Microbenchmark | Original | Fixed six | Split 3+3 |
+| --- | ---: | ---: | ---: |
+| 2M ranks, median of 3 | 10.823 ms | 9.963 ms | 6.001 ms |
+| 1M incremental heuristic moves | 135.571 ms | 137.360 ms | 139.594 ms |
+
+All 127,512,000 valid six-position permutations matched the original rank. Full heuristic and incremental checksums matched (81831694); depth-14 validation passed (218,893 states, 728,278 moves). The split rank's isolated speedup does not carry over to incremental evaluation. Keep ranking optional pending repeat and combined measurements.
+
+[Rank summary](../../benchmarks/rank_summary.csv) · [Stress summary](../../benchmarks/rank_stress_summary.csv) · [CI microbenchmark](../../benchmarks/rank_ci_micro.csv) · [Heuristic timings](../../benchmarks/rank_heuristic.csv).
+
+## Six-tile permutation ranking (experimental)
+
+`--rank-fixed` specializes the lexicographic partial-permutation rank for six tiles. `--rank-split` uses a 384 KiB table of three-position masks and rank contributions, reducing the number of population counts from four in fixed mode to three. Both return the original archive index. Other pattern sizes retain the generic rank function.
+
+Local standalone C++ microbenchmark, GCC -O3, 2M valid six-position tuples, median of three trials: reference 29.116 ms, fixed 24.196 ms, split 22.274 ms, equal checksum 127509969505357. These are ranking-only times, not full solver times. [CSV](../../benchmarks/rank_micro.csv). [Paired full benchmark](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-rank.yml) checks all 127,512,000 ranks and compares three configurations on Korf50 and the same Stress30 inputs.
+
+## Table-driven linear conflict (implementation)
+
+`--fast-lines` replaces repeated line LIS computations with a 7,776-byte lookup table and incremental base-six row/column codes. The heuristic value is unchanged. The Korf50 [ablation workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-fast-lines.yml) checks exact heuristic equality and compares four configurations at the same search budget.
+
+## Zero-aware and alternate partitions
+
+The sparse zero-aware supplement stores only blank-connected components whose distance exceeds the blank-independent minimum. No distance quantization is used. In an independent explicit-blank 0-1 BFS test, 303,600 abstract states (3 tiles) and 6,375,600 states (4 tiles) matched exactly; 1,448 and 67,651 states respectively had stronger values. The three-tile test is part of CTest.
+
+An alternate connected six-tile partition (`6666b`) is available. The maximum across both disjoint sums and their diagonal reflections is admissible. `--zero-aware` requires a matching `.bin.zero.gz` file per group. The benchmark compares baseline, sparse zero-aware, multiple partitions, and their combination, all at 3M records. [Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-zero-aware.yml).
+
+```sh
+./build/puzzle24 generate --pdb 6666 --zero-aware
+./build/puzzle24 generate --pdb 6666b --zero-aware
+./build/puzzle24 bench --pdb 6666,6666b --zero-aware --packed-pdb --compact --adaptive --nodes 3000000 --seconds 10 --corpus benchmarks/korf50.txt --count 50
+```
+
+## Zero-aware and alternate partition results (Korf50)
+
+[Run 47648344624](https://github.com/Neogr1/24-Puzzle/actions/runs/47648344624), 50 boards, 10 s, 3M records, adaptive / compact / packed. All 200 searches completed; the summary job failed due to overlapping filename prefixes. Results below are recomputed from the ten shard artifacts.
+
+| Mode | Mean actual error | P95 error | Exact length | Mean search time | Mean expansions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 3.23% | 7.69% | 11/50 | 10.008 s | 6,688,095 |
+| Zero-aware | 3.27% | 7.62% | 9/50 | 10.006 s | 5,514,507 |
+| Two partitions | 3.40% | 7.69% | 12/50 | 10.009 s | 5,460,649 |
+| Zero-aware + two partitions | **2.98%** | **7.34%** | 11/50 | 9.957 s | 3,907,679 |
+
+All configurations solved 50/50. The best configuration improves mean quality but does not reach the 2% / 5% target. The sparse supplements add 269.57 MB (6666) and 272.07 MB (6666b) of compressed disk storage, in addition to the base tables. The measured one-million-move incremental lookup time was 0.129 s without and 0.278 s with zero-aware lookup, before the block directory optimization. The new block lookup passed an independent local 4-tile test over 6,375,600 abstract states; its 6-tile performance is being evaluated on the external suite.
+
+[Summary CSV](../../benchmarks/zero_aware_summary.csv) · [Per-case lengths](../../benchmarks/zero_aware_full.csv)
+
+## PDB storage
+
+| Partition | Raw | Compressed |
+| --- | ---: | ---: |
+| 444444 | 1.82 MB | 27.84 KB |
+| 55554 | 25.81 MB | 533.00 KB |
+| 6666 | 510.05 MB | 15.62 MB |
+
+6666 uses 127,512,000 entries per group. The maximum MD residual is 5 for all four groups; three selected 3-bit bit-plane encoding and one selected byte encoding after gzip comparison. [Generation and compression metrics](../../benchmarks/6666_compression.csv).
+
+## Incremental evaluation
+
+CI results from the same 6666 run, one million legal moves:
+
+| Partition | Full recomputation | Incremental | Speedup |
+| --- | ---: | ---: | ---: |
+| 55554 | 0.254 s | 0.112 s | 2.27× |
+| 6666 | 0.296 s | 0.133 s | 2.22× |

@@ -1,0 +1,218 @@
+# 탐색 및 자료구조 실험
+
+[문서 목차](../README.md) | [English](search.en.md)
+
+## Incumbent-bounded DFS 결과
+
+[실험 #47670024057](https://github.com/Neogr1/24-Puzzle/actions/runs/47670024057), 320회 전체 경로 검증(Korf50 및 Stress30, 10초 / 500만 레코드).
+
+| 방식 | 평균 오차 | P95 오차 | 최적 길이 | 평균 확장 노드 | Stress30 평균 해 길이 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 기준선 | **1.915%** | **4.44%** | **17/50** | 8,696,538 | **100.57** |
+| Polish25 | 2.059% | 5.50% | 16/50 | 13,700,523 | 101.17 |
+| Polish50 | 3.135% | 7.62% | 11/50 | 18,763,487 | 101.97 |
+| Ascending50 | 3.042% | 7.62% | 12/50 | 18,912,756 | 102.17 |
+
+모든 보드를 해결했지만 확장 노드가 크게 증가한 것과 달리 해 품질은 악화되었습니다. Korf50에서 DFS 단계의 incumbent 개선 횟수는 세 방식에서 각각 0/1/1회였습니다. Ascending50은 최적성 증명 3개로 기준선 1개보다 많지만 전체 해 품질 저하를 상쇄하지 못합니다. Grouped OPEN 추천 유지. [CSV](../../benchmarks/polish_summary.csv).
+
+## Incumbent-bounded DFS 개선 탐색 (실험)
+
+`--polish-percent 25|50`은 해를 확보한 이후 동일 총 시간 예산의 일부를 제한 깊이 DFS에 배분합니다. Weighted Workspace를 해제하고, U−2 비용 이하에서 증분 PDB, 낮은 h 우선 자식 탐색, 제한 크기 전체 상태 TT를 사용합니다. TT는 직전 이동 및 남은 비용을 포함하고 완전히 탐색한 실패 하위 문제만 저장합니다. 탐색이 완료되지 않은 상태는 가지치기에 사용하지 않습니다. 비용 한도를 모두 탐색하면 홀짝성에 따라 최적해 하한을 올릴 수 있습니다. `--polish-ascending`은 기존 증명된 하한부터 시작합니다. 최초 해가 늦게 발견되면 DFS 예산이 줄거나 없어질 수 있으며 시간 초과 시 기존 해를 유지합니다. [Korf50/Stress30 비교](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-polish.yml).
+
+
+## Frontier 보존 실험 결과
+
+[실험 #47665479559](https://github.com/Neogr1/24-Puzzle/actions/runs/47665479559), 320회 전체 해결 및 경로 검증. Korf50 10초 / 500만 레코드.
+
+| 구성 | 평균 오차 | P95 | 평균 확장 노드 | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Grouped 기준선 | 1.993% | 4.35% | 8,326,330 | 965.86 |
+| Fingerprint | 1.955% | 4.44% | 8,795,228 | 963.70 |
+| Reclaim | 2.118% | 5.50% | 7,843,360 | 979.91 |
+| 결합 | 2.116% | 5.71% | 8,860,647 | 979.75 |
+
+Reclaim은 재시작 122 → 61회로 감소했지만 해 품질은 악화되었습니다. Fingerprint는 후속 후보이며 이전 Grouped 평균 1.910% 기록을 추천으로 유지합니다. [CSV](../../benchmarks/reclaim_summary.csv).
+
+## 목표 지향 역방향 Frontier (실험)
+
+`--reverse-percent 10`, `--reverse-percent 20`은 단일 CPU 탐색 시간과 레코드 예산의 일부를 목표 상태에서 입력 방향으로 진행하는 역방향 Weighted Search에 할당합니다. 임의 목표용 Manhattan/LIS를 사용하고 남은 시간 및 레코드로 정방향 PDB 탐색을 진행합니다. 동일한 전체 상태를 발견하면 저장된 유효 접미 경로를 결합합니다. 역방향 경로는 최적임을 가정하지 않으므로 만남만으로 정방향 상태를 제거하지 않으며 기존 정방향 허용적 하한을 유지합니다. 동시 MM/NBS나 최적 양방향 탐색과 구분되는 비대칭 2단계 실험입니다. [240회 비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-reverse.yml)는 만남 횟수, 역방향 노드·시간 및 해 품질을 기록하고 모드 순서를 교차 배치하며 CPU affinity 및 동일 총 예산을 사용합니다.
+
+Quality-v2 기준선 Workflow의 Bash 샤드 시작 위치/개수 동시 선언 오류를 수정했습니다. 최초 불완전 실행은 유효한 평가로 사용하지 않습니다.
+
+## Frontier 보존 및 Fingerprint Index (실험)
+
+`--reclaim-open`은 레코드 한도에서 개선 가능성이 남은 모든 OPEN과 부모 경로를 보존하면서 불필요한 중복 검사 레코드를 회수합니다. 20% 이상 회수하지 못하면 기존 재시작으로 돌아갑니다. best-g, Grouped OPEN 및 하한 Bucket을 재구성하고 최선 해와 하한을 유지합니다. `--fingerprint-index`는 32bit 슬롯의 상위 9bit에 해시 태그를 저장해 불필요한 상태 비교를 줄이며, 태그 일치 시 전체 상태를 확인합니다. Compact Index 및 8,388,607개 이하 레코드에서 사용할 수 있습니다. Korf50/Stress30 500만·10초에서 각각 및 결합 효과, RSS, 재시작 및 회수량을 비교합니다. [Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-reclaim.yml)
+
+
+## Hybrid 탐색 결과 (Korf50)
+
+[실험 #47656385821](https://github.com/Neogr1/24-Puzzle/actions/runs/47656385821), 250개 해 경로 검증, 보드당 10초.
+
+| 구성 | 평균 오차 | P95 | 최적 길이 일치 | 평균 탐색 시간 |
+| --- | ---: | ---: | ---: | ---: |
+| Portfolio 단일 500만 (재측정) | 2.69% | 6.67% | 14/50 | 9.940초 |
+| Stitch | 2.65% | 6.67% | 14/50 | 9.936초 |
+| Perimeter | 2.61% | 6.67% | 14/50 | 9.936초 |
+| Hybrid 단일 | 2.65% | 6.67% | 14/50 | 9.938초 |
+| Hybrid 다중 300만 | **2.60%** | **6.25%** | 13/50 | 9.944초 |
+
+[CSV](../../benchmarks/hybrid_summary.csv). 최고 평균 오차 기록은 기존 Portfolio 단일 500만의 2.26%이며 같은 구성의 재측정은 2.69%입니다. 웹 모델 선택기는 Korf50 전체 해결 기록을 평균 오차, P95, 시간 순으로 정렬하고 재측정을 별도로 표시합니다. 추천 모델은 PDB 준비 전에도 기본 선택되며, 빠른 시작은 준비된 작은 PDB를 사용합니다. 대용량 PDB는 사용자 요청 시에만 생성합니다.
+
+## Packed State 및 하한 Bucket 결과 (Korf50)
+
+[실험 #47657714952](https://github.com/Neogr1/24-Puzzle/actions/runs/47657714952): 200개 해 경로 검증, 단일 6666 Zero-Aware Direct + Lazy, 3bit PDB, Adaptive Portfolio, 500만 레코드, 보드당 10초.
+
+| 구성 | 해결률 | 평균 오차 | P95 | 최적 길이 일치 | 평균 탐색 시간 | 평균 확장 노드 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 50/50 | 2.87% | 7.48% | 13/50 | 9.921초 | 5,176,774 |
+| Fast State | 50/50 | 2.49% | 6.25% | 14/50 | 9.913초 | 5,930,451 |
+| Lower Buckets | 50/50 | 2.68% | 7.34% | 13/50 | 9.892초 | 5,615,408 |
+| Combined | 50/50 | **2.26%** | **6.25%** | **15/50** | **9.879초** | **6,427,337** |
+
+결합 방식의 평균 확장 노드는 동일 실험 Baseline보다 24.2% 증가했습니다. 깊이 14까지 218,893개 상태, 728,278개 이동 및 100,000회 무작위 이동 시도 검증을 통과했습니다. 평균 오차 2%, P95 5% 목표는 아직 충족하지 못했습니다. [집계 CSV](../../benchmarks/fast_state_summary.csv) · [원본 Artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47657714952/artifacts/15991690067).
+
+```sh
+./build/puzzle24 bench --pdb 6666 --zero-aware --zero-direct --lazy-partitions --packed-pdb --adaptive --compact --portfolio --fast-state --bucket-lower --nodes 5000000 --seconds 10 --corpus benchmarks/korf50.txt --count 50
+```
+
+## Potential Search 실험 결과
+
+[실험 #47660554991](https://github.com/Neogr1/24-Puzzle/actions/runs/47660554991): 320회 전체 해결 및 경로 검증, 10초 / 500만 레코드.
+
+| 방식 | Korf50 평균 오차 | Korf50 P95 | 최적 길이 일치 | Stress30 평균 해 길이 | Stress30 평균 오차 상한 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline (Fast All) | **2.11%** | **5.94%** | **15/50** | **100.83** | 11.44% |
+| Potential | 4.92% | 10.31% | 9/50 | 104.23 | 14.98% |
+| 혼합 | 2.92% | 7.21% | 12/50 | 101.77 | 11.22% |
+| 혼합 + 재시작 | 2.70% | 6.19% | 13/50 | 101.63 | **11.09%** |
+
+기존 Baseline이 더 좋은 해 품질을 보였으므로 추천 전략을 유지합니다. Stress30의 실제 최적해는 알려져 있지 않습니다. [Korf CSV](../../benchmarks/potential_summary.csv) · [Stress CSV](../../benchmarks/stress30_summary.csv)
+
+## Weighted OPEN 그룹화 (실험)
+
+`--grouped-open`은 동일한 (g,h) 노드를 버킷에 묶고 비어 있지 않은 버킷마다 가중 힙 항목 하나만 유지합니다. 동일 버킷에서는 기존 최신 ID 우선 규칙을 유지하며, 가중치가 바뀔 때 전체 레코드 대신 버킷 힙을 재구성합니다. 평가 함수, 동점 순서 및 독립적인 허용적 하한 관리는 동일합니다. Potential 순서와는 함께 사용할 수 없으며 기본값은 기존 힙입니다.
+
+[비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-grouped-open.yml)는 Korf50 및 고정 Stress30에서 10초 제한, 기존/그룹화 힙, 500만/800만 레코드를 교차 비교합니다. 큐 순서 일치, 고정 레코드 예산 탐색 일치 및 독립 BFS 거리 검증을 수행합니다. 성능 향상은 실측 결과로 판단합니다.
+
+## 목표 비용 기반 Potential Search (실험)
+
+최초 해 U를 Weighted Search로 찾은 뒤 `--potential`은 OPEN을 h/(U−2−g)로 정렬하고 목표 비용을 초과하는 상태를 후순위로 둡니다. 슬라이딩 퍼즐 해 길이의 홀짝성이 고정되므로 U−2를 개선 목표로 사용합니다. 허용적 하한 관리, 재개방 및 해 경로 검증은 유지합니다. `--potential-mix`는 해 품질 정체에 따라 Potential과 Weighted 순서를 전환합니다. `--stall-restart`는 세 제어 구간 동안 개선이 없고 시간이 충분히 남았을 때 재시작을 허용합니다.
+
+[비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-potential.yml): Korf50과 자체 생성 완전 무작위 풀이 가능 보드 30개(seed 20261206), 동일 10초 / 500만 레코드. 자체 스트레스 세트의 최적해 길이는 알려져 있지 않으므로 해 길이, 증명 가능한 오차 상한, 비교 구성 중 가장 짧은 발견 해 대비 초과분을 측정합니다.
+
+## Packed State 및 하한 Bucket (실험)
+
+`--fast-state`는 두 타일 비트 필드의 XOR로 자식 키를 계산하고 빈칸 위치를 저장하며 재개방 상태의 휴리스틱을 재사용합니다. `--bucket-lower`는 허용적 f값 하한 힙을 정수 빈도 배열로 대체하며 확장 및 상태 갱신 시 빈도를 유지합니다. 가중 탐색 우선순위 큐는 그대로 사용합니다. 웹 고급 설정에서 선택할 수 있습니다. [비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-fast-state.yml).
+
+
+## Portfolio 및 레코드 한도 비교 (Korf50)
+
+[실험 #47654744973](https://github.com/Neogr1/24-Puzzle/actions/runs/47654744973). 300회 탐색과 집계 작업이 성공했으며 모든 해 경로를 독립 재생 검증했습니다. 단일 스레드, 보드당 10초입니다.
+
+| 구성 | 평균 오차 | P95 오차 | 최적해 일치 | 평균 탐색 시간 | 평균 확장 노드 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Block 다중, 300만 | 2.91% | 7.55% | 10/50 | 9.967초 | 4,680,806 |
+| Direct + Lazy 다중, 300만 | 2.78% | 6.25% | 10/50 | 9.952초 | 5,408,848 |
+| Portfolio 다중, 300만 | 2.58% | **5.94%** | 12/50 | 9.941초 | 5,297,508 |
+| Direct + Lazy 다중, 500만 | 2.46% | 6.25% | 13/50 | 9.949초 | 5,244,396 |
+| Portfolio 다중, 500만 | 2.72% | 7.34% | 13/50 | 9.963초 | 5,083,710 |
+| Portfolio 단일, 500만 | **2.26%** | 6.25% | **15/50** | **9.926초** | 6,082,856 |
+
+모든 구성에서 50개를 해결했습니다. 평균 오차는 단일 분할 500만 Portfolio, P95는 다중 분할 300만 Portfolio가 가장 낮습니다. [집계 CSV](../../benchmarks/portfolio_summary.csv) · [원본 Artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47654744973/artifacts/15990197622)
+
+평균 오차 기준 최선의 구성:
+
+```sh
+./build/puzzle24 bench --pdb 6666 --zero-aware --zero-direct --lazy-partitions --packed-pdb --adaptive --compact --portfolio --nodes 5000000 --seconds 10 --corpus benchmarks/korf50.txt --count 50
+```
+
+## Perimeter 및 경로 결합 (실험)
+
+`--perimeter 10`은 탐색 시간 예산 내에서 목표 상태 주변의 정확한 역방향 BFS 테이블을 생성합니다. 정방향 탐색이 해당 상태에 도달하면 최적 접미 경로를 결합합니다. `--stitch`는 제어 구간마다 기존 최선 경로의 중간 상태를 이미 탐색한 best-g 레코드와 대조합니다. 더 짧은 접두 경로를 발견하고 전체 경로의 재생 검증을 통과한 경우에만 교체합니다. 두 옵션은 Adaptive 탐색에서 사용하며 웹 UI에서 Portfolio와 결합해 실행할 수 있습니다.
+
+[동일 Korf50 비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-hybrid.yml)는 단일 분할 500만 Portfolio, 두 기법 각각과 결합, 다중 분할 300만 결합을 비교합니다. DeepCubeA396은 최종 평가용으로 유지합니다.
+
+
+## 직접 조회 / 지연 평가 결과 (Korf50 및 DeepCubeA100)
+
+[실험 #47652196596](https://github.com/Neogr1/24-Puzzle/actions/runs/47652196596), 탐색 750회 전체 해결. 10초, 300만 레코드 기준입니다.
+
+| 구성 | Korf50 평균 오차 | Korf50 P95 | Korf50 평균 확장 | DeepCubeA100 평균 오차 | DeepCubeA100 P95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Block, 다중 | **2.77%** | 7.34% | 4,133,707 | 1.13% | 4.40% |
+| Direct, 다중 | 2.84% | **7.08%** | 4,453,126 | 1.15% | 4.44% |
+| Lazy, 다중 | 2.97% | **7.08%** | 4,627,113 | 1.11% | 4.40% |
+| Direct + Lazy, 다중 | 2.89% | 7.34% | 4,816,389 | 1.09% | 4.40% |
+| Direct + Lazy, 단일 | 3.00% | 7.55% | 5,954,140 | **1.03%** | **4.26%** |
+
+결합 방식은 Block보다 Korf50 평균 확장 노드가 16.5% 많았지만 평균 해 품질은 소폭 악화되었습니다. Direct/Lazy는 선택 옵션을 유지합니다. [전체 지표 CSV](../../benchmarks/direct_zero_summary.csv). 두 데이터셋의 깊이 12 정확성 검증을 통과했습니다.
+
+## Adaptive Portfolio (실험)
+
+`--portfolio --adaptive`는 재시작마다 합법 이동의 확장 순서를 바꾸고, 현재 해 개선 및 하한 증가에 따른 보상과 미탐색 가중치 후보에 대한 탐색 보너스로 가중치 편향을 선택합니다. 알려진 최적해는 사용하지 않습니다. 동일한 10초 제한에서 Portfolio 효과와 300만 → 500만 레코드 확대 효과를 분리 비교합니다. [Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-portfolio.yml).
+
+
+## Zero-Aware 직접 조회 및 지연 평가
+
+실제 6타일 그룹 `0_1_2_5_6_7` (Artifact 15987406168)의 무작위 순열 인덱스·빈칸 위치 조회 300만 회를 비교했습니다.
+
+| 지표 | 블록 인덱스 | 직접 조회 |
+| --- | ---: | ---: |
+| 조회 시간 | 0.139130초 | 0.096459초 |
+| 인덱스 배열 용량 | 190,973,532B | 120,371,260B |
+
+예외가 있는 20,349,395개 순열 인덱스에 총 21,630,269개 레코드가 있습니다. 대부분 예외가 하나뿐이므로 Bitmap Rank와 32bit 단일 레코드 직접 조회를 적용하고, 복수 연결요소 또는 큰 거리값은 별도 배열에 저장합니다. 구축 시 거리 홀짝성을 확인하며 기존 압축 파일을 그대로 사용합니다. 모든 예외 연결요소 및 추가 조회 300만 회에서 기존 값과 일치했습니다. 위 수치는 단일 그룹 조회 실험이며 전체 탐색 속도는 별도 측정합니다.
+
+`--zero-direct`는 직접 조회를 활성화합니다. `--lazy-partitions`는 부모 휴리스틱 값에 1을 더해도 현재 자식 상태의 하한을 넘지 못하는 Zero-Aware 합산값을 조회하지 않습니다. 두 옵션 모두 기존 최댓값을 정확히 유지하며, 지연 평가 옵션은 A*의 자식 평가에 적용됩니다. [Korf50 / DeepCubeA100 비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-direct-zero.yml).
+
+```sh
+./build/puzzle24 bench --pdb 6666,6666b --zero-aware --zero-direct --lazy-partitions --packed-pdb --adaptive --compact --nodes 3000000 --seconds 10 --corpus benchmarks/korf50.txt --count 50
+```
+
+## 전체 최적화 비교
+
+[실험 #47547374794](https://github.com/Neogr1/24-Puzzle/actions/runs/47547374794)의 성공한 10개 샤드 Artifact를 직접 집계했습니다. 원래 요약 작업은 실패했습니다. 동일 Korf50, 보드당 10초, 150만 레코드 제한(300만 구성 제외)입니다.
+
+| 방식 | 실제 평균 오차 | P95 오차 | 최적해와 동일 | 평균 탐색 시간 | 평균 확장 노드 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Adaptive | 4.47% | 9.52% | 6/50 | 10.064초 | 4,812,079 |
+| Compact | 3.60% | **7.48%** | 7/50 | 10.005초 | 6,508,927 |
+| Compact + 3bit PDB | 3.72% | 7.62% | 7/50 | 10.006초 | 6,066,385 |
+| Compact + 3bit PDB (300만) | **3.46%** | 7.69% | **12/50** | 10.007초 | 5,869,285 |
+| Compact + 즉시 경로 개선 | 3.52% | 7.62% | 7/50 | 10.003초 | 7,236,412 |
+
+모든 방식에서 50개 보드를 해결했습니다. [집계 CSV](../../benchmarks/optimization_full_summary.csv). 다음 목표는 실제 최적해 대비 평균 오차 2% 이하, P95 5% 이하, 보드당 약 10초입니다. 현재 최선의 구성은 평균 오차 3.46%입니다.
+
+## 추가 최적화 비교 (로컬 진단 실험)
+
+Korf 사례 1, 8, 27의 어려운 입력 3개, 10초, 별도 표시가 없는 경우 150만 레코드 제한. 대표 표본은 아닙니다.
+
+| 방식 | 평균 실제 오차 | 평균 탐색 시간 | 평균 확장 노드 |
+| --- | ---: | ---: | ---: |
+| 적응형 | 8.59% | 10.115초 | 4,201,146 |
+| Compact 인덱스 | **6.74%** | 10.002초 | 5,886,116 |
+| 시간 예약형 경로 개선 | 10.61% | 8.660초 | 3,564,144 |
+| Compact + 시간 예약형 경로 개선 | 10.64% | 8.509초 | 4,925,660 |
+| Compact + 3bit PDB | **6.74%** | 10.002초 | 5,651,006 |
+| Compact + 3bit 6666/55554 | 7.97% | 10.004초 | 4,186,793 |
+| Compact + 해 발견 직후 경로 개선 | 7.97% | 10.003초 | 6,656,540 |
+| Compact + 3bit PDB (300만 레코드) | **2.75%** | 10.003초 | 5,215,938 |
+
+[측정값](../../benchmarks/optimization_pilot.csv). 3bit PDB는 6666 테이블의 메모리 용량을 510.05MB에서 191.27MB로 줄입니다(탐색 구조 및 로딩 버퍼 제외). 디스크의 기존 압축 파일은 변경하지 않습니다. 시간 예약형 경로 개선은 해 품질이 악화되었으며 남은 시간을 모두 사용하지 않을 수 있습니다. 300만 레코드 구성은 최적해 95, 108, 99회에 대해 각각 99, 108, 103회의 해를 얻었습니다. 전체 50개 검증 후 기본값 변경 여부를 결정합니다.
+
+[전체 비교 Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-optimizations.yml)
+
+## Anytime 탐색 재사용
+
+GitHub Actions [실험 #47542921916](https://github.com/Neogr1/24-Puzzle/actions/runs/47542921916), 6666, 동일 무작위 보드 10개, 10초 / 150만 레코드.
+
+| 지표 | 재시작 | 재사용 |
+| --- | ---: | ---: |
+| 해결률 | 10/10 | 10/10 |
+| 평균 해 길이 | 109.00 | 109.20 |
+| 평균 최적해 하한 | 91.00 | 90.80 |
+| 평균 오차 상한 | 18.56% | 19.00% |
+| 평균 탐색 시간 | 4.075초 | 3.502초 |
+| 평균 확장 노드 | 1,749,281 | 1,482,613 |
+
+[실험 Artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47542921916/artifacts/15941944100)

@@ -51,6 +51,12 @@ Test `curl http://localhost:8080/api/config` on the host and `curl http://192.16
 
 ## Benchmarks
 
+### Compact PDB generation and seven-tile pilot (experimental)
+
+`--compact-generate` uses one byte of component visitation flags per ordered tile tuple, instead of a 25-bit position mask in a 32-bit integer. Free-space layouts are enumerated once per occupancy subset and indexed by a bitmap with population-count prefixes. The frontier stores the tuple and component ordinal in five bytes and consumes deque entries as it expands. For seven tiles, all 480,700 occupancy subsets have at most six free-space components. The dense distance + visited arrays require 4,845,456,000 bytes, versus 12,113,640,000 bytes for the former layout (before frontier/index overhead). The original generator remains available for smaller patterns.
+
+The experimental 7665 partition is base-only: the current sparse zero-aware format cannot encode all seven-tile ranks. Runtime residual packing supports three or four bits, falling back to raw if needed. The [generation workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/generate-compact.yml) compares complete six-tile base and zero-aware outputs byte-for-byte, measures RSS/time, then attempts a single seven-tile base group subject to available RAM/disk and frontier limits. It does not yet claim a complete seven-tile solver or measured speed/quality gain.
+
 ### Dynamic disjoint PDB covers (experimental)
 
 The current 6666 partition and its transposed view supply eight six-tile patterns. There are ten maximal disjoint covers: two complete four-pattern partitions and eight three-pattern covers. `--dynamic-partitions` evaluates the maximum of these additive cost partitions, adding Manhattan distance for uncovered tiles. Equivalently, add the largest sum of nonoverlapping pattern residuals to total Manhattan distance. Since each cover charges each moved tile at most once, the bound is admissible; exact zero-aware patterns also preserve consistency. No additional PDB files are required. The incremental evaluator updates only the affected pattern in each symmetry and recomputes the small cover maximum; fixed-partition lazy skips are bypassed for this mode. The option supports one or two zero-aware six-tile partitions with transpose symmetry.

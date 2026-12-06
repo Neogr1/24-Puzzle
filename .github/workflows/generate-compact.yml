@@ -1,0 +1,71 @@
+name: Compact PDB generation and seven-tile feasibility
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/generate-compact.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  equivalence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev time
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+      - run: |
+          mkdir -p results
+          for mode in original compact; do
+            flags=()
+            if [ "$mode" = compact ]; then flags+=(--compact-generate); fi
+            /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "results/$mode.time" ./build/puzzle24 generate --root "$mode" --pdb 6666 --group 0 --zero-aware "${flags[@]}" 2> "results/$mode.log"
+          done
+          cmp original/6666/0_1_2_5_6_7.bin compact/6666/0_1_2_5_6_7.bin
+          gzip -dc original/6666/0_1_2_5_6_7.bin.zero.gz | sha256sum > results/original.sha
+          gzip -dc compact/6666/0_1_2_5_6_7.bin.zero.gz | sha256sum > results/compact.sha
+          cmp results/original.sha results/compact.sha
+          cat results/*.time results/*.log results/*.sha >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: compact-equivalence
+          path: results/
+  seven-tile-pilot:
+    needs: equivalence
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev time
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2
+      - run: |
+          mkdir -p results
+          free -m | tee results/memory.txt
+          df -h . | tee results/disk.txt
+          avail=$(awk '/MemAvailable/{print $2}' /proc/meminfo)
+          disk=$(df -Pk . | tail -1 | awk '{print $4}')
+          if [ "$avail" -lt 10485760 ] || [ "$disk" -lt 6291456 ]; then
+            echo "Pilot skipped: at least 10 GiB available RAM and 6 GiB free disk required." | tee results/status.txt
+            exit 0
+          fi
+          /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o results/seven.time ./build/puzzle24 generate --root db --pdb 7665 --group 0 --compact-generate 2>&1 | tee results/seven.log
+          file=db/7665/0_1_2_5_6_7_10.bin
+          test "$(stat -c %s "$file")" = 2422728000
+          sha256sum "$file" | cut -d' ' -f1 > results/raw.sha
+          gzip -1 -c "$file" > "$file.gz"
+          gzip -t "$file.gz"
+          gzip -dc "$file.gz" | sha256sum | cut -d' ' -f1 > results/decoded.sha
+          cmp results/raw.sha results/decoded.sha
+          stat -c 'gzip_bytes=%s' "$file.gz" > results/archive.txt
+          echo "Seven-tile base PDB generated and round-trip verified" > results/status.txt
+          rm "$file"
+          cat results/status.txt results/seven.time results/archive.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: seven-tile-pilot
+          path: |
+            results/
+            db/7665/*.bin.gz

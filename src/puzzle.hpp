@@ -43,7 +43,8 @@ inline std::vector<std::vector<int>> partition(const std::string& p){
  if(p=="444444")return {{0,1,5,6},{2,3,7,8},{4,9,14,19},{10,11,15,16},{12,13,17,18},{20,21,22,23}};
  if(p=="55554")return {{0,1,2,5,6},{3,4,8,9,14},{7,10,11,12,15},{13,17,18,19,23},{16,20,21,22}};
  if(p=="6666")return {{0,1,2,5,6,7},{3,4,8,9,13,14},{10,11,15,16,20,21},{12,17,18,19,22,23}};
+ if(p=="7665")return {{0,1,2,5,6,7,10},{3,4,8,9,13,14},{11,15,16,20,21,22},{12,17,18,19,23}};
  if(p=="6666b")return {{0,1,5,6,10,11},{2,3,4,7,8,9},{12,13,14,17,18,19},{15,16,20,21,22,23}};
- throw std::invalid_argument("partition must be 444444, 55554, 6666 or 6666b");}
+ throw std::invalid_argument("partition must be 444444, 55554, 6666, 6666b or 7665");}
 inline std::string group_name(const std::vector<int>& g){std::string s;for(int t:g){if(!s.empty())s+='_';s+=std::to_string(t);}return s;}
 }

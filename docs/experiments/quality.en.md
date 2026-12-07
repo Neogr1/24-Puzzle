@@ -108,3 +108,9 @@ Gap upper bound = mean of (solution length / lower bound − 1) per board. The a
 | 9 | 113 | 101 | 85 | 89 |
 
 [Per-case metrics](../../benchmarks/ci_6666.csv) · [Full CI artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47541531730/artifacts/15941931275)
+
+## Quality-first 30-second research phase (2026-12-08)
+
+Temporarily increase the development search limit to 30 seconds per board. Preserve the final five-second mean target and quality goals. Phase A: at 30s require 100% solved, >=97% exact, <=0.08 mean extra, <=4 worst extra, then >=99%, <=0.02, <=2. Phase B: freeze a repeatedly validated, robust candidate and measure 30/20/15/10/7/5s curves while preserving final quality. Single CPU and 2GiB peak RSS resource goals remain. Separate gains due to more time from actual algorithmic gains. No change to recommended model or runtime defaults.
+
+[30s baseline](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-quality-30s.yml): frozen Direct 6666 5M, DeepCubeA496, OwnUniform100, Korf50, 646 searches. [30s paired pilot](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-portfolio-30s.yml): Direct5M, Gated5M, Gated8M, Epoch8M(2500ms), Korf50/Stress30, 320 searches. Preserve in-flight historical 5/10s run 47943155081. Do not overwrite earlier baseline CSVs. New results pending. See [PROTOCOL_V2](../../benchmarks/PROTOCOL_V2.md) for gates and reporting.

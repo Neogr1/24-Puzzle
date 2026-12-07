@@ -108,3 +108,9 @@ GitHub Actions [실험 #47541531730](https://github.com/Neogr1/24-Puzzle/actions
 | 9 | 113 | 101 | 85 | 89 |
 
 [개별 측정값 CSV](../../benchmarks/ci_6666.csv) · [전체 CI Artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47541531730/artifacts/15941931275)
+
+## 30초 품질 우선 연구 단계 (2026-12-08)
+
+사용자 요청으로 연구 입력당 탐색 한도를 30초로 완화. 최종 평균 탐색 5초와 해 품질 목표는 유지한다. Phase A: 30초에서 해결률 100%, exact ≥97%, mean extra ≤0.08, worst ≤4의 중간 관문 이후 exact ≥99%, mean extra ≤0.02, worst ≤2 달성. Phase B: 독립 hard cohort와 반복 비교로 검증한 후보를 동결하고 30/20/15/10/7/5초 품질 곡선을 측정해 시간 단축. 단일 CPU, RSS 2GiB 목표 유지. 해 품질 향상과 시간 예산 증가 효과를 구분. 기존 추천 모델 및 실행 기본값 변경 없음.
+
+[30초 기준선 workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-quality-30s.yml)는 기존 Direct 6666 5M의 DeepCubeA496, OwnUniform100, Korf50 총 646회 측정. [30초 paired workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-portfolio-30s.yml)는 Direct5M, Gated5M, Gated8M, Epoch8M(2500ms) 4개 후보의 Korf50/Stress30 총 320회 비교. 기존 5/10초 run 47943155081은 그대로 완료시키고 별도 보존. 기존 corpus별 기준선 CSV를 덮어쓰지 않음. 30초 신규 결과 아직 미확정. 자세한 관문 및 보고 방식은 [PROTOCOL_V2](../../benchmarks/PROTOCOL_V2.md).

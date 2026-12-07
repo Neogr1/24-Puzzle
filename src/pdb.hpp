@@ -3,6 +3,7 @@
 #include "progress.hpp"
 #include "rank_six.hpp"
 #include "zero_aware.hpp"
+#include "component_supplement.hpp"
 #include "dynamic_cover.hpp"
 #include "dual_pdb.hpp"
 #include <filesystem>
@@ -54,16 +55,20 @@ inline std::vector<uint8_t> pack_residual(const std::vector<uint8_t>& raw,const 
 struct Pdb {
  std::vector<std::vector<int>> groups;std::vector<std::vector<uint8_t>> tables;std::vector<bool> residual;std::vector<uint8_t> residual_width;bool packed_mode,zero_mode;int rank_mode;
  std::vector<ZeroAware> zero_tables;
- Pdb(const std::string& name,const fs::path& root,bool packed=false,bool zero=false,bool direct=false,int ranking=0):packed_mode(packed),zero_mode(zero),rank_mode(ranking){
+ bool component_mode=false;
+ std::shared_ptr<const ComponentRank> component_index;
+ std::vector<ComponentSupplement> component_tables;
+ Pdb(const std::string& name,const fs::path& root,bool packed=false,bool zero=false,bool direct=false,int ranking=0,bool component=false):packed_mode(packed),zero_mode(zero),rank_mode(ranking),component_mode(component){
+    if(component_mode){if(!zero_mode||direct||name!="6666")throw std::invalid_argument("component-zero requires 6666 zero-aware without zero-direct");component_index=std::make_shared<ComponentRank>(6);}
     groups=partition(name);if(zero_mode&&std::any_of(groups.begin(),groups.end(),[](const auto& g){return g.size()>6;}))throw std::invalid_argument("seven-tile zero-aware archive not supported");for(auto& g:groups){if(progress_enabled)progress_group=name+" / "+group_name(g);auto p=root/name/(group_name(g)+".bin");auto d=read_pdb(p,entries(g.size()),g);U64 id=0;for(int t:g)id=(id<<5)|t;if(d[rank(id,g.size())]!=0)throw std::runtime_error("bad goal PDB value");
-      if(zero_mode){auto z=ZeroAware::read(p.string()+".zero.gz",d.size(),g,true);int base=z.lookup(rank(id,g.size()),BLANK,0);if(base!=0)throw std::runtime_error("bad zero-aware goal value");if(direct){progress("loading","direct_index");z.enable_direct(d);}zero_tables.push_back(std::move(z));}
+      if(zero_mode){auto z=ZeroAware::read(p.string()+".zero.gz",d.size(),g,true);int base=z.lookup(rank(id,g.size()),BLANK,0);if(base!=0)throw std::runtime_error("bad zero-aware goal value");if(component_mode){progress("loading","component_index");component_tables.push_back(ComponentSupplement::build(std::move(z),d,int(g.size()),component_index));std::cerr<<"component supplement bits="<<component_tables.back().bits()<<" bytes="<<component_tables.back().bytes()<<'\n';}else{if(direct){progress("loading","direct_index");z.enable_direct(d);}zero_tables.push_back(std::move(z));}}
       if(packed)progress("loading","pack_residual");
       unsigned width=3;auto encoded=packed?pack_residual(d,g,width):std::vector<uint8_t>{};if(packed&&encoded.empty()){width=4;encoded=pack_residual(d,g,width);}residual.push_back(!encoded.empty());residual_width.push_back(encoded.empty()?0:uint8_t(width));tables.push_back(encoded.empty()?std::move(d):std::move(encoded));progress("loading","group_done");}
  }
  int lookup(size_t g,U64 id,int distance,int blank=BLANK)const{
     size_t i=rank_selected(id,groups[g].size(),rank_mode);const auto& table=tables[g];int base;
     if(!residual[g])base=table[i];else {unsigned width=residual_width[g];size_t bit=i*width,off=bit/8;unsigned word=unsigned(table[off])|(unsigned(table[off+1])<<8);base=distance+2*int((word>>(bit%8))&((1u<<width)-1));}
-    return zero_mode?zero_tables[g].lookup(i,blank,base):base;
+    return component_mode?component_tables[g].lookup(i,id,blank,base):zero_mode?zero_tables[g].lookup(i,blank,base):base;
  }
  int eval(const Board& pos)const{int h=0;for(size_t j=0;j<groups.size();j++){U64 id=0;int distance=0;for(int t:groups[j]){id=(id<<5)|pos[t];if(residual[j])distance+=md(t,pos[t]);}h+=lookup(j,id,distance,pos[BLANK]);}return h;}
 };

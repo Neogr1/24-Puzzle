@@ -60,13 +60,14 @@ int main(int argc,char** argv){try{
     size_t direct_bytes=z.marked.capacity()*sizeof(U64)+(z.direct.prefix.capacity()+z.direct.first.capacity()+z.direct.extra.capacity())*sizeof(uint32_t);
     std::cerr<<"group="<<g<<" records="<<checked<<" width="<<width<<" escapes="<<codec.escapes()<<" codec_bytes="<<codec.bytes()<<" shared_metadata_bytes="<<index.metadata_bytes()<<" direct_bytes="<<direct_bytes<<" conversion_seconds="<<convert<<" verification_seconds="<<verify<<'\n';
     auto compressed=[&](const Query& q){auto s=index.slot(q.id,q.blank);return ComponentRank::absent(s)?q.base:q.base+2*int(codec.get(s));};
+    auto gated=[&](const Query& q){return (z.marked[q.rank>>6]&(U64(1)<<(q.rank&63)))?compressed(q):q.base;};
     for(auto cohort:{&uniform,&marked}){
-        for(auto& q:*cohort)if(compressed(q)!=q.expected||z.lookup(q.rank,q.blank,q.base)!=q.expected)throw std::logic_error("sample lookup mismatch");
-        for(int repeat=0;repeat<3;++repeat)for(int order=0;order<2;++order){
-            bool use_codec=(repeat+order)%2;uint64_t sum=0;auto t=Clock::now();
-            for(auto& q:*cohort)sum+=use_codec?compressed(q):z.lookup(q.rank,q.blank,q.base);
+        for(auto& q:*cohort)if(compressed(q)!=q.expected||gated(q)!=q.expected||z.lookup(q.rank,q.blank,q.base)!=q.expected)throw std::logic_error("sample lookup mismatch");
+        for(int repeat=0;repeat<3;++repeat)for(int order=0;order<3;++order){
+            int mode=(repeat+order)%3;uint64_t sum=0;auto t=Clock::now();
+            for(auto& q:*cohort)sum+=mode==2?gated(q):mode==1?compressed(q):z.lookup(q.rank,q.blank,q.base);
             double seconds=std::chrono::duration<double>(Clock::now()-t).count();
-            std::cerr<<"cohort="<<(cohort==&uniform?"uniform":"marked")<<" mode="<<(use_codec?"codec":"direct")<<" repeat="<<repeat<<" samples="<<cohort->size()<<" seconds="<<seconds<<" checksum="<<sum<<'\n';
+            std::cerr<<"cohort="<<(cohort==&uniform?"uniform":"marked")<<" mode="<<(mode==2?"gated":mode==1?"codec":"direct")<<" repeat="<<repeat<<" samples="<<cohort->size()<<" seconds="<<seconds<<" checksum="<<sum<<'\n';
         }
     }
     std::cerr<<"PASS all override records and sampled lookups\n";return 0;

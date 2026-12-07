@@ -26,13 +26,14 @@ inline void test_zero_aware(){
         }
     }
     ZeroAware direct=extra;direct.enable_direct(base);
+    auto source=extra;auto component=ComponentSupplement::build(std::move(source),base,k,std::make_shared<ComponentRank>(k));
     size_t checked=0,stronger=0;
     for(size_t i=0;i<base.size();++i){
         int minimum=255;
         for(int z=0;z<25;++z){
             int d=exact[i*25+z];if(d==255)continue;
             minimum=std::min(minimum,d);++checked;
-            if(extra.lookup(i,z,base[i])!=d||direct.lookup(i,z,base[i])!=d)throw std::logic_error("zero-aware explicit BFS mismatch");
+            if(extra.lookup(i,z,base[i])!=d||direct.lookup(i,z,base[i])!=d||component.lookup(i,component_unrank(i,k),z,base[i])!=d)throw std::logic_error("zero-aware explicit BFS mismatch");
             if(d>base[i])++stronger;
         }
         if(minimum!=base[i])throw std::logic_error("blank-independent minimum mismatch");

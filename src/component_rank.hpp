@@ -38,12 +38,14 @@ public:
         }
         if(layouts.size()!=choose[25][k])throw std::logic_error("layout count mismatch");
     }
-    uint64_t slot(uint64_t id,int blank)const{
+    uint64_t slot(uint64_t id,int blank,uint32_t* component_mask=nullptr)const{
         std::array<unsigned,7> pos{};uint32_t occ=0;
         if(blank<0||blank>=25||id>>(5*k))throw std::invalid_argument("bad component query");
         for(int i=0;i<k;++i){unsigned p=(id>>(5*(k-1-i)))&31;if(p>=25||(occ&(1u<<p)))throw std::invalid_argument("bad component positions");pos[i]=p;occ|=1u<<p;}
         if(occ&(1u<<blank))throw std::invalid_argument("blank overlaps tile");
-        const auto& a=layouts[occupancy_rank(occ)];if(a.count==1)return missing;
+        const auto& a=layouts[occupancy_rank(occ)];
+        if(component_mask){*component_mask=0;for(int p=0;p<25;++p)if(a.ordinal[p]==a.ordinal[blank])*component_mask|=1u<<p;}
+        if(a.count==1)return missing;
         uint32_t perm=0;for(int i=0;i<k;++i){unsigned smaller=0;for(int j=i+1;j<k;++j)smaller+=pos[j]<pos[i];perm=perm*(k-i)+smaller;}
         return uint64_t(a.offset+a.ordinal[blank])*fact+perm;
     }

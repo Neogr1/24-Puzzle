@@ -15,7 +15,7 @@
 | 투영 상태 공유 하한 | [320회 비교 완료](https://github.com/Neogr1/24-Puzzle/actions/runs/47675941012), 미채택 | 평균 2.171% vs 기준선 1.835%; 기존 하한 강화 0.024%에 그쳐 잠정 보류 |
 | 자체 정확 거리 데이터 | [144개 구축 실험](https://github.com/Neogr1/24-Puzzle/actions/workflows/own-exact-labels.yml), 완료, 107/144 증명 및 4923 레이블, 독립 replay 통과 | hard cohort 확충 및 PDB 잔차 추출; [연구 문서](docs/research/own-exact.ko.md) |
 | Dual PDB | eager 및 deferred 미채택 (lazy4 2.10% vs 1.87%, lazy_all 2.76%) | [연구 문서](docs/research/dual-pdb.ko.md), 비용 대비 이득 부족으로 보류; 기본 모델 유지 |
-| 7타일 Zero-Aware / 연결요소 압축 | 2/3/4bit exact codec 및 3318025 rank 역변환 로컬 검증 완료 | [연구 문서](docs/research/component-rank.ko.md), 실제 6666 네 그룹 변환·조회 audit 실행 후 선택; 7타일 전체 생성은 메모리 예산 검토 후 |
+| 7타일 Zero-Aware / 연결요소 압축 | 실제 6666 87531855 override 전수 변환 및 800만 조회 일치; 2bit 최적, 순수 codec 느림 | [연구 문서](docs/research/component-rank.ko.md), marked gate 기반 runtime 실험 paired 160회, 7타일 메모리 재검토 |
 | 학습 기반 잔차 | 연구 | 자체 정확 데이터에서 PDB 잔차 예측, 탐색 순서 전용; 누출 방지 평가 |
 | 방향별 비용 분할 및 양방향 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |
 

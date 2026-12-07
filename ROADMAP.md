@@ -10,12 +10,17 @@
 
 ## 진행 중 및 다음 우선순위
 
+1. 7656의 정확성, PDB 로딩 및 RSS, 5/10초 paired 품질 우선 확인. 2GiB 초과 시 base MD residual 압축 또는 로딩/캐시 개선을 먼저 수행.
+2. 5초 8M 후보는 6M/7M 및 시간 기반 portfolio 전환을 비교하여 10초 tail 악화를 설명. 새 seed 및 반복 검증 전 default 유지.
+3. 큰 패턴의 추가 하한이 약하면 자체 정확 거리 데이터의 학습 순서 후보로 연구 자원 전환. 최종 고정 코퍼스 496개는 후보 동결 후 검증하고 별도 신규 hard corpus로 일반화 확인.
+
+
 | 과제 | 상태 | 다음 결정 |
 | --- | --- | --- |
 | 투영 상태 공유 하한 | [320회 비교 완료](https://github.com/Neogr1/24-Puzzle/actions/runs/47675941012), 미채택 | 평균 2.171% vs 기준선 1.835%; 기존 하한 강화 0.024%에 그쳐 잠정 보류 |
 | 자체 정확 거리 데이터 | [144개 구축 실험](https://github.com/Neogr1/24-Puzzle/actions/workflows/own-exact-labels.yml), 완료, 107/144 증명 및 4923 레이블, 독립 replay 통과 | hard cohort 확충 및 PDB 잔차 추출; [연구 문서](docs/research/own-exact.ko.md) |
 | Dual PDB | eager 및 deferred 미채택 (lazy4 2.10% vs 1.87%, lazy_all 2.76%) | [연구 문서](docs/research/dual-pdb.ko.md), 비용 대비 이득 부족으로 보류; 기본 모델 유지 |
-| 7타일 Zero-Aware / 연결요소 압축 | gated 160회 완료: Korf50 RSS 964.7→689.5MiB, 해 품질 거의 동일, Stress30 소폭 악화; 저메모리 후보 유지 | [연구 문서](docs/research/component-rank.ko.md), 5s/10s 메모리 재투자 paired 실행 중; 7타일 streaming exact component 생성기/6bit visited/영속 archive 구현, 소형 preflight 후 단일 그룹 생성 |
+| 7타일 Zero-Aware / 연결요소 압축 | gated 160회 완료: Korf50 RSS 964.7→689.5MiB, 해 품질 거의 동일, Stress30 소폭 악화; 저메모리 후보 유지 | [연구 문서](docs/research/component-rank.ko.md), 5s gated8M 평균 초과 3.44→2.64, 10s 2.12→2.68으로 조건부 후보; 7타일 단일 그룹 40.67억 상태 생성 완료, 7656 실제 solver paired 5/10s 신규 실행. peak RSS/강건성 기준 확인 후 채택 |
 | 학습 기반 잔차 | 연구 | 자체 정확 데이터에서 PDB 잔차 예측, 탐색 순서 전용; 누출 방지 평가 |
 | Cut-budget integer closure / Dual cut | 8-puzzle 개선, 5×5 3타일 264 PDB 실험 추가 하한 강화 0 | [연구 문서](docs/research/cut-budget.ko.md), 3타일 구성 보류; 큰 패턴/교차 그룹의 추가 정보 이득 확인 전 대형 생성 금지 |
 | 양방향 탐색 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |

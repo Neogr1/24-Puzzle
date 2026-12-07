@@ -33,13 +33,21 @@ class ComponentSupplement {
         codec.seal();
         std::vector<U64>().swap(z.records);std::vector<uint32_t>().swap(z.blocks);
     }
+    ComponentSupplement(ComponentCodec&& c,std::shared_ptr<const ComponentRank> idx):index(std::move(idx)),codec(std::move(c)),width(codec.bits()){}
 public:
+    static ComponentSupplement load(const std::filesystem::path& path,const std::vector<uint8_t>& base,const std::vector<int>& group,std::shared_ptr<const ComponentRank> idx){
+        if(!idx)throw std::invalid_argument("missing component index");
+        uint64_t h=14695981039346656037ULL;for(auto v:base){h^=v;h*=1099511628211ULL;}
+        std::ifstream in(path,std::ios::binary);if(!in)throw std::runtime_error("missing component archive: "+path.string());
+        auto c=ComponentCodec::read(in,ZeroAware::signature(group),h,idx->slots());
+        return ComponentSupplement(std::move(c),std::move(idx));
+    }
     static ComponentSupplement build(ZeroAware&& z,const std::vector<uint8_t>& base,int k,std::shared_ptr<const ComponentRank> idx){
         if(!idx||z.direct_enabled)throw std::invalid_argument("component supplement requires original sparse records");
         unsigned w=choose_width(z,base,idx->slots());return ComponentSupplement(std::move(z),base,k,std::move(idx),w);
     }
     int lookup(uint32_t rank,U64 id,int blank,int base)const{
-        if(!(marked[rank>>6]&(U64(1)<<(rank&63))))return base;
+        if(!marked.empty()&&!(marked[rank>>6]&(U64(1)<<(rank&63))))return base;
         auto slot=index->slot(id,blank);
         return ComponentRank::absent(slot)?base:base+2*int(codec.get(slot));
     }

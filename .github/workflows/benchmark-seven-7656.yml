@@ -1,0 +1,109 @@
+name: Seven-tile 7656 Zero-Aware paired pilot
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/benchmark-seven-7656.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47668838239'
+          name: seven-tile-pilot
+          path: seven-base
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47805991930'
+          name: seven-component-group0
+          path: seven-component
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+      - run: |
+          shard=${{ matrix.shard }}
+          mkdir -p results
+          bash tools/capture_benchmark_env.sh > "results/environment_$shard.txt"
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          test -n "$cpu"
+          set -euo pipefail
+          mkdir -p db/7656
+          base=$(find seven-base -name '0_1_2_5_6_7_10.bin.gz' -print -quit)
+          supp=$(find seven-component -name '0_1_2_5_6_7_10.bin.component.gz' -print -quit)
+          test -n "$base" && test -n "$supp"
+          gzip -dc "$base" > db/7656/0_1_2_5_6_7_10.bin
+          gzip -dc "$supp" > db/7656/0_1_2_5_6_7_10.bin.component
+          echo '65d10773c13749b89448925099a837a965d2282b8412b2c2e7f206016d2b1581  db/7656/0_1_2_5_6_7_10.bin' | sha256sum -c -
+          echo '7e7eaa17d5c3ba1a9418b043682ae73f82fea0fa010992f0cb8670f8bbcd7add  db/7656/0_1_2_5_6_7_10.bin.component' | sha256sum -c -
+          for group in 3_4_8_9_13_14 12_17_18_19_22_23; do
+            cp db/6666/"$group".bin.gz db/7656/
+            cp db/6666/"$group".bin.zero.gz db/7656/
+          done
+          taskset -c "$cpu" ./build/puzzle24 generate --pdb 7656 --group 2 --zero-aware --compact-generate > results/five_$shard.log 2>&1
+          common=(--zero-aware --packed-pdb --fast-lines --adaptive --compact --portfolio --lazy-partitions --fast-state --bucket-lower --grouped-open --nodes 5000000)
+          if [ "$shard" = 0 ]; then
+            taskset -c "$cpu" ./build/puzzle24 validate --pdb 7656 --component-zero --zero-aware --packed-pdb --fast-lines --lazy-partitions --steps 12 --count 2 > results/validation.txt 2> results/validation_load.log
+            for mode in baseline seven; do
+              flags=(--pdb 6666 --zero-direct); if [ "$mode" = seven ]; then flags=(--pdb 7656 --component-zero); fi
+              /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "results/heuristic_$mode.time" taskset -c "$cpu" ./build/puzzle24 heuristic-bench --zero-aware --packed-pdb --fast-lines --lazy-partitions "${flags[@]}" --count 1000000 > "results/heuristic_$mode.csv" 2> "results/heuristic_$mode.log"
+            done
+          fi
+          modes=(baseline seven)
+          for budget in 5 10; do
+            mkdir -p "results/${budget}s/korf50" "results/${budget}s/stress30"
+            for ((i=0;i<2;i++)); do
+              mode=${modes[$(((i+shard+budget)%2))]}
+              flags=(--pdb 6666 --zero-direct); if [ "$mode" = seven ]; then flags=(--pdb 7656 --component-zero); fi
+              for suite in korf50 stress30; do
+                args=(--corpus benchmarks/korf50.txt --offset "$((shard*10))" --count 10)
+                if [ "$suite" = stress30 ]; then args=(--steps -1 --seed 20261206 --offset "$((shard*6))" --count 6); fi
+                /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "results/${budget}s/$suite/${mode}_$shard.time" taskset -c "$cpu" ./build/puzzle24 bench "${common[@]}" "${flags[@]}" --seconds "$budget" "${args[@]}" > "results/${budget}s/$suite/${mode}_$shard.csv" 2> "results/${budget}s/$suite/${mode}_$shard.log"
+              done
+            done
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: seven-7656-${{ matrix.shard }}
+          path: results/
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: seven-7656-*
+          path: results
+          merge-multiple: true
+      - run: |
+          for budget in 5 10; do
+            folder="results/${budget}s"
+            python3 tools/score_paired.py "$folder/korf50" --corpus korf50.txt --modes baseline seven > "$folder/korf50-summary.md"
+            python3 tools/score_stress.py "$folder/stress30" --count 30 --modes baseline seven > "$folder/stress30-summary.md"
+            python3 tools/score_quality.py "$folder/korf50" --corpus korf50.txt --budget "$budget" --modes baseline seven --json "$folder/quality.json" > "$folder/quality.md"
+            echo "## ${budget}s" >> "$GITHUB_STEP_SUMMARY"
+            cat "$folder/korf50-summary.md" "$folder/stress30-summary.md" "$folder/quality.md" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: seven-7656-results
+          path: results/

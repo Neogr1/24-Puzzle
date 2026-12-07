@@ -76,6 +76,7 @@ public:
     }
     bool same_encoding(const ComponentCodec& other)const{return sealed&&other.sealed&&count==other.count&&width==other.width&&data==other.data&&overflow==other.overflow;}
     size_t bytes()const{return data.capacity()+overflow.capacity()*sizeof(uint64_t);}
+    unsigned bits()const{return width;}
     size_t escapes()const{return overflow.size();}
 };
 }

@@ -29,6 +29,10 @@ static void test(){
         }
         if(checks!=entries(k)*(25-k))throw std::logic_error("test query coverage");
         auto sig=ZeroAware::signature(group),fp=fingerprint(base);std::ostringstream out(std::ios::binary);codec.write(out,sig,fp);std::istringstream in(out.str(),std::ios::binary);auto restored=ComponentCodec::read(in,sig,fp,idx.slots());if(!codec.same_encoding(restored))throw std::logic_error("stream archive mismatch");
+        auto path=std::filesystem::temp_directory_path()/("p24-component-test-"+std::to_string(k)+".bin");
+        {std::ofstream file(path,std::ios::binary);codec.write(file,sig,fp);}
+        auto runtime=ComponentSupplement::load(path,base,group,std::make_shared<ComponentRank>(k));std::filesystem::remove(path);
+        for(uint32_t r=0;r<base.size();++r){U64 id=component_unrank(r,k);uint32_t occ=0;for(int j=0;j<k;++j)occ|=1u<<((id>>(5*j))&31);for(int z=0;z<25;++z)if(!(occ&(1u<<z))&&runtime.lookup(r,id,z,base[r])!=original.lookup(r,z,base[r]))throw std::logic_error("runtime archive mismatch");}
         std::cout<<"PASS tiles="<<k<<" exact_queries="<<checks<<'\n';
     }
 }

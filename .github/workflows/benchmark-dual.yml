@@ -1,0 +1,37 @@
+name: Dual PDB lower-bound audit
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/benchmark-dual.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+      - run: |
+          mkdir -p results
+          bash tools/capture_benchmark_env.sh > results/environment.txt
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          for suite in korf50 own_uniform100; do
+            /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "results/$suite.time" taskset -c "$cpu" ./build/puzzle24 dual-audit --pdb 6666 --zero-aware --zero-direct --packed-pdb --fast-lines --steps 12 --corpus "benchmarks/$suite.txt" > "results/$suite.csv" 2> "results/$suite.validation"
+          done
+          python3 -c 'import csv; from pathlib import Path; from statistics import mean; expected={"korf50":50,"own_uniform100":100}; [(lambda r: (len(r)==expected[p.stem] or (_ for _ in ()).throw(ValueError("coverage")), print(p.name,len(r),sum(int(x["gain"])>0 for x in r),mean(int(x["gain"]) for x in r),max(int(x["gain"]) for x in r))))(list(csv.DictReader(p.open()))) for p in Path("results").glob("*.csv")]' | tee results/summary.txt
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: dual-pdb-audit
+          path: results/

@@ -1,0 +1,3 @@
+cohort,states,improved,gain_sum,max_gain,bound_violations
+exact_bfs_depth12,42272,98,196,2,0
+walk160_upper_bound,1000,63,140,4,0

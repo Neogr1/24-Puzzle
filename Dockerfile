@@ -3,6 +3,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends g++ make cmake 
 WORKDIR /app
 COPY CMakeLists.txt .
 COPY src/ src/
+COPY tests/ tests/
 RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
 RUN ./build/puzzle24 generate --pdb 55554
 

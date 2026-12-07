@@ -1,0 +1,4 @@
+test,checks,errors,wall_seconds,peak_rss_kib
+packed_visited,2400024,0,0.03,4160
+archive_roundtrip,300009,0,0.03,4160
+malformed_rejection,15,0,0.03,4160

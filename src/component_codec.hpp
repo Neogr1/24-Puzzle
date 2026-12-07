@@ -5,6 +5,9 @@
 #include <cstdint>
 #include <stdexcept>
 #include <vector>
+#include <istream>
+#include <ostream>
+#include <cstdio>
 namespace p24 {
 // Invert the existing mixed-radix lexicographic rank, including unsigned ranks.
 inline uint64_t component_unrank(uint32_t rank,int k){
@@ -47,6 +50,31 @@ public:
         if(it==overflow.end()||(*it>>8)!=s)throw std::logic_error("missing escape");
         return unsigned(*it&255);
     }
+    // Versioned little-endian archive. External SHA-256 protects integrity.
+    void write(std::ostream& out,uint64_t signature,uint64_t base_fingerprint)const{
+        if(!sealed)throw std::logic_error("codec not sealed");
+        auto word=[&](uint64_t v){for(int i=0;i<8;++i)out.put(char(v>>(8*i)));};
+        word(0x31434d4f43343250ULL);word(signature);word(base_fingerprint);word(count);word(width);word(overflow.size());
+        out.write(reinterpret_cast<const char*>(data.data()),data.size());for(auto e:overflow)word(e);
+        if(!out)throw std::runtime_error("component archive write failed");
+    }
+    static ComponentCodec read(std::istream& in,uint64_t signature,uint64_t base_fingerprint,uint64_t slots){
+        auto word=[&](){uint64_t v=0;for(int i=0;i<8;++i){int c=in.get();if(c==EOF)throw std::runtime_error("truncated component archive");v|=uint64_t(c)<<(8*i);}return v;};
+        if(word()!=0x31434d4f43343250ULL||word()!=signature||word()!=base_fingerprint||word()!=slots)throw std::runtime_error("component archive header mismatch");
+        uint64_t w=word(),n=word();if(w<2||w>4||n>slots||slots>(UINT64_MAX>>8))throw std::runtime_error("component archive dimensions");
+        ComponentCodec c(slots,unsigned(w));
+        if(!in.read(reinterpret_cast<char*>(c.data.data()),c.data.size()))throw std::runtime_error("truncated component payload");
+        c.overflow.reserve(n);for(uint64_t i=0;i<n;++i){uint64_t e=word(),s=e>>8;unsigned v=e&255;
+            if(s>=slots||v<c.escape||v>127||c.code(s)!=c.escape||(!c.overflow.empty()&&(c.overflow.back()>>8)>=s))throw std::runtime_error("invalid component escape");
+            c.overflow.push_back(e);
+        }
+        if(in.peek()!=EOF)throw std::runtime_error("trailing component payload");
+        if(in.bad())throw std::runtime_error("component archive read failed");
+        uint64_t escapes=0;for(uint64_t s=0;s<slots;++s)escapes+=c.code(s)==c.escape;
+        if(escapes!=n)throw std::runtime_error("missing component escapes");
+        c.sealed=true;return c;
+    }
+    bool same_encoding(const ComponentCodec& other)const{return sealed&&other.sealed&&count==other.count&&width==other.width&&data==other.data&&overflow==other.overflow;}
     size_t bytes()const{return data.capacity()+overflow.capacity()*sizeof(uint64_t);}
     size_t escapes()const{return overflow.size();}
 };

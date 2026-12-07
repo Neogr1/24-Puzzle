@@ -1,0 +1,83 @@
+name: Seven tile exact compressed component generation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/generate-seven-component.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev time
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --target component_archive_test component_generate -j2
+      - run: |
+          mkdir -p results
+          bash tools/capture_benchmark_env.sh > results/environment.txt
+          /usr/bin/time -v ctest --test-dir build -R 'component_(archive|stream)_test' --output-on-failure -V > results/preflight.log 2>&1
+          cat results/preflight.log >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: seven-component-preflight
+          path: results/
+  generate:
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47668838239'
+          name: seven-tile-pilot
+          path: reference
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev time
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --target component_generate -j2
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          bash tools/capture_benchmark_env.sh > results/environment.txt
+          free -m > results/memory.txt
+          df -h . > results/disk.txt
+          avail=$(awk '/MemAvailable/{print $2}' /proc/meminfo)
+          disk=$(df -Pk . | tail -1 | awk '{print $4}')
+          if [ "$avail" -lt 10485760 ] || [ "$disk" -lt 8388608 ]; then
+            echo "SKIPPED: need 10 GiB available RAM and 8 GiB disk" | tee results/status.txt
+            exit 0
+          fi
+          ref=$(find reference -name raw.sha -print -quit)
+          test -n "$ref"
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          test -n "$cpu"
+          /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o results/generate.time taskset -c "$cpu" ./build/component_generate --generate 7665 0 generated 2>&1 | tee results/generate.log
+          file=generated/7665/0_1_2_5_6_7_10.bin
+          test "$(stat -c %s "$file")" = 2422728000
+          sha256sum "$file" | cut -d' ' -f1 > results/base.sha
+          cmp "$ref" results/base.sha
+          sha256sum "$file.component" | cut -d' ' -f1 > results/component.sha
+          gzip -1 -c "$file.component" > "$file.component.gz"
+          gzip -t "$file.component.gz"
+          gzip -dc "$file.component.gz" | sha256sum | cut -d' ' -f1 > results/decoded.sha
+          cmp results/component.sha results/decoded.sha
+          stat -c 'component_raw_bytes=%s' "$file.component" > results/archive.txt
+          stat -c 'component_gzip_bytes=%s' "$file.component.gz" >> results/archive.txt
+          echo "COMPLETE: exact component archive, original base digest matched" > results/status.txt
+          cat results/status.txt results/generate.time results/archive.txt >> "$GITHUB_STEP_SUMMARY"
+          rm "$file" "$file.component"
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: seven-component-logs
+          path: results/
+      - uses: actions/upload-artifact@v7.0.2
+        if: success()
+        with:
+          name: seven-component-group0
+          path: generated/7665/*.component.gz
+          if-no-files-found: ignore

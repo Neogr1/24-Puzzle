@@ -14,6 +14,7 @@
 
 ## Data and research
 
+- Component-ranked PDB compression: [English](research/component-rank.en.md) | [한국어](research/component-rank.ko.md).
 - Dual PDB: [English](research/dual-pdb.en.md) | [한국어](research/dual-pdb.ko.md).
 - Own exact-distance labels: [English](research/own-exact.en.md) | [한국어](research/own-exact.ko.md).
 

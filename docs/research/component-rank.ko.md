@@ -1,0 +1,11 @@
+# 연결요소 순위 기반 Zero-Aware 압축 pilot
+
+[English](component-rank.en.md) | [목차](../README.md)
+
+2026-12-07, 기준 main af25db013e2027711b07388a402ac3ae499779ec57a54e3a6e992692f2c86997. 기존 31-bit rank + 25-bit mask + 8-bit distance 레코드를 단순 확장하면 7타일에서는 65bit가 필요하고 sparse override 메모리도 문제가 된다. 새 방식은 점유 집합의 colex combinadic rank와 타일 배열의 Lehmer rank를 분리한다. 동일 점유 집합의 연결요소 metadata를 공유하고, 연결요소가 하나인 경우 supplement 없이 base를 사용한다. 분리된 집합의 각 component에 대해 slot = (layout component prefix + blank component ordinal) * k! + tile permutation rank. 64-bit slot 연산, mask/rank를 payload에 저장하지 않는다. (exact-base)/2의 4bit 저장을 시험하며 15는 정확 overflow escape로 예약한다. 현재 escape 영속 테이블과 archive 변환기는 미구현이며 escape decode는 예외로 실패한다. 기존 파일 형식/기본 솔버 변경 없음.
+
+[전수 layout 계수 CSV](../../benchmarks/component_rank_layouts.csv): 6타일 177100 layouts 중 65920 분리, 100958400 slots, 50479200 bytes nibble payload (48.14 MiB), 공유 metadata 5668132 bytes. 7타일 480700 중 259624 분리, 추상 상태 4066655040, 2952432000 slots, 1476216000 bytes nibble payload (1.375 GiB), metadata 15383332 bytes. 이 수치는 정확한 슬롯 수에 따른 계산이며 실제 6/7타일 payload를 할당하거나 생성한 값이 아니다. 7타일 3bit/2bit 이론 payload는 1107162000/738108000 bytes + escape/metadata; 폭을 낮추면 escape 증가 가능. 7타일 기본 테이블까지 포함하면 4bit 방식은 현재 전체 솔버 2GiB 목표에 부적합할 가능성이 높다. 6타일 supplement 압축이 공간 확보를 위한 첫 실용 후보다.
+
+직접 실행: /mnt/data/component-rd/component_rank_test, stdout stats.csv, stderr test.log, 종료 코드 0. GCC 14.2.0, C++20 -O3 -Wall -Wextra -Werror, AMD EPYC 9V74, Linux 6.18.64, 단일 프로세스, affinity 미고정, 독립 3타일 0-1 BFS 및 metadata 구축 포함 wall 0.12s, peak RSS 17824 KiB. 명시적 빈칸 추상 거리 303600개 전수 roundtrip 일치, 분리 component slot 1344개 전체 커버리지, 1448개 base보다 강한 명시 빈칸 조회, 최대 residual 2, 실제 escape 0(고거리 synthetic escape 인코딩 별도 검사). 7타일 100000개 랜덤 순열/빈칸 샘플 중 54036개 분리 조회, 최대 slot 2952398745, 범위 오류 0. 이는 7타일 정확 거리 검증은 아니다.
+
+재현: `g++ -std=c++20 -O3 -Wall -Wextra -Werror -Isrc tests/component_rank_test.cpp -o /tmp/component_rank_test && /usr/bin/time -v /tmp/component_rank_test`. CTest 등록. 통합 빌드 확인 대기. 후속: 기존 6666 archive(47648344624)를 재사용해 정확 residual/2의 분포와 2/3/4bit escape 비용 측정, 6타일 single group 변환 및 원본 전수 또는 chunk 검증, 실제 조회 microbench 및 RSS. 7타일 base artifact 15997104604 보존, 전체 7타일 Zero-Aware 생성은 메모리 및 checkpoint 설계 완료 전 보류. 신규 default 채택 및 paired search 미수행.

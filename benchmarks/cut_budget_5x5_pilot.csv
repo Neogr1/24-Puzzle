@@ -1,0 +1,4 @@
+cohort,n,base_mean,axis_mean,cover_mean,integer_mean,selected_mean,axis_gain_cases,cover_gain_cases,integer_gain_cases,selected_gain_cases,integer_cutoffs,violations,seconds
+exact12,42272,10.8057,10.8057,10.8057,10.8057,10.8057,0,0,0,0,0,0,0.10099
+uniform1000,1000,79.335,79.335,79.335,79.335,79.335,0,0,0,0,0,0,0.00859262
+korf50,50,78.74,78.74,78.74,78.74,78.74,0,0,0,0,0,0,0.00034651

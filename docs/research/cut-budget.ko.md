@@ -15,3 +15,9 @@
 직접 실행 /mnt/data/cut-rd/cut_budget.cpp, results.csv, test.log; GCC 14.2.0, AMD EPYC 9V74, Linux 6.18.64 x86_64, C++20 -O3 -Wall -Wextra -Werror, 단일 프로세스 affinity 미고정. 벽시계 0.40s, RSS 26024KiB, 종료 0, 테이블 생성 0.0564s 및 전체 상태 하한 평가 0.2510s. 재현: g++ -std=c++20 -O3 -Wall -Wextra -Werror tests/cut_budget_pilot.cpp -o /tmp/cut_budget && /usr/bin/time -v /tmp/cut_budget. CTest 등록. 통합 CI 대기.
 
 다음: 실제 5×5 3타일 PDB로 8 경계 중 singleton/axis/selected pairs/full mask의 subset 선택과 강도·비용 측정. 255개 mask 전체를 6666 규모로 생성하지 말 것. 8변수 integer closure 대신 안전한 disjoint/cover lower bound 또는 작고 제한된 정확 풀이 사용. 동일 PDB 예산 및 실제 paired search에서 이득 확인 전 기본 추천 변경 금지.
+
+## 5×5 세 타일 확장: 음성 결과 (2026-12-07)
+
+[소스](../../tests/cut_budget_5x5_pilot.cpp), [CSV](../../benchmarks/cut_budget_5x5_pilot.csv). 기존 6666을 8개 3타일 그룹으로 분할, 8 singleton + 6 adjacent same-axis pair + 16 cross-axis pair + 2 axes + full=33 masks. 그래프 공유, explicit blank 0-1 BFS 264개 (각 303600 유효 상태), dense bytes 103125000. 기준은 같은 3타일 full-cost additive 및 LC max, 6666 기준이 아님. 300개 parity-corrected uniform 학습 입력에서 greedy disjoint marginal mask 선택(추가 선택 0), 분리된 후속 1000개 무작위(최적 미상), depth12 BFS 42272개, Korf50 50개 검사. Axis/disjoint/integer/selected 모두 기준보다 강화된 상태 0; 정확 참조 위반 0, bounded integer cutoff 0. 평균 하한 10.8057/79.335/78.74. Dual 또는 4~6타일 구성은 이번에 검증하지 않음. 3타일 구성 실용화 보류, 더 큰 또는 교차 그룹의 실제 추가 정보 이득 검토 후 진행.
+
+로컬 /mnt/data/cut5-rd/pilot.cpp, results.csv, test.log, exit 0, GCC 14.2.0 C++20 -O3 -Wall -Wextra -Werror, AMD EPYC 9V74 Linux 6.18.64, 단일 CPU 프로세스(affinity 미고정), wall 1.44s, peak RSS 126196KiB, 생성 1.31034s. 재현: g++ -std=c++20 -O3 -Wall -Wextra -Werror tests/cut_budget_5x5_pilot.cpp -o /tmp/cut5; awk '!/^#/ && NF { $1=""; print }' benchmarks/korf50.txt > /tmp/korf5.txt; /usr/bin/time -v /tmp/cut5 /tmp/korf5.txt. 선택적 파일 인자는 distance + 25 tiles 형식. CTest에는 추가하지 않음(독립 연구 실행). 로컬 clone DNS 실패, connector로 커밋.

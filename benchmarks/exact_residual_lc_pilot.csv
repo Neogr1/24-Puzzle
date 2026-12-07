@@ -1,0 +1,3 @@
+split,mode,n,mae,rmse,bias,overestimates,hard60_n,hard60_mae,sibling_pairs,sibling_correct,sibling_wrong,sibling_ties
+validation,LC,964,4.9751037344,6.9765463641,-4.9751037344,0,86,11.1162790698,187,0,0,187
+validation,LC_ridge,964,3.4067350759,4.1815559220,0.8217021913,611,86,4.7934682309,187,80,69,38

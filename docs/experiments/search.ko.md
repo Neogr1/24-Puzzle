@@ -216,3 +216,7 @@ GitHub Actions [실험 #47542921916](https://github.com/Neogr1/24-Puzzle/actions
 | 평균 확장 노드 | 1,749,281 | 1,482,613 |
 
 [실험 Artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47542921916/artifacts/15941944100)
+
+## Portfolio epoch restart pilot (2026-12-08)
+
+8M의 5s 개선/10s 악화가 기록 한도에만 결합된 arm/weight/이동 순서 전환 때문인지 검증. 새 opt-in --portfolio-epoch-ms 2500은 incumbent 확보 후 마지막 해 개선 또는 certified lower 증가(혹은 새 workspace) 이후 2500ms 정체, control deadline 도달, 남은 시간≥control interval 및 epoch/2일 때 fresh root restart. incumbent/lower 유지, 기존 capped arm 전환 재사용, 별도 epoch_restarts CSV, 다른 restart/refinement 옵션과 병용 금지. 목표 최적성 보존은 기존 restart invariant에 의존; 실제 통합 검증 대기. 직접 정책 함수 C++20 GCC14.2 -O3 -Wall -Wextra -Werror AMD EPYC 9V74 Linux6.18.64, 1,939,248 입력 조합 및 시뮬레이션 2회 재시작 통과(0.00s, 1536KiB, exit0), /mnt/data/epoch-rd/test.log. 이는 전체 검색 검증 아님. 최초 컴파일은 misleading-indentation 경고로 실패, 줄바꿈 수정 후 통과. [새 workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-portfolio-epoch.yml): baseline direct5M, gated5/6/7/8M, gated8M+epoch, 5/10s Korf50 및 Stress30 960회, 동일 입력/시간, 교대 순서, RSS/P95/재시작/경로 검사. 신규 후보 미채택, 별도 fresh seed/repeated release 후 결정.

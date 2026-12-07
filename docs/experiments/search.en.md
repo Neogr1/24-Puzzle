@@ -216,3 +216,7 @@ GitHub Actions [run 47542921916](https://github.com/Neogr1/24-Puzzle/actions/run
 | Mean expansions | 1,749,281 | 1,482,613 |
 
 [Experiment artifact](https://github.com/Neogr1/24-Puzzle/actions/runs/47542921916/artifacts/15941944100)
+
+## Portfolio epoch restart pilot (2026-12-08)
+
+Test whether the 8M 5s gain / 10s regression relates to coupling of arm/weight/move-order changes to record capacity. Opt-in --portfolio-epoch-ms 2500 restarts from root after incumbent exists, 2500ms since last solution or certified-lower improvement (or workspace creation), at a control deadline, with remaining time≥control interval and epoch/2. Preserve incumbent/lower; reuse capped arm switch; separate epoch_restarts CSV; incompatible with other restart/refinement modes. Correctness relies on existing restart invariant; integration pending. Local C++20 GCC14.2 -O3 -Wall -Wextra -Werror AMD EPYC 9V74 Linux6.18.64, 1,939,248 policy combinations and sequence with two restarts pass (0.00s, 1536KiB, exit0), /mnt/data/epoch-rd/test.log. Not full search validation. Initial compile failed misleading-indentation warning, fixed line break. [Workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-portfolio-epoch.yml): direct5M, gated5/6/7/8M, gated8M+epoch, 5/10s Korf50 and Stress30, 960 searches, paired boards/budgets and counterbalanced order, RSS/P95/restarts/replay. Default unchanged; fresh seed and repeated release tests before adoption.

@@ -55,3 +55,7 @@ if(NOT MSVC)
 endif()
 add_test(NAME component_archive_test COMMAND component_archive_test)
 add_test(NAME component_stream_test COMMAND component_generate --test)
+
+add_executable(portfolio_epoch_test tests/portfolio_epoch_test.cpp)
+target_include_directories(portfolio_epoch_test PRIVATE src)
+add_test(NAME portfolio_epoch_test COMMAND portfolio_epoch_test)

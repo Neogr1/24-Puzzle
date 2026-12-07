@@ -14,6 +14,7 @@
 
 ## Data and research
 
+- Dual PDB: [English](research/dual-pdb.en.md) | [한국어](research/dual-pdb.ko.md).
 - Own exact-distance labels: [English](research/own-exact.en.md) | [한국어](research/own-exact.ko.md).
 
 - [Evaluation protocol](../benchmarks/PROTOCOL_V2.md), [corpus provenance](../benchmarks/CORPORA.md), [machine-readable results](../benchmarks/).

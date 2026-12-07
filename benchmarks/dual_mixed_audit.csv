@@ -1,0 +1,6 @@
+variant,states,directed_edges,violations,improved,mean_gain,max_gain,inconsistent_edges
+regular_zero,181440,483840,0,0,0.0,0,0
+dual_gated_base,181440,483840,0,6133,0.07668650793650794,6,3238
+dual_gated_zero,181440,483840,0,10433,0.1318452380952381,8,6156
+dual_mixed_cover,181440,483840,0,10433,0.1318452380952381,8,6156
+dual_ungated_base,181440,483840,830,10524,0.1302689594356261,6,4438

@@ -17,6 +17,7 @@
 | Dual PDB | eager 및 deferred 미채택 (lazy4 2.10% vs 1.87%, lazy_all 2.76%) | [연구 문서](docs/research/dual-pdb.ko.md), 비용 대비 이득 부족으로 보류; 기본 모델 유지 |
 | 7타일 Zero-Aware / 연결요소 압축 | 실제 6666 87531855 override 전수 변환 및 800만 조회 일치; 2bit 최적, 순수 codec 느림 | [연구 문서](docs/research/component-rank.ko.md), marked gate 기반 runtime 실험 paired 160회, 7타일 메모리 재검토 |
 | 학습 기반 잔차 | 연구 | 자체 정확 데이터에서 PDB 잔차 예측, 탐색 순서 전용; 누출 방지 평가 |
-| 방향별 비용 분할 및 양방향 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |
+| Cut-budget integer closure / Dual cut | 독립 8-puzzle 전수 실험 완료: +4145 / +11996 상태, 허용성 위반 0 | [연구 문서](docs/research/cut-budget.ko.md), 5×5 3타일 pilot 및 mask subset 비용 선택, scalar Dual 대비 paired 효과 확인; 기본 모델 유지 |
+| 양방향 탐색 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

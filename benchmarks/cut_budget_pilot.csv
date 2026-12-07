@@ -1,0 +1,7 @@
+mode,states,improved,sum_h,mean_h,max_gain,bound_violations,directed_edges,consistency_violations
+regular_lc,181440,0,3589642,19.7842,0,0,483840,0
+axis_budget,181440,715,3591074,19.7921,4,0,483840,0
+cut_disjoint,181440,1230,3592104,19.7978,4,0,483840,0
+cut_integer,181440,4145,3597934,19.8299,4,0,483840,0
+dual_scalar,181440,5812,3601842,19.8514,6,0,483840,3966
+dual_cut_integer,181440,11996,3614220,19.9196,6,0,483840,3888

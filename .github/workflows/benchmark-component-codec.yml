@@ -1,0 +1,41 @@
+name: Component codec actual 6666 archive audit
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/benchmark-component-codec.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0,1,2,3]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --target component_codec_test component_archive_audit -j2 && ctest --test-dir build -R component_codec_test --output-on-failure
+      - run: |
+          mkdir -p results
+          g=${{ matrix.group }}
+          bash tools/capture_benchmark_env.sh > "results/environment_$g.txt"
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          test -n "$cpu"
+          /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "results/group_$g.time" taskset -c "$cpu" ./build/component_archive_audit db "$g" 1000000 > "results/group_$g.csv" 2> "results/group_$g.log"
+          cat "results/group_$g.log" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: component-codec-${{ matrix.group }}
+          path: results/

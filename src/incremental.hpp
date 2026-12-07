@@ -20,6 +20,8 @@ class IncrementalHeuristic {
     };
     bool symmetry,lazy_partitions,fast_lines,dynamic_partitions;
     const DynamicCover* cover;
+    const Heuristic* mixed_source;
+    int mixed_value=0;
     LineCodes line_codes;
     int md_sum=0, conflict_sum=0;
     std::array<int,10> conflicts{};
@@ -32,11 +34,12 @@ class IncrementalHeuristic {
     }
     void refresh(const Board& b,int axis,int line){int i=5*axis+line;int v=conflict(b,axis,line);conflict_sum+=v-conflicts[i];conflicts[i]=v;}
 public:
-    explicit IncrementalHeuristic(const Heuristic& h):symmetry(h.symmetry),lazy_partitions(h.lazy_partitions),fast_lines(h.fast_lines),dynamic_partitions(h.dynamic_partitions),cover(&h.dynamic_cover){patterns.reserve(h.pdbs.size());for(const auto& p:h.pdbs)patterns.emplace_back(p,dynamic_partitions);}
+    explicit IncrementalHeuristic(const Heuristic& h):symmetry(h.symmetry),lazy_partitions(h.lazy_partitions),fast_lines(h.fast_lines),dynamic_partitions(h.dynamic_partitions),cover(&h.dynamic_cover),mixed_source(h.dual_mixed?&h:nullptr){if(mixed_source)return;patterns.reserve(h.pdbs.size());for(const auto& p:h.pdbs)patterns.emplace_back(p,dynamic_partitions);}
     void reset(const Board& b){
         md_sum=manhattan(b);conflict_sum=0;conflicts.fill(0);
         if(fast_lines){line_codes.reset(b);conflict_sum=line_codes.value();}
         else for(int a=0;a<2;++a)for(int l=0;l<5;++l)refresh(b,a,l);
+        if(mixed_source){mixed_value=mixed_source->dual_mixed_bound(b);return;}
         int z=blank(b);
         for(auto& p:patterns){p.ids={};p.sums={};p.md_values={};for(int pos=0;pos<N;++pos){int t=b[pos];if(t==BLANK)continue;p.ids[0][p.group[t]]|=U64(pos)<<p.shift[t];if(p.track_md)p.md_values[0][p.group[t]]+=md(t,pos);if(symmetry){int tt=transpose(t);p.ids[1][p.group[tt]]|=U64(transpose(pos))<<p.shift[tt];if(p.track_md)p.md_values[1][p.group[tt]]+=md(tt,transpose(pos));}}
             for(int s=0;s<(symmetry?2:1);++s)for(size_t g=0;g<p.pdb->groups.size();++g){p.values[s][g]=p.lookup(s,g,s?transpose(z):z);p.sums[s]+=p.values[s][g];}}
@@ -47,6 +50,7 @@ public:
         if(fast_lines){line_codes.move(tile,from,to);conflict_sum=line_codes.value();}
         else{refresh(b,0,from/5);if(from/5!=to/5)refresh(b,0,to/5);
         refresh(b,1,from%5);if(from%5!=to%5)refresh(b,1,to%5);}
+        if(mixed_source){mixed_value=mixed_source->dual_mixed_bound(b);return;}
         for(auto& p:patterns){p.move(0,tile,from,to);if(symmetry)p.move(1,transpose(tile),transpose(from),transpose(to));}
     }
     // A* siblings share the parent cache; compute a child without modifying it.
@@ -59,6 +63,7 @@ public:
             v+=delta(0,from/5);if(from/5!=to/5)v+=delta(0,to/5);
             v+=delta(1,from%5);if(from%5!=to%5)v+=delta(1,to%5);
         }
+        if(mixed_source)return std::max(v,mixed_source->dual_mixed_bound(b));
         if(dynamic_partitions){
             DynamicCover::Values values{};size_t offset=0;
             for(const auto& p:patterns)for(int s=0;s<2;++s){
@@ -83,6 +88,7 @@ public:
     }
     int value() const {
         int v=md_sum+conflict_sum;
+        if(mixed_source)return std::max(v,mixed_value);
         if(dynamic_partitions){
             DynamicCover::Values values{};size_t offset=0;
             for(const auto& p:patterns)for(int s=0;s<2;++s)for(int g=0;g<4;++g)

@@ -1,0 +1,3 @@
+cohort,states,gated_improved,gated_gain_sum,gated_max_gain,correction_improved,correction_gain_sum,correction_max_gain,mixed_improved,mixed_gain_sum,mixed_max_gain,bound_violations
+exact_bfs_depth12,42272,98,196,2,0,0,0,0,0,0,0
+walk160_upper_bound,10000,892,1968,6,0,0,0,764,1554,4,0

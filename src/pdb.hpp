@@ -4,6 +4,7 @@
 #include "rank_six.hpp"
 #include "zero_aware.hpp"
 #include "dynamic_cover.hpp"
+#include "dual_pdb.hpp"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -70,6 +71,8 @@ struct Heuristic {
     std::vector<Pdb> pdbs;
     bool symmetry=true,lazy_partitions=false,fast_lines=false,dynamic_partitions=false;
     DynamicCover dynamic_cover;
+    bool dual_mixed=false;
+    std::vector<DualPartition> dual_partitions;
     void configure_dynamic(){
         if(!dynamic_partitions)return;
         if(!symmetry||pdbs.empty()||pdbs.size()>2)throw std::invalid_argument("dynamic partitions require symmetry and one or two six-tile partitions");
@@ -82,8 +85,32 @@ struct Heuristic {
         }
         dynamic_cover.build(masks);
     }
+    void configure_dual(){
+        if(dynamic_partitions||pdbs.size()!=1||!pdbs[0].zero_mode||pdbs[0].groups.size()!=4)
+            throw std::invalid_argument("dual mixed requires one zero-aware four-group partition and no dynamic partitions");
+        dual_partitions.clear();const auto& p=pdbs[0];dual_partitions.emplace_back(p.groups);
+        dual_partitions[0].prepare_correction(p.groups,[&](size_t g,U64 id,int d,int z){return p.lookup(g,id,d,z);});
+    }
+    int dual_mixed_bound(const Board& b)const{
+        if(dual_partitions.size()!=1)throw std::logic_error("dual mixed not configured");
+        const auto& p=pdbs[0];std::array<std::vector<DualResidual>,2> reg,rev;
+        Board tr{};if(symmetry)for(int i=0;i<N;++i)tr[transpose(i)]=transpose(b[i]);
+        int n=symmetry?2:1;
+        for(int s=0;s<n;++s){
+            const Board& a=s?tr:b;Board pos{};for(int i=0;i<N;++i)pos[a[i]]=i;
+            auto original_mask=[&](uint32_t m){if(!s)return m;uint32_t result=0;while(m){int t=std::countr_zero(m);m&=m-1;result|=1u<<transpose(t);}return result;};
+            for(size_t g=0;g<p.groups.size();++g){
+                U64 id=0;int d=0;uint32_t mask=0;for(int t:p.groups[g]){id=(id<<5)|pos[t];d+=md(t,pos[t]);mask|=1u<<t;}
+                reg[s].push_back({original_mask(mask),p.lookup(g,id,d,pos[BLANK])-d});
+            }
+            rev[s]=dual_partitions[0].residuals(a,pos[BLANK],p.groups,[&](size_t g,U64 id,int d,int z){return p.lookup(g,id,d,z);});
+            for(auto& e:rev[s])e.tiles=original_mask(e.tiles);
+        }
+        int best=0;for(int i=0;i<n;++i)for(int j=0;j<n;++j)best=std::max(best,mixed_dual_residual(reg[i],rev[j]));
+        return manhattan(b)+best;
+    }
     int operator()(const Board& b)const{
-        int h=line_conflict(b);if(pdbs.empty())return h;
+        int h=line_conflict(b);if(dual_mixed)return std::max(h,dual_mixed_bound(b));if(pdbs.empty())return h;
         Board pos{},tr{};for(int i=0;i<N;i++){pos[b[i]]=i;tr[transpose(b[i])]=transpose(i);}
         if(dynamic_partitions){
             DynamicCover::Values values{};size_t index=0;

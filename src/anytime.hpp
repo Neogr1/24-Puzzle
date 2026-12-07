@@ -40,6 +40,9 @@ class AnytimeWorkspace {
     std::vector<uint32_t> slots;
     IncrementalHeuristic evaluator;
     std::vector<Record> records;
+    // Opt-in: one byte per record, only allocated for deferred dual evaluation.
+    int dual_lazy_window=-1;
+    std::vector<uint8_t> dual_checked;
     std::unordered_map<Key,uint32_t,Hash> best_g;
     Queue weighted_open, admissible_open;
     GroupedOpen grouped;
@@ -92,9 +95,10 @@ class AnytimeWorkspace {
             }
         }
     }
-    void add(Key key,uint32_t parent,uint32_t g,int h,uint8_t move,uint8_t z,RootPatternTracker::Packed tracked={}) {
+    void add(Key key,uint32_t parent,uint32_t g,int h,uint8_t move,uint8_t z,RootPatternTracker::Packed tracked={},bool checked=false) {
         uint32_t id=static_cast<uint32_t>(records.size());
         records.push_back({key,parent,g,static_cast<uint16_t>(h),move,true,z,tracked});
+        if(dual_lazy_window>=0)dual_checked.push_back(checked);
         if(compact){size_t hash=Hash{}(key),i=slot(key,hash);if(slots[i]!=NONE)close(decode(slots[i]));slots[i]=encode(id,hash);}
         else{if(bucket_lower){auto old=lookup(key);if(old!=NONE)close(old);}best_g[key]=id;}
         if(grouped_open)grouped.push(id,g,static_cast<uint16_t>(h));
@@ -114,8 +118,10 @@ class AnytimeWorkspace {
     }
 public:
     enum class Stop { goal, deadline, capacity, exhausted };
-    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false,const ReverseFrontier* reverse=nullptr,const RootPatternTracker* root_tracker=nullptr):
-        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),reverse_frontier(reverse),tracker(root_tracker),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),fingerprint_index(fingerprint),evaluator(h) {
+    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false,const ReverseFrontier* reverse=nullptr,const RootPatternTracker* root_tracker=nullptr,int lazy_window=-1):
+        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),reverse_frontier(reverse),tracker(root_tracker),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),fingerprint_index(fingerprint),evaluator(h),dual_lazy_window(lazy_window) {
+        if(dual_lazy_window>=0&&(!compact||!bucket_lower||!grouped_open||!fast_state||tracker||h.dual_mixed||h.dual_partitions.size()!=1))throw std::invalid_argument("invalid lazy dual workspace configuration");
+        if(dual_lazy_window>=0)dual_checked.reserve(std::min<size_t>(cap,1000000));
         if(fingerprint_index&&(!compact||cap>ID_MASK))throw std::invalid_argument("fingerprint index requires compact index and <=8388607 records");
         records.reserve(std::min<size_t>(cap,1000000));
         if(compact){size_t n=1;while(n<cap+cap/2+1)n*=2;slots.assign(n,NONE);}
@@ -128,7 +134,7 @@ public:
     // duplicate-table entry can cause re-expansion, not loss of a solution.
     // Return reclaimed record count; zero means caller can fall back to restart.
     size_t reclaim(int upper){
-        if(!compact||!bucket_lower||!grouped_open||potential_target>=0)
+        if(!compact||!bucket_lower||!grouped_open||potential_target>=0||dual_lazy_window>=0)
             throw std::logic_error("reclaim requires compact grouped weighted OPEN and lower buckets");
         const size_t old_size=records.size();
         constexpr uint32_t MARK=UINT32_MAX-1;
@@ -219,6 +225,23 @@ public:
             uint32_t id=open_top();
             Record r=records[id];
             if(r.g+r.h>=static_cast<uint32_t>(upper)){open_pop();close(id);continue;}
+            // Preserve cheap evaluation until an incumbent exists.  Window 0
+            // checks all expansion candidates; positive windows only near the bound.
+            if(dual_lazy_window>=0&&result.found&&!dual_checked[id]&&
+               (dual_lazy_window==0||uint64_t(upper)-r.g-r.h<=uint64_t(dual_lazy_window))){
+                dual_checked[id]=1;
+                ++result.dual_lazy_evaluated;
+                int strong=std::max<int>(r.h,heuristic.dual_mixed_bound(unpack(r.key)));
+                if(strong>r.h){
+                    ++result.dual_lazy_raised;
+                    // Remove the old priority and lower-bucket count before mutating h.
+                    // No duplicate queue entry is left behind for this live record.
+                    open_pop();close(id);records[id].h=static_cast<uint16_t>(strong);
+                    if(uint64_t(r.g)+strong>=uint64_t(upper)){++result.dual_lazy_pruned;continue;}
+                    records[id].open=true;grouped.push(id,r.g,static_cast<uint16_t>(strong));count_add(r.g+strong);
+                    ++result.dual_lazy_requeued;continue;
+                }
+            }
             // A reverse meeting gives only a feasible suffix. Keep this node
             // OPEN: unlike an exact perimeter, the suffix cannot justify pruning.
             if(reverse_frontier&&unsigned(r.h)<=reverse_frontier->depth_bound()){
@@ -274,7 +297,7 @@ public:
                     }
                     RootPatternTracker::Packed tracked=tracker?tracker->after(r.tracked,projections,tile,p,z):RootPatternTracker::Packed{};
                     if(tracker){++result.root_pattern_evaluated;int gain=RootPatternTracker::sum(tracked)-h;if(gain>0){++result.root_pattern_stronger;result.root_pattern_gain_sum+=gain;h+=gain;}}
-                    if(g+h<static_cast<uint32_t>(upper))add(k,id,g,h,m,uint8_t(p),tracked);
+                    if(g+h<static_cast<uint32_t>(upper))add(k,id,g,h,m,uint8_t(p),tracked,dual_lazy_window>=0&&fast_state&&old!=NONE&&dual_checked[old]);
                 }
                 std::swap(b[z],b[p]);
             }

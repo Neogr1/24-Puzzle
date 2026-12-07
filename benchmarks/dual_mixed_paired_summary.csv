@@ -1,0 +1,5 @@
+corpus,mode,cases,solved,exact,mean_length,mean_extra,worst_extra,mean_error_pct,p95_error_pct,mean_search_s,mean_expansions,peak_rss_mib,run,artifact
+korf50,baseline,50,50,15,102.82,2.04,6,1.99,4.35,9.869,8191484,969.621,47743213276,16027550622
+korf50,mixed,50,50,12,103.66,2.88,8,2.81,5.94,9.950,2831242,965.184,47743213276,16027550622
+stress30,baseline,30,30,,100.70,,,,,9.744,,,47743213276,16027550622
+stress30,mixed,30,30,,101.30,,,,,9.751,,,47743213276,16027550622

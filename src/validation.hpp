@@ -111,6 +111,46 @@ inline void validate(const Heuristic& h,int depth,int samples){
     Board b=goal();inc.reset(b);exact_lines.reset(b);int z=BLANK;for(int i=0;i<100000;++i){int p=neighbor(z,rng()%4);if(p<0)continue;int tile=b[p];std::swap(b[z],b[p]);if(exact_lines.after(tile,p,z)!=line_conflict(b)-manhattan(b))throw std::logic_error("random line code child mismatch");exact_lines.move(tile,p,z);if(exact_lines.value()!=line_conflict(b)-manhattan(b))throw std::logic_error("random line code mismatch");if(inc.after(b,tile,p,z)!=h(b))throw std::logic_error("incremental child mismatch");inc.move(b,tile,p,z);if(inc.value()!=h(b))throw std::logic_error("random incremental mismatch");z=p;}
     std::cout<<"PASS states="<<tested<<" edges="<<edges<<" random_attempts=100000\n";
 }
+// Known exact shallow boards, with valid seeded incumbents. In particular,
+ // force a strengthening/requeue at the root, and test lower-bound accounting
+ // after both an optimal and a two-move-longer incumbent.
+inline void validate_dual_lazy(const Heuristic& h,int window,int depth){
+    if(depth<1||depth>12||window<0)throw std::invalid_argument("dual lazy validation depth 1..12");
+    struct State{Board b;std::string path;};
+    std::vector<State> layer{{goal(),{}}};std::unordered_map<Key,int,Hash> seen{{pack(goal()),0}};
+    uint64_t evaluated=0,raised=0,pruned=0,requeued=0;size_t checked=0,gains=0;
+    auto verify=[&](const State& s,bool extra){
+        AnytimeWorkspace w(s.b,h,100000,true,true,0,nullptr,true,true,true,false,nullptr,nullptr,window);
+        Result r;r.found=true;r.path=s.path+(extra?"LR":"");
+        if(!replay(s.b,r.path))throw std::logic_error("lazy seeded incumbent replay");
+        const int d=int(s.path.size());int lb=w.lower(int(r.path.size()));
+        if(lb>d)throw std::logic_error("lazy initial lower");
+        auto end=Clock::now()+std::chrono::seconds(5);w.reweight(1.0);
+        while(w.lower(int(r.path.size()))<int(r.path.size())){
+            auto st=w.advance(end,r);
+            int v=w.lower(int(r.path.size()));
+            if(v<lb||v>d||!replay(s.b,r.path)||r.path.size()<size_t(d))throw std::logic_error("lazy frontier certificate");
+            lb=v;
+            if(st==AnytimeWorkspace::Stop::deadline||st==AnytimeWorkspace::Stop::capacity)throw std::logic_error("lazy validation incomplete");
+            if(st==AnytimeWorkspace::Stop::exhausted)break;
+        }
+        if(r.path.size()!=size_t(d)||w.lower(d)!=d||r.dual_lazy_raised!=r.dual_lazy_pruned+r.dual_lazy_requeued)throw std::logic_error("lazy exact distance or counters");
+        evaluated+=r.dual_lazy_evaluated;raised+=r.dual_lazy_raised;pruned+=r.dual_lazy_pruned;requeued+=r.dual_lazy_requeued;++checked;
+    };
+    for(int d=0;d<=depth;++d){
+        std::vector<State> next;int samples=0;
+        for(const auto& s:layer){
+            int cheap=h(s.b),strong=std::max(cheap,h.dual_mixed_bound(s.b));if(strong>d)throw std::logic_error("lazy bound inadmissible");
+            if(samples++<2)verify(s,true);
+            if(strong>cheap&&gains<16&&(window==0||d+2-cheap<=window)){verify(s,true);verify(s,false);++gains;}
+            if(d==depth)continue;
+            int z=blank(s.b);for(int m=0;m<4;++m){int p=neighbor(z,m);if(p<0)continue;Board c=s.b;std::swap(c[z],c[p]);if(seen.emplace(pack(c),d+1).second)next.push_back({c,std::string(1,LABEL[m^1])+s.path});}
+        }
+        layer.swap(next);
+    }
+    if(depth==12&&(!gains||!raised||!requeued))throw std::logic_error("lazy strengthening branch not exercised");
+    std::cout<<"PASS lazy exact states="<<seen.size()<<" searches="<<checked<<" gain_cases="<<gains<<" evaluated="<<evaluated<<" raised="<<raised<<" pruned="<<pruned<<" requeued="<<requeued<<'\n';
+}
 inline void heuristic_bench(const Heuristic& h,int count,uint64_t seed){
     if(count<1)throw std::invalid_argument("positive move count required");
     std::mt19937_64 rng(seed);std::vector<int> moves;moves.reserve(count);int z=BLANK;for(int i=0;i<count;++i){int p;do{p=neighbor(z,rng()%4);}while(p<0);moves.push_back(p);z=p;}

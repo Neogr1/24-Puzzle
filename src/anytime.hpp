@@ -2,6 +2,7 @@
 #include "incremental.hpp"
 #include "perimeter.hpp"
 #include "grouped_open.hpp"
+#include "residual_order.hpp"
 #include "reverse_frontier.hpp"
 #include "root_pattern_tracker.hpp"
 #include <chrono>
@@ -42,6 +43,7 @@ class AnytimeWorkspace {
     std::vector<Record> records;
     // Opt-in: one byte per record, only allocated for deferred dual evaluation.
     int dual_lazy_window=-1;
+    unsigned rank_stride=0;uint64_t rank_ticks=0;
     std::vector<uint8_t> dual_checked;
     std::unordered_map<Key,uint32_t,Hash> best_g;
     Queue weighted_open, admissible_open;
@@ -118,8 +120,9 @@ class AnytimeWorkspace {
     }
 public:
     enum class Stop { goal, deadline, capacity, exhausted };
-    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false,const ReverseFrontier* reverse=nullptr,const RootPatternTracker* root_tracker=nullptr,int lazy_window=-1):
-        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),reverse_frontier(reverse),tracker(root_tracker),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),fingerprint_index(fingerprint),evaluator(h),dual_lazy_window(lazy_window) {
+    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false,const ReverseFrontier* reverse=nullptr,const RootPatternTracker* root_tracker=nullptr,int lazy_window=-1,unsigned ranking_stride=0):
+        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),reverse_frontier(reverse),tracker(root_tracker),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),fingerprint_index(fingerprint),evaluator(h),dual_lazy_window(lazy_window),rank_stride(ranking_stride) {
+        if(rank_stride&&(!grouped_open||!bucket_lower||!compact||!fast_state||tracker||reverse_frontier||perimeter||lazy_window>=0||h.pdbs.size()!=1||!h.symmetry||!h.pdbs[0].zero_mode||h.dual_mixed||h.dynamic_partitions||h.pdbs[0].groups!=partition("6666")))throw std::invalid_argument("invalid residual ranking workspace");
         if(dual_lazy_window>=0&&(!compact||!bucket_lower||!grouped_open||!fast_state||tracker||h.dual_mixed||h.dual_partitions.size()!=1))throw std::invalid_argument("invalid lazy dual workspace configuration");
         if(dual_lazy_window>=0)dual_checked.reserve(std::min<size_t>(cap,1000000));
         if(fingerprint_index&&(!compact||cap>ID_MASK))throw std::invalid_argument("fingerprint index requires compact index and <=8388607 records");
@@ -134,7 +137,7 @@ public:
     // duplicate-table entry can cause re-expansion, not loss of a solution.
     // Return reclaimed record count; zero means caller can fall back to restart.
     size_t reclaim(int upper){
-        if(!compact||!bucket_lower||!grouped_open||potential_target>=0||dual_lazy_window>=0)
+        if(!compact||!bucket_lower||!grouped_open||potential_target>=0||dual_lazy_window>=0||rank_stride)
             throw std::logic_error("reclaim requires compact grouped weighted OPEN and lower buckets");
         const size_t old_size=records.size();
         constexpr uint32_t MARK=UINT32_MAX-1;
@@ -222,6 +225,17 @@ public:
             if(lower(upper)>=upper && result.found)return Stop::exhausted;
             clean_weighted();
             if(open_empty())return Stop::exhausted;
+            // Evaluate at most four live records, every stride-th candidate,
+            // after first solution. Swap only inside the same (g,h) bucket.
+            if(rank_stride&&result.found&&++rank_ticks%rank_stride==0){
+                ++result.rank_attempts;
+                bool changed=grouped.prefer(4,[&](uint32_t candidate){
+                    const auto& a=records[candidate];
+                    if(!live(candidate)||uint64_t(a.g)+a.h>=uint64_t(upper))return std::numeric_limits<double>::infinity();
+                    ++result.rank_evaluated;return residual_order_score(heuristic.pdbs[0],unpack(a.key),a.h);
+                });
+                result.rank_changed+=changed;
+            }
             uint32_t id=open_top();
             Record r=records[id];
             if(r.g+r.h>=static_cast<uint32_t>(upper)){open_pop();close(id);continue;}

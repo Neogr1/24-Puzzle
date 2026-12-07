@@ -66,3 +66,7 @@ target_link_libraries(exact_features PRIVATE ZLIB::ZLIB)
 if(NOT MSVC)
  target_compile_options(exact_features PRIVATE -O3 -Wall -Wextra)
 endif()
+
+add_executable(sampled_tie_test tests/sampled_tie_test.cpp)
+target_include_directories(sampled_tie_test PRIVATE src)
+add_test(NAME sampled_tie_test COMMAND sampled_tie_test)

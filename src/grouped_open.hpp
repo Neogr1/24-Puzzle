@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <unordered_map>
 #include <vector>
+#include "sampled_tie.hpp"
 
 namespace p24 {
 // All records with the same (g,h) have exactly the same weighted score.
@@ -34,6 +35,10 @@ public:
             heap.push_back({g+weight*h,g,h});
             std::push_heap(heap.begin(),heap.end());
         }
+    }
+    template<class Score> bool prefer(size_t n,Score score){
+        if(heap.empty())return false;
+        const auto& b=heap.front();return sampled_tie(ids.at(key(b.g,b.h)),n,score);
     }
     uint32_t top()const{
         const auto& b=heap.front();

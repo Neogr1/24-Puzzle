@@ -1,0 +1,5 @@
+cohort,mode,n,mean_length,mean_gap_upper_pct,peak_rss_mib,wins,ties,losses,restarts
+uniform40,baseline,40,105.25,10.6300,966.84375,0,40,0,369
+uniform40,gated8m,40,104.70,9.5792,699.4921875,10,29,1,211
+high_md40,baseline,40,117.80,13.0177,965.91796875,0,40,0,361
+high_md40,gated8m,40,116.70,11.6572,721.296875,15,25,0,213

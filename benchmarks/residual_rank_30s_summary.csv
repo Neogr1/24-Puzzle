@@ -1,0 +1,5 @@
+cohort,mode,n,mean_length,exact,mean_extra,worst_extra,wins,ties,losses,rank_evaluated,rank_changed
+korf50,baseline,50,102.54,21,1.76,6,0,50,0,0,0
+korf50,rank16,50,102.54,21,1.76,6,0,50,0,93271320,18010607
+stress30,baseline,30,100.4333333,,,,0,30,0,0,0
+stress30,rank16,30,100.50,,,,0,29,1,53256351,10264839

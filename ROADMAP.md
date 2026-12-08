@@ -12,7 +12,7 @@
 ## 현재 기준
 
 - 추천: Grouped OPEN 6666 Zero-Aware, 500만 레코드, Korf50 최신 paired 기준선 평균 1.8353%, P95 4.3478% (동일 모델의 재측정).
-- 30초 연구 추천: Grouped OPEN 6666 Gated 8M, DeepCubeA496 388/496 최적 길이(78.23%), 평균 초과 0.5040회, 최악 6, 평균 24.547초, RSS 722.586MiB. 별도 runner 비교이며 기존 Direct5M 372/496, 평균 초과 0.6371, 최악10 보존. [후보 평가 CSV](benchmarks/gated8m_quality_30s.csv). 과거 10초 345/496, 0.754회, 8.762초 보존. 동일 하드웨어 직접 비교 미완료. [30초 CSV](benchmarks/quality_30s_baseline.csv).
+- 30초 연구 추천: Grouped OPEN 6666 Gated 16M, DeepCubeA496 exact410/496(82.66%), certified144, mean extra0.395161, worst6, mean23.447s, RSS1030.813MiB. 동일 paired run에서 8M exact383, extra0.520161, certified107, restart1794→688. 646개 보드×2=1292개 replay/branch accounting 통과. [집계](benchmarks/capacity_full_branch_30s_summary.csv). 기존 별도 실행 8M 388/496(78.23%), extra0.504032 및 Direct5M 372/496은 역사적 결과로 보존. [8M CSV](benchmarks/gated8m_quality_30s.csv), [Direct CSV](benchmarks/quality_30s_baseline.csv). 실행 기본값 및 과거 시간 예산 추천 변경 없음.
 - 12+12/8+8+8 및 7665 base는 전체 품질 또는 자원 대비 이득 부족으로 미채택. 기존 7타일 파일 보존.
 
 ## 진행 중 및 다음 우선순위
@@ -35,8 +35,8 @@
 | Whitmore 상한 / 구성적 풀이 | 원문 접근 불가, OEIS 205 상한 확인. 독립 12후보 구성적 solver 평균182.205/200; Korf50/OwnUniform100 1519개 checkpoint 접미 개선0 | 비상용 후보만 보존; Whitmore 알고리즘 재현 아님, 205 보장 없음 |
 | 재시작 간 하한 공유 | 짧은 비역행 lookahead LC pilot: uniform10000 depth4 5136개 강화, exact12 42272 검증 통과 | 실제 6666 lookahead depth4 Korf50 81.50→82.82 (30/50 강화), uniform10000 5288 강화, 비용 21.5x. threshold proof LC 209088개 판정 일치, depth4 gap2 추가 조회 90.55% 절감. Bellman/threshold 총480회 replay 완료, Korf50 mean extra baseline1.60 vs backup2/4 1.64/1.68, look2/4 1.64/1.64. 추가 조회 비용 대비 해 품질 악화, 둘 다 미채택. 실제 threshold depth4 gap2 추가 조회 90.06% 절감, 시간7.24x 개선(전체 lookahead 대비) |
 | PDB+LC 비중첩 잔차 fusion | 8-puzzle 전수181440/483840 edges, 기존 max 대비9764개, dynamic cover 대비7286개 강화 | 실제 6666 uniform10000 기존 대비1943, dynamic 대비1233 강화, 평균81.9406→82.3398. 47 cover lookup/기존 증분 재사용 최적화, synthetic100000 동일값; 160회 완료: Korf50 mean extra 동일1.56, exact23→21, worst6→4, Stress30 100.367→100.167; 증분 비용+62.32%. 최대 부모 cover만 재검사하는 exact lazy 후보 synthetic317335 edges 일치, group 조회 callback 52.80% 감소; 분기율 포함 240회 비교 시작 |
-| 30초 레코드 한도 확대 | Gated8M→12/16M, 2GiB 목표 내 가설 | 240회 완료/replay 통과: Korf50 mean extra 1.56→1.36/1.36, exact23→24/25, worst6→4, 16M RSS1030MiB. 8M/16M 동결 전체 paired1292회 및 분기율 비교, 추천은 완료 전 유지 |
-| 실제 탐색 분기율 | opt-in --branch-stats, 합법/비역행/중복/하한/OPEN 신규·개선, incumbent 전후 구분 | 911 합성 회계 검증 통과; 전체 paired1292회 측정, 이후 동일 계측 기준 비교 |
+| 30초 레코드 한도 확대 | Gated8M→12/16M, 2GiB 목표 내 가설 | 240회 완료/replay 통과: Korf50 mean extra 1.56→1.36/1.36, exact23→24/25, worst6→4, 16M RSS1030MiB. 8M/16M 전체 paired1292회 완료: DeepCubeA496 exact383→410, extra0.5202→0.3952, restart1794→688, RSS722→1031MiB; 30초 연구 추천16M 채택 |
+| 실제 탐색 분기율 | opt-in --branch-stats, 합법/비역행/중복/하한/OPEN 신규·개선, incumbent 전후 구분 | 911 합성 및 전체 paired1292회 독립 회계 통과; DeepCubeA496 OPEN/expanded 1.64868→1.66420, expanded 감소7.44%, pre 동일2.34276. 분기율과 해 품질/총 확장 함께 비교 |
 | 양방향 탐색 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

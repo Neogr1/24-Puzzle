@@ -123,3 +123,11 @@ GitHub Actions [실험 #47541531730](https://github.com/Neogr1/24-Puzzle/actions
 
 Run 47958954518, artifact 16124285914 SHA-256 f959125783519e6f6a879833676c75e1df73bc115c67cc3f62a29bd9248952d4 verified. Independent replay 646/646, matched board IDs/reference against Direct 5M artifact16116904362 (also replayed). DeepCubeA496 exact388/496, certified107, mean extra0.5040323, P95 2, worst6, mean24.54735s, RSS722.58594MiB, restarts1846, W/T/L33/457/6. Korf50 exact23/50, extra1.52, worst6, mean29.47459s, RSS722.05859MiB, W/T/L8/39/3. OwnUniform100 mean length103.30, certified5, unknown optima, mean28.73702s, RSS705.57031MiB, W/T/L17/81/2. Separate runners; not controlled latency comparison.
 [CSV](../../benchmarks/gated8m_quality_30s.csv). 30초 연구 추천 갱신, 기존 사용자 실행 기본값과 과거 시간 예산 추천은 유지. 동일 조건에서 이전 paired 및 독립 결과와 방향 일치. 30초 목표 품질 미달, 추가 강화 우선.
+
+## Gated8M/16M 전체 paired 및 분기율 (2026-12-08)
+
+[Run 47991932737](https://github.com/Neogr1/24-Puzzle/actions/runs/47991932737), commit 22594904, [artifact 16139696564](https://github.com/Neogr1/24-Puzzle/actions/runs/47991932737/artifacts/16139696564), SHA-256 71c6ac82a21d2704817b058ee638dc8df11d8259b213243ca1dd668ce3976c38. [CSV](../../benchmarks/capacity_full_branch_30s_summary.csv).
+
+독립 Python 1292/1292 path replay, corpus별 동일 ID/board/reference, lower≤reference≤length (known), certificate flag, pre/post legal=inverse+duplicate+bound+fresh+better, expansion 합산 일치 모두 검증. 20개 shard, 단일 CPU, 30초 고정 및 동일 branch profile. DeepCubeA496 8M→16M exact383→410, certified107→144, extra0.520161→0.395161, P95 2→2, worst6→6, mean24.5531→23.4468s, peak RSS722.234→1030.813MiB, W/T/L36/454/6. Korf50 exact22→24, extra1.56→1.40, worst6→4. OwnUniform100 mean length103.24→102.92 (정확 최적해 미상), W/T/L13/84/3. 16M을 30초 연구 추천으로 갱신; 앱 기본값 및 역사적 단시간 추천 유지. 기존 별도 8M 결과는 덮어쓰지 않는다.
+
+DeepCubeA496 합법/생성/OPEN 삽입 분기율 3.25377/2.25377/1.64868→3.24739/2.24739/1.66420. 초기 해 전 삽입 분기율 양쪽2.34276, 초기 해 후1.64861→1.66413. 총 expansion9,936,705,928→9,197,744,266, restart1794→688. 삽입 분기율이 더 낮아야 항상 좋은 것은 아님: 보유 레코드 한도가 달라 탐색 상태 분포/재시작 횟수도 달라진다. 별도 계측 오버헤드 평가 미완료. 정확 최적성은 참조 길이/솔버 인증에 의존. 최종 품질 기준 미달.

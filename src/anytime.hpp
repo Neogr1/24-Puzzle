@@ -3,6 +3,7 @@
 #include "branch_stats.hpp"
 #include "search_record.hpp"
 #include "dense_index.hpp"
+#include "rank_keep.hpp"
 #include <type_traits>
 #include "perimeter.hpp"
 #include "grouped_open.hpp"
@@ -198,6 +199,50 @@ public:
         for(uint32_t id=0;id<records.size();++id){
             const auto& r=records[id];if(!r.open())continue;
             if(lookup(r.key())!=id)throw std::logic_error("reclaim lost live best-g");
+            grouped.push(id,r.g(),r.h());count_add(r.g()+r.h());
+        }
+        return old_size-kept;
+    }
+    // Packed-only capacity recovery: preserve the complete improving OPEN
+    // and every predecessor. Rank of a marked old ID is its exact new ID.
+    // The read-only marking phase can abort; once committing, finish atomically.
+    template<class TimePoint>
+    size_t reclaim_ranked(int upper,unsigned min_percent,TimePoint deadline){
+        if(!PackedRecords||!compact||!bucket_lower||!grouped_open||potential_target>=0||dual_lazy_window>=0||rank_stride||tracker||min_percent<1||min_percent>99)
+            throw std::logic_error("ranked reclaim requires standard packed workspace");
+        const size_t old_size=records.size();
+        RankKeep keep(old_size);
+        for(size_t i=old_size;i-->0;){
+            if((i&65535)==0&&std::chrono::steady_clock::now()>=deadline)return 0;
+            const auto& r=records[i];
+            if(r.open()&&uint64_t(r.g())+r.h()<uint64_t(upper))keep.mark(i);
+            if(keep.has(i)&&r.parent()!=NONE)keep.mark(r.parent());
+        }
+        const size_t kept=keep.seal();
+        if(old_size-kept<std::max<size_t>(1,old_size*min_percent/100)||std::chrono::steady_clock::now()>=deadline)return 0;
+        // Free the old OPEN before rebuilding to avoid holding two queues.
+        grouped=GroupedOpen{};grouped.reweight(weight);
+        uint32_t dest=0;
+        for(size_t i=0;i<old_size;++i){
+            if(!keep.has(i))continue;
+            auto r=records[i];
+            if(r.parent()!=NONE){auto p=keep.rank(r.parent());if(p>=dest)throw std::logic_error("broken rank parent");r.set_parent(p);}
+            r.set_open(r.open()&&uint64_t(r.g())+r.h()<uint64_t(upper));
+            records[dest++]=r;
+        }
+        if(dest!=kept)throw std::logic_error("rank keep count");
+        records.resize(dest);
+        std::fill(slots.begin(),slots.end(),NONE);
+        f_counts.clear();min_f=UINT32_MAX;
+        for(uint32_t id=0;id<records.size();++id){
+            const auto& r=records[id];
+            size_t hash=Hash{}(r.key()),i=slot(r.key(),hash);
+            uint32_t old=decode(slots[i]);
+            if(old==NONE||records[old].g()>r.g())slots[i]=encode(id,hash);
+        }
+        for(uint32_t id=0;id<records.size();++id){
+            const auto& r=records[id];if(!r.open())continue;
+            if(lookup(r.key())!=id)throw std::logic_error("rank reclaim lost live best-g");
             grouped.push(id,r.g(),r.h());count_add(r.g()+r.h());
         }
         return old_size-kept;

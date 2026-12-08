@@ -12,7 +12,7 @@
 ## 현재 기준
 
 - 추천: Grouped OPEN 6666 Zero-Aware, 500만 레코드, Korf50 최신 paired 기준선 평균 1.8353%, P95 4.3478% (동일 모델의 재측정).
-- 30초 연구 추천: Grouped OPEN 6666 Gated 16M, DeepCubeA496 exact410/496(82.66%), certified144, mean extra0.395161, worst6, mean23.447s, RSS1030.813MiB. 동일 paired run에서 8M exact383, extra0.520161, certified107, restart1794→688. 646개 보드×2=1292개 replay/branch accounting 통과. [집계](benchmarks/capacity_full_branch_30s_summary.csv). 기존 별도 실행 8M 388/496(78.23%), extra0.504032 및 Direct5M 372/496은 역사적 결과로 보존. [8M CSV](benchmarks/gated8m_quality_30s.csv), [Direct CSV](benchmarks/quality_30s_baseline.csv). 실행 기본값 및 과거 시간 예산 추천 변경 없음.
+- 30초 연구 추천: Grouped OPEN 6666 Packed 32M, DeepCubeA496 exact428/496(86.29%), certified181, mean extra0.306452, worst6, mean22.933s, RSS1432.984MiB. 동일 paired 16M exact411/496, extra0.391129, certified145, restart666→247, OPEN/exp1.66481→1.58671. 전체1292 replay 및 branch 회계 통과. [집계](benchmarks/packed32_full_30s_summary.csv). 이전 [16M/8M 결과](benchmarks/capacity_full_branch_30s_summary.csv) 및 실행 기본값/단시간 추천 보존.
 - 12+12/8+8+8 및 7665 base는 전체 품질 또는 자원 대비 이득 부족으로 미채택. 기존 7타일 파일 보존.
 
 ## 진행 중 및 다음 우선순위
@@ -38,8 +38,9 @@
 | 30초 레코드 한도 확대 | Gated8M→12/16M, 2GiB 목표 내 가설 | 240회 완료/replay 통과: Korf50 mean extra 1.56→1.36/1.36, exact23→24/25, worst6→4, 16M RSS1030MiB. 8M/16M 전체 paired1292회 완료: DeepCubeA496 exact383→410, extra0.5202→0.3952, restart1794→688, RSS722→1031MiB; 30초 연구 추천16M 채택 |
 | 실제 탐색 분기율 | opt-in --branch-stats, 합법/비역행/중복/하한/OPEN 신규·개선, incumbent 전후 구분 | 911 합성 및 전체 paired1292회 독립 회계 통과; DeepCubeA496 OPEN/expanded 1.64868→1.66420, expanded 감소7.44%, pre 동일2.34276. 분기율과 해 품질/총 확장 함께 비교 |
 | 20M/24M 용량 및 exact reserve | local 32B record fill 24M RSS1001440→751616KiB, checksum 일치 | opt-in --reserve-records, 16M baseline/reserve16M/20M/24M/reserve16M+lazy, 400회 완료: baseline/reserve16/20/24/lazy16 mean extra1.24/1.24/1.36/1.28/1.16, Stress30 lazy16 동률, 20/24M 악화; 별도 reserve 단독 채택 보류 |
-| 24B exact 탐색 레코드 | 기존32B 대비25% 축소, local 200만 field roundtrip / 9 reject 통과, 32M RSS1001600→751616KiB | opt-in packed workspace, 320회 완료: packed32M vs reserved16M exact25→28, mean extra1.36→1.16, restart103→43, RSS1431MiB, stress100.10→100.033. 16M vs packed32M 동결 full1292회 시작, 공식 추천16M 유지 |
-| Packed index | 25-bit exact ID + 7-bit fingerprint, optional nonpower-of-two slots; local synthetic 2M keys insert/hit/miss passed | 32M 동일 cap baseline/tagged/dense 240회 30s, replay/branch/RSS, 정확 Key 확인 유지 |
+| 24B exact 탐색 레코드 | 기존32B 대비25% 축소, local 200만 field roundtrip / 9 reject 통과, 32M RSS1001600→751616KiB | opt-in packed workspace, 320회 완료: packed32M vs reserved16M exact25→28, mean extra1.36→1.16, restart103→43, RSS1431MiB, stress100.10→100.033. full1292회 완료: exact411→428, extra0.3911→0.3065, restarts666→247, RSS1433MiB; 30초 연구 추천 packed32M 승격 |
+| Packed index | 25-bit exact ID + 7-bit fingerprint, optional nonpower-of-two slots; local synthetic 2M keys insert/hit/miss passed | 240회 완료: Korf50/Stress30 전부 해 길이 동률, tagged/dense expanded +6.46%/+6.10%, dense RSS1361MiB; dense 후속 후보 |
+| Packed rank 기반 frontier 회수 | 32M 합성 DAG 전수 mark 및 5,664,807 rank/parent 검증, remap 128MB→6MB | dense32M baseline vs 20/40% 회수, 240회 30s, 최소3s 남았을 때 시도, 기존 회수와 동일성 통합 검증 및 RSS gate |
 | 양방향 탐색 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

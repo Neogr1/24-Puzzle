@@ -15,8 +15,8 @@
 #include <functional>
 namespace p24 {
 using Clock=std::chrono::steady_clock;
-struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;uint64_t reclaimed=0,reclaims=0,restarts=0,reverse_expanded=0,meetings=0;double reverse_seconds=0;size_t reverse_records=0;uint64_t polish_expanded=0,polish_hits=0,polish_improvements=0;double polish_seconds=0;uint64_t root_pattern_expanded=0,root_pattern_hits=0,root_pattern_failure_hits=0,root_pattern_live_hits=0,root_pattern_live_writes=0,root_pattern_evaluated=0,root_pattern_stronger=0,root_pattern_gain_sum=0;int root_pattern_exact=0,root_pattern_gain=0,root_pattern_groups=0;double root_pattern_seconds=0;uint64_t dual_lazy_evaluated=0,dual_lazy_raised=0,dual_lazy_pruned=0,dual_lazy_requeued=0,epoch_restarts=0,rank_attempts=0,rank_evaluated=0,rank_changed=0,bound_backups=0,bound_cache_hits=0,bound_cache_writes=0,look_attempts=0,look_evals=0,look_proved=0,look_cache_prunes=0;bool branch_profile=false;std::array<BranchCounts,2> branches{};};
-struct Options {bool branch_stats=false,reserve_records=false,packed_records=false;unsigned packed_index=0;double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;bool grouped_open=false;bool fingerprint_index=false;bool reclaim_open=false;int dual_lazy_window=-1;int portfolio_epoch_ms=0;unsigned residual_rank_stride=0,restart_bound_window=0,threshold_look_depth=0;int root_pattern_percent=0,root_pairing=0;bool root_cache=false,root_live_cache=false;const Pdb* root_pdb=nullptr;int reverse_percent=0;int polish_percent=0;bool polish_ascending=false;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
+struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;uint64_t reclaimed=0,reclaims=0,restarts=0,reverse_expanded=0,meetings=0;double reverse_seconds=0;size_t reverse_records=0;uint64_t polish_expanded=0,polish_hits=0,polish_improvements=0;double polish_seconds=0;uint64_t root_pattern_expanded=0,root_pattern_hits=0,root_pattern_failure_hits=0,root_pattern_live_hits=0,root_pattern_live_writes=0,root_pattern_evaluated=0,root_pattern_stronger=0,root_pattern_gain_sum=0;int root_pattern_exact=0,root_pattern_gain=0,root_pattern_groups=0;double root_pattern_seconds=0;uint64_t dual_lazy_evaluated=0,dual_lazy_raised=0,dual_lazy_pruned=0,dual_lazy_requeued=0,epoch_restarts=0,rank_attempts=0,rank_evaluated=0,rank_changed=0,bound_backups=0,bound_cache_hits=0,bound_cache_writes=0,look_attempts=0,look_evals=0,look_proved=0,look_cache_prunes=0,reclaim_attempts=0;double reclaim_seconds=0;bool branch_profile=false;std::array<BranchCounts,2> branches{};};
+struct Options {bool branch_stats=false,reserve_records=false,packed_records=false;unsigned packed_index=0,packed_reclaim_percent=0;double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;bool grouped_open=false;bool fingerprint_index=false;bool reclaim_open=false;int dual_lazy_window=-1;int portfolio_epoch_ms=0;unsigned residual_rank_stride=0,restart_bound_window=0,threshold_look_depth=0;int root_pattern_percent=0,root_pairing=0;bool root_cache=false,root_live_cache=false;const Pdb* root_pdb=nullptr;int reverse_percent=0;int polish_percent=0;bool polish_ascending=false;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
 struct Node {Key key;uint32_t parent;uint16_t g,h;uint8_t move;};
 struct Item {double f;uint16_t h;uint32_t id;bool operator<(const Item& o)const{return f!=o.f?f>o.f:(h!=o.h?h>o.h:id<o.id);}};
 struct Phase {bool exhausted=false;int lower=0;};
@@ -160,6 +160,11 @@ template<bool PackedRecords=false> inline Result solve_impl(const Board& b,const
    if(capped){
     size_t freed=0;
     if(o.reclaim_open&&r.found&&!stalled&&Clock::now()<end)freed=workspace->reclaim(upper);
+    if(o.packed_reclaim_percent&&r.found&&status==Workspace::Stop::capacity&&search_end-Clock::now()>std::chrono::seconds(3)){
+     auto begin=Clock::now();++r.reclaim_attempts;
+     freed=workspace->reclaim_ranked(upper,o.packed_reclaim_percent,search_end-std::chrono::seconds(2));
+     r.reclaim_seconds+=std::chrono::duration<double>(Clock::now()-begin).count();
+    }
     if(freed){r.reclaimed+=freed;++r.reclaims;capped=false;}
     else{workspace.reset();++r.restarts;}
    }
@@ -248,6 +253,7 @@ template<bool PackedRecords=false> inline Result solve_impl(const Board& b,const
  r.seconds=std::chrono::duration<double>(Clock::now()-t).count();return r;
 }
 inline Result solve(const Board& b,const Heuristic& h,const Options& o){
+ if(o.packed_reclaim_percent&&(!o.packed_records||o.packed_reclaim_percent>99||o.reclaim_open))throw std::invalid_argument("ranked reclaim requires packed records and percent 1..99");
  if(o.packed_index&&(!o.packed_records||o.packed_index>2))throw std::invalid_argument("packed index requires packed records mode 1 or 2");
  if(o.packed_records){
   if(!o.adaptive||!o.anytime||o.weight!=0||o.focal||!o.compact||!o.fast_state||!o.bucket_lower||!o.grouped_open||!o.reserve_records||o.nodes>32000000||o.root_pattern_percent||o.fingerprint_index||o.dual_lazy_window>=0||o.reclaim_open||o.reverse_percent||o.perimeter_depth||o.potential_mode||o.residual_rank_stride||o.restart_bound_window||o.threshold_look_depth||o.refine||o.opportunistic||o.polish_percent||o.stitch||o.stall_restart||o.portfolio_epoch_ms)

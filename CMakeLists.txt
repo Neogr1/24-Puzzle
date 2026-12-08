@@ -203,3 +203,7 @@ if(NOT MSVC)
  target_compile_options(retired_workspace_test PRIVATE -O3 -Wall -Wextra)
 endif()
 add_test(NAME retired_workspace_test COMMAND retired_workspace_test)
+
+add_executable(portfolio_arm_test tests/portfolio_arm_test.cpp)
+target_include_directories(portfolio_arm_test PRIVATE src)
+add_test(NAME portfolio_arm_test COMMAND portfolio_arm_test)

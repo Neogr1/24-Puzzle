@@ -1,6 +1,7 @@
 #pragma once
 #include "incremental.hpp"
 #include "anytime.hpp"
+#include "portfolio_arm.hpp"
 #include "refinement.hpp"
 #include "bounded_polish.hpp"
 #include <memory>
@@ -15,8 +16,8 @@
 #include <functional>
 namespace p24 {
 using Clock=std::chrono::steady_clock;
-struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;uint64_t reclaimed=0,reclaims=0,restarts=0,reverse_expanded=0,meetings=0;double reverse_seconds=0;size_t reverse_records=0;uint64_t polish_expanded=0,polish_hits=0,polish_improvements=0;double polish_seconds=0;uint64_t root_pattern_expanded=0,root_pattern_hits=0,root_pattern_failure_hits=0,root_pattern_live_hits=0,root_pattern_live_writes=0,root_pattern_evaluated=0,root_pattern_stronger=0,root_pattern_gain_sum=0;int root_pattern_exact=0,root_pattern_gain=0,root_pattern_groups=0;double root_pattern_seconds=0;uint64_t dual_lazy_evaluated=0,dual_lazy_raised=0,dual_lazy_pruned=0,dual_lazy_requeued=0,epoch_restarts=0,rank_attempts=0,rank_evaluated=0,rank_changed=0,bound_backups=0,bound_cache_hits=0,bound_cache_writes=0,look_attempts=0,look_evals=0,look_proved=0,look_cache_prunes=0,reclaim_attempts=0,potential_intervals=0,potential_expanded=0,retired_hits=0,retired_writes=0,retired_replacements=0;double reclaim_seconds=0;bool branch_profile=false;std::array<BranchCounts,2> branches{};};
-struct Options {bool branch_stats=false,reserve_records=false,packed_records=false,packed_reclaim_single_pass=false;unsigned packed_index=0,packed_reclaim_percent=0,grouped_potential_mode=0,retired_g_bits=0;double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;bool grouped_open=false;bool fingerprint_index=false;bool reclaim_open=false;int dual_lazy_window=-1;int portfolio_epoch_ms=0;unsigned residual_rank_stride=0,residual_rank_model=0,restart_bound_window=0,threshold_look_depth=0;int root_pattern_percent=0,root_pairing=0;bool root_cache=false,root_live_cache=false;const Pdb* root_pdb=nullptr;int reverse_percent=0;int polish_percent=0;bool polish_ascending=false;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
+struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;uint64_t reclaimed=0,reclaims=0,restarts=0,reverse_expanded=0,meetings=0;double reverse_seconds=0;size_t reverse_records=0;uint64_t polish_expanded=0,polish_hits=0,polish_improvements=0;double polish_seconds=0;uint64_t root_pattern_expanded=0,root_pattern_hits=0,root_pattern_failure_hits=0,root_pattern_live_hits=0,root_pattern_live_writes=0,root_pattern_evaluated=0,root_pattern_stronger=0,root_pattern_gain_sum=0;int root_pattern_exact=0,root_pattern_gain=0,root_pattern_groups=0;double root_pattern_seconds=0;uint64_t dual_lazy_evaluated=0,dual_lazy_raised=0,dual_lazy_pruned=0,dual_lazy_requeued=0,epoch_restarts=0,rank_attempts=0,rank_evaluated=0,rank_changed=0,bound_backups=0,bound_cache_hits=0,bound_cache_writes=0,look_attempts=0,look_evals=0,look_proved=0,look_cache_prunes=0,reclaim_attempts=0,potential_intervals=0,potential_expanded=0,retired_hits=0,retired_writes=0,retired_replacements=0,reclaim_arm_switches=0;double reclaim_seconds=0;bool branch_profile=false;std::array<BranchCounts,2> branches{};};
+struct Options {bool branch_stats=false,reserve_records=false,packed_records=false,packed_reclaim_single_pass=false,reclaim_reweight=false;unsigned packed_index=0,packed_reclaim_percent=0,grouped_potential_mode=0,retired_g_bits=0;double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;bool grouped_open=false;bool fingerprint_index=false;bool reclaim_open=false;int dual_lazy_window=-1;int portfolio_epoch_ms=0;unsigned residual_rank_stride=0,residual_rank_model=0,restart_bound_window=0,threshold_look_depth=0;int root_pattern_percent=0,root_pairing=0;bool root_cache=false,root_live_cache=false;const Pdb* root_pdb=nullptr;int reverse_percent=0;int polish_percent=0;bool polish_ascending=false;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
 struct Node {Key key;uint32_t parent;uint16_t g,h;uint8_t move;};
 struct Item {double f;uint16_t h;uint32_t id;bool operator<(const Item& o)const{return f!=o.f?f>o.f:(h!=o.h?h>o.h:id<o.id);}};
 struct Phase {bool exhausted=false;int lower=0;};
@@ -160,6 +161,7 @@ template<bool PackedRecords=false> inline Result solve_impl(const Board& b,const
    bool capped=status==Workspace::Stop::capacity||stalled||epoch;
    if(stalled||epoch)quality_stalls=0;
    if(o.portfolio){++trials[arm];rewards[arm]+=(improved?(previous==SIZE_MAX?2.0:double(previous-r.path.size())):0.0)+0.25*std::max(0,r.lower-old_lower);}
+   bool reclaimed_now=false;
    if(capped){
     size_t freed=0;
     if(o.reclaim_open&&r.found&&!stalled&&Clock::now()<end)freed=workspace->reclaim(upper);
@@ -170,7 +172,7 @@ template<bool PackedRecords=false> inline Result solve_impl(const Board& b,const
      r.retired_writes+=workspace->retired_write_count()-old_writes;r.retired_replacements+=workspace->retired_replacement_count()-old_replacements;
      r.reclaim_seconds+=std::chrono::duration<double>(Clock::now()-begin).count();
     }
-    if(freed){r.reclaimed+=freed;++r.reclaims;capped=false;}
+    if(freed){r.reclaimed+=freed;++r.reclaims;capped=false;reclaimed_now=true;}
     else{workspace.reset();++r.restarts;}
    }
    if(improved||r.lower>old_lower)stalls=0;else ++stalls;
@@ -182,10 +184,10 @@ template<bool PackedRecords=false> inline Result solve_impl(const Board& b,const
     // The gap is a certified upper bound, not the reference optimal distance.
     double target=std::clamp(1.05+1.7*gap*(1.0-0.55*elapsed),1.05,2.5);
     if(o.portfolio){
-     if(capped){unsigned total=0;for(auto n:trials)total+=n;unsigned chosen=arm;double best_score=-1e30;
-      for(unsigned i=0;i<bias.size();++i){if(i==arm)continue;double score=trials[i]?rewards[i]/trials[i]+std::sqrt(2.0*std::log(double(total)+1)/trials[i]):1e6-double(i)*0.001;if(score>best_score){best_score=score;chosen=i;}}arm=chosen;}
+     bool switch_arm=portfolio_switch_due(capped,reclaimed_now,o.reclaim_reweight);
+     if(switch_arm){arm=next_portfolio_arm(arm,trials,rewards);if(reclaimed_now)++r.reclaim_arm_switches;}
      double aim=std::clamp(target+bias[arm]*(1.0-0.4*elapsed),1.02,2.8);
-     if(capped)weight=aim;else if(improved||stalls>=2||std::abs(weight-aim)>=0.15)weight=std::clamp(0.45*weight+0.55*aim,1.0,4.0);
+     if(switch_arm)weight=aim;else if(improved||stalls>=2||std::abs(weight-aim)>=0.15)weight=std::clamp(0.45*weight+0.55*aim,1.0,4.0);
     }else if(capped){
      ++attempts;
      static constexpr double offsets[]={0.0,0.20,-0.10,0.35,-0.20,0.10};
@@ -261,6 +263,7 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
  if(o.residual_rank_model&&(!o.packed_records||!o.residual_rank_stride||o.residual_rank_model>2||o.grouped_potential_mode||!o.portfolio))throw std::invalid_argument("hard rank model requires packed portfolio and rank stride");
  if(o.grouped_potential_mode&&(!o.packed_records||o.grouped_potential_mode>2||o.potential_mode||o.packed_reclaim_percent||!o.portfolio))throw std::invalid_argument("grouped potential requires packed portfolio without reclaim");
  if(o.retired_g_bits&&(!o.packed_records||!o.packed_reclaim_percent||o.residual_rank_stride||(o.retired_g_bits!=20&&o.retired_g_bits!=22)))throw std::invalid_argument("retired cache requires plain packed ranked reclaim and 20 or 22 bits");
+ if(o.reclaim_reweight&&(!o.portfolio||!o.packed_records||!o.packed_reclaim_percent||!o.packed_reclaim_single_pass||o.retired_g_bits||o.residual_rank_stride))throw std::invalid_argument("reclaim reweight requires plain single-pass packed portfolio");
  if(o.packed_reclaim_single_pass&&(!o.packed_records||!o.packed_reclaim_percent))throw std::invalid_argument("single-pass rebuild requires ranked reclaim");
  if(o.packed_reclaim_percent&&(!o.packed_records||o.packed_reclaim_percent>99||o.reclaim_open))throw std::invalid_argument("ranked reclaim requires packed records and percent 1..99");
  if(o.packed_index&&(!o.packed_records||o.packed_index>2))throw std::invalid_argument("packed index requires packed records mode 1 or 2");

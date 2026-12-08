@@ -1,0 +1,2 @@
+states,edges,base_mean,fusion_mean,closure_mean,better_base,better_fusion,max_gain_vs_fusion,mean_choices,max_choices,seconds
+181440,483840,19.7842,19.7842,19.7854,114,114,2,1.69896,24,0.174712

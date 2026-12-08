@@ -5,6 +5,7 @@
 #include "zero_aware.hpp"
 #include "component_supplement.hpp"
 #include "dynamic_cover.hpp"
+#include "fast_line_fusion.hpp"
 #include "dual_pdb.hpp"
 #include <filesystem>
 #include <fstream>
@@ -82,6 +83,13 @@ struct Heuristic {
     std::vector<Pdb> pdbs;
     bool symmetry=true,lazy_partitions=false,fast_lines=false,dynamic_partitions=false;
     DynamicCover dynamic_cover;
+    bool line_fusion=false;
+    p24fusion::FastFusion5 fusion;
+    void configure_fusion(){
+        if(!line_fusion)return;
+        if(!symmetry||!fast_lines||dynamic_partitions||dual_mixed||pdbs.size()!=1||!pdbs[0].zero_mode||!pdbs[0].packed_mode||pdbs[0].groups!=partition("6666"))throw std::invalid_argument("line fusion requires packed symmetric zero-aware 6666 and fast lines");
+        std::vector<uint32_t> masks;for(int s=0;s<2;++s)for(const auto& g:pdbs[0].groups){uint32_t m=0;for(int t:g)m|=1u<<(s?transpose(t):t);masks.push_back(m);}fusion.build(masks);
+    }
     bool dual_mixed=false;
     std::vector<DualPartition> dual_partitions;
     void configure_dynamic(){
@@ -123,6 +131,11 @@ struct Heuristic {
     int operator()(const Board& b)const{
         int h=line_conflict(b);if(dual_mixed)return std::max(h,dual_mixed_bound(b));if(pdbs.empty())return h;
         Board pos{},tr{};for(int i=0;i<N;i++){pos[b[i]]=i;tr[transpose(b[i])]=transpose(i);}
+        if(line_fusion){
+            const auto& p=pdbs[0];std::array<int,8> v{};size_t i=0;int m=manhattan(b);
+            for(int s=0;s<2;++s){const auto& ps=s?tr:pos;for(size_t g=0;g<p.groups.size();++g){U64 id=0;int d=0;for(int t:p.groups[g]){id=(id<<5)|ps[t];d+=md(t,ps[t]);}v[i++]=p.lookup(g,id,d,ps[BLANK])-d;}}
+            return m+fusion.residual(p24fusion::FastFusion5::encode(b),h-m,v);
+        }
         if(dynamic_partitions){
             DynamicCover::Values values{};size_t index=0;
             for(const auto& p:pdbs)for(int s=0;s<2;++s){

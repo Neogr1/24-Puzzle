@@ -42,6 +42,8 @@ public:
         for(int c:codes)total+=table()[c];
     }
     int value()const{return total;}
+    const std::array<int,10>& raw()const{return codes;}
+    std::array<int,10> after_codes(int tile,int from,int to)const{auto c=codes;changes(tile,from,to,[&](int i,int delta){c[i]+=delta;});return c;}
     int after(int tile,int from,int to)const{
         int result=total;
         changes(tile,from,to,[&](int i,int delta){result+=int(table()[codes[i]+delta])-table()[codes[i]];});

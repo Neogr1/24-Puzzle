@@ -20,6 +20,7 @@ class IncrementalHeuristic {
     };
     bool symmetry,lazy_partitions,fast_lines,dynamic_partitions;
     const DynamicCover* cover;
+    const p24fusion::FastFusion5* fusion;
     const Heuristic* mixed_source;
     int mixed_value=0;
     LineCodes line_codes;
@@ -34,7 +35,7 @@ class IncrementalHeuristic {
     }
     void refresh(const Board& b,int axis,int line){int i=5*axis+line;int v=conflict(b,axis,line);conflict_sum+=v-conflicts[i];conflicts[i]=v;}
 public:
-    explicit IncrementalHeuristic(const Heuristic& h):symmetry(h.symmetry),lazy_partitions(h.lazy_partitions),fast_lines(h.fast_lines),dynamic_partitions(h.dynamic_partitions),cover(&h.dynamic_cover),mixed_source(h.dual_mixed?&h:nullptr){if(mixed_source)return;patterns.reserve(h.pdbs.size());for(const auto& p:h.pdbs)patterns.emplace_back(p,dynamic_partitions);}
+    explicit IncrementalHeuristic(const Heuristic& h):symmetry(h.symmetry),lazy_partitions(h.lazy_partitions),fast_lines(h.fast_lines),dynamic_partitions(h.dynamic_partitions),cover(&h.dynamic_cover),fusion(h.line_fusion?&h.fusion:nullptr),mixed_source(h.dual_mixed?&h:nullptr){if(mixed_source)return;patterns.reserve(h.pdbs.size());for(const auto& p:h.pdbs)patterns.emplace_back(p,dynamic_partitions||fusion);}
     void reset(const Board& b){
         md_sum=manhattan(b);conflict_sum=0;conflicts.fill(0);
         if(fast_lines){line_codes.reset(b);conflict_sum=line_codes.value();}
@@ -64,6 +65,16 @@ public:
             v+=delta(1,from%5);if(from%5!=to%5)v+=delta(1,to%5);
         }
         if(mixed_source)return std::max(v,mixed_source->dual_mixed_bound(b));
+        if(fusion){
+            const auto& p=patterns[0];std::array<int,8> values{};
+            for(int s=0;s<2;++s){int t=s?transpose(tile):tile,a=s?transpose(from):from,c=s?transpose(to):to,g=p.group[t];
+                int d=p.md_values[s][g]+md(t,c)-md(t,a);U64 id=p.ids[s][g]+(U64(c-a)<<p.shift[t]);
+                for(int j=0;j<4;++j)values[s*4+j]=p.values[s][j]-p.md_values[s][j];
+                values[s*4+g]=p.pdb->lookup(g,id,d,a)-d;
+            }
+            int m=md_sum+md(tile,to)-md(tile,from);
+            return m+fusion->residual(line_codes.after_codes(tile,from,to),v-m,values);
+        }
         if(dynamic_partitions){
             DynamicCover::Values values{};size_t offset=0;
             for(const auto& p:patterns)for(int s=0;s<2;++s){
@@ -89,6 +100,7 @@ public:
     int value() const {
         int v=md_sum+conflict_sum;
         if(mixed_source)return std::max(v,mixed_value);
+        if(fusion){const auto& p=patterns[0];std::array<int,8> values{};for(int s=0;s<2;++s)for(int j=0;j<4;++j)values[s*4+j]=p.values[s][j]-p.md_values[s][j];return md_sum+fusion->residual(line_codes.raw(),conflict_sum,values);}
         if(dynamic_partitions){
             DynamicCover::Values values{};size_t offset=0;
             for(const auto& p:patterns)for(int s=0;s<2;++s)for(int g=0;g<4;++g)

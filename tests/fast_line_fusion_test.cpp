@@ -1,0 +1,9 @@
+#include "fast_line_fusion.hpp"
+#include "line_fusion.hpp"
+#include <chrono>
+#include <iostream>
+#include <numeric>
+#include <random>
+using B=std::array<int,25>;using V=std::array<int,8>;
+int main(){std::vector<uint32_t> masks;for(int s=0;s<2;++s)for(auto g:{std::array{0,1,2,5,6,7},std::array{3,4,8,9,13,14},std::array{10,11,15,16,20,21},std::array{12,17,18,19,22,23}}){uint32_t m=0;for(int t:g)m|=1u<<(s?t%5*5+t/5:t);masks.push_back(m);}auto covers=p24fusion::covers(masks);p24fusion::FastFusion5 f;f.build(masks);if(f.size()!=covers.size())throw std::logic_error("cover count");std::mt19937 rng(241208);std::vector<B> boards(100000);std::vector<V> vals(boards.size());std::vector<std::array<int,10>> codes;std::vector<int> ls,expected;for(size_t i=0;i<boards.size();++i){auto& b=boards[i];std::iota(b.begin(),b.end(),0);if(i%2)std::shuffle(b.begin(),b.end(),rng);else{int z=24;for(unsigned j=0;j<rng()%100+1;++j){int p=z+std::array{-5,5,-1,1}[rng()%4];if(p>=0&&p<25&&std::abs(p/5-z/5)+std::abs(p%5-z%5)==1){std::swap(b[z],b[p]);z=p;}}}for(int& v:vals[i])v=2*int(rng()%8);codes.push_back(f.encode(b));ls.push_back(f.lc(codes.back()));}
+using Clock=std::chrono::steady_clock;auto t=Clock::now();uint64_t a=0,b=0;for(size_t i=0;i<boards.size();++i){auto v=std::vector<int>(vals[i].begin(),vals[i].end());auto h=p24fusion::evaluate<5>(boards[i],0,covers,v);if(h[0]!=ls[i])throw std::logic_error("lc mismatch");expected.push_back(h[2]);a+=h[2];}auto old=std::chrono::duration<double>(Clock::now()-t).count();t=Clock::now();for(size_t i=0;i<boards.size();++i){int h=f.residual(codes[i],ls[i],vals[i]);if(h!=expected[i])throw std::logic_error("fusion mismatch");b+=h;}auto fast=std::chrono::duration<double>(Clock::now()-t).count();std::cout<<"cases,covers,old_seconds,fast_seconds,checksum\n"<<boards.size()<<','<<f.size()<<','<<old<<','<<fast<<','<<a<<'\n';if(a!=b)throw std::logic_error("checksum");}

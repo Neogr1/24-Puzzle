@@ -32,6 +32,8 @@
 | Cut-budget integer closure / Dual cut | 8-puzzle 개선, 5×5 3타일 264 PDB 실험 추가 하한 강화 0 | [연구 문서](docs/research/cut-budget.ko.md), 3타일 구성 보류; 큰 패턴/교차 그룹의 추가 정보 이득 확인 전 대형 생성 금지 |
 | 분할 Walking Distance | 12+12/8+8+8 독립 5×5 0-1 BFS 검증; uniform10000 MD 강화 3288/579, LC 강화 780/94 | 실제 full WD/PDB 감사 완료: Korf50 기존 PDB 81.50→81.54, OwnUniform100 81.84→82.04; pair hybrid는 full max 대비 1/150만 강화. 비용 대비 이득 부족, 솔버 통합 보류. |
 | 순서 보존 방향별 PDB | 6타일 ordered rows 8개 테이블, depth12 검증 통과; uniform10000 LC 대비 7개 개선 | 추가 정보 부족, 현 분할 보류; 기존 6666보다 강한 하한 확인 전 통합 금지 |
+| Whitmore 상한 / 구성적 풀이 | 원문 접근 불가, OEIS 205 상한 확인. 독립 12후보 구성적 solver 평균182.205/200; Korf50/OwnUniform100 1519개 checkpoint 접미 개선0 | 비상용 후보만 보존; Whitmore 알고리즘 재현 아님, 205 보장 없음 |
+| 재시작 간 하한 공유 | 짧은 비역행 lookahead LC pilot: uniform10000 depth4 5136개 강화, exact12 42272 검증 통과 | 실제 6666 Zero-Aware depth0~4 강도·비용 감사; 이득 확인 시 unconditional root bound cache 및 30s paired |
 | 양방향 탐색 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

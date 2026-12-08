@@ -17,6 +17,7 @@
 - Component-ranked PDB compression: [English](research/component-rank.en.md) | [한국어](research/component-rank.ko.md).
 - Cut-budget integer closure: [English](research/cut-budget.en.md) | [한국어](research/cut-budget.ko.md).
 - Dual PDB: [English](research/dual-pdb.en.md) | [한국어](research/dual-pdb.ko.md).
+- Constructive upper bounds and reusable lookahead: [English](research/constructive-lookahead.en.md) | [한국어](research/constructive-lookahead.ko.md).
 - Own exact-distance labels: [English](research/own-exact.en.md) | [한국어](research/own-exact.ko.md).
 
 - [Evaluation protocol](../benchmarks/PROTOCOL_V2.md), [corpus provenance](../benchmarks/CORPORA.md), [machine-readable results](../benchmarks/).

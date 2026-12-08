@@ -1,0 +1,4 @@
+cohort,mode,n,mean_length,max_length,mean_extra,over205,mean_ms
+uniform,fixed,200,202.305,249,,80,0.5047476100060067
+uniform,md_tie,200,198.335,252,,67,0.4673091700050236
+uniform,portfolio12,200,182.205,231,,18,5.5556321950001575

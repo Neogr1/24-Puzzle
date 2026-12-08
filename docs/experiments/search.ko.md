@@ -246,3 +246,9 @@ Run 47987621365 artifact16137132212 SHA256 db5f09d49f288b4bbb689e41f06e4651dfb59
 [CSV](../../benchmarks/capacity_30s_summary.csv). 16M 동결 평가 후보 선정. [전체 paired](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-capacity-full-branch-30s.yml) 8M/16M 30초 동일 입력 DeepCubeA496/Korf50/OwnUniform100 총1292회, 20 shard 교대 순서, 양쪽 동일 --branch-stats. 현재 추천8M 유지. Fast Fusion run47990367080 유지. 
 
 신규 --branch-stats: 실제 forward 완료 확장마다 degree/역행/중복/하한 가지치기/신규·better-g 삽입 계측, 최초 incumbent 전후 및 전체를 구분. root 삽입, stale pop, 보조 탐색 제외; 재시작 반복 포함. 가중 평균 및 회계식 검증, 옛 CSV는 null. uniform blank 이론 degree3.2, 비루트 비역행2.2 (실측 아님). 직접 C++20 GCC -O3 -Wall -Wextra -Werror: degree25개 및 가능한 분류911개, 불완전 분류 검출, wall0.00s RSS1536KiB. 실제 통합 및 계측 overhead 검증 대기, 과거 결과로 분기율 추정하지 않음. [규격](../../benchmarks/PROTOCOL_V2.md).
+
+## 대형 탐색 레코드 사전 예약 (2026-12-08)
+
+Record 크기32B, compact index는 cap*1.5+1 이상 2의 거듭제곱 슬롯(4B/slot). 16M/20M index128MiB, 24M index256MiB. 기존 vector는 1M에서 기하 성장, 16M 초과시 32M capacity 및 이전/새 배열 동시 할당으로 순간 peak 발생. Opt-in --reserve-records는 adaptive compact, no reclaim, <=24M에서 exact cap reserve; 기존 기본값은 유지. 새 검색 generation별 reserve, OS 실제 RSS는 touch/allocator에 따라 달라짐. PDB/OPEN/기타 메모리 제외한 모델 계산과 실측을 구분.
+
+직접 로컬 GCC C++20 -O3 -Wall -Wextra -Werror, single process, 32B synthetic record fill 6회: 16M peak501600→501504KiB, 20M1001444→626560, 24M1001440→751616, checksum 모두 동일, 24M fill+checksum0.568243→0.224581s. 각 모드 1회, PDB/OPEN/해시 테이블 미포함, 실제 탐색 속도 결론 아님. [CSV](../../benchmarks/record_reserve_micro.csv), [code](../../tests/record_reserve_pilot.cpp), local /mnt/data/capacity-reserve-rd. [400회 paired](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-capacity-reserve-30s.yml) 기준16M/예약16M/20M/24M/예약16M+lazy fusion, Korf50+Stress30, 30s, all branch stats, 5 shard counterbalance. 동일 cap 예약 효과 분리, 16M fusion 효과 확인. 실제 RSS<=2GiB 및 quality/coverage/replay 검증 전 채택 없음; hard memory limit 미설정, RSS는 측정 후 gate. 별도 profiling overhead 연구 미완료.

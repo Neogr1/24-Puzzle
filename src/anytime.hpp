@@ -125,7 +125,7 @@ class AnytimeWorkspace {
     }
 public:
     enum class Stop { goal, deadline, capacity, exhausted };
-    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false,const ReverseFrontier* reverse=nullptr,const RootPatternTracker* root_tracker=nullptr,int lazy_window=-1,unsigned ranking_stride=0,RestartBoundCache<Key,Hash>* shared_bounds=nullptr,unsigned window=0,unsigned threshold_depth=0):
+    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false,const ReverseFrontier* reverse=nullptr,const RootPatternTracker* root_tracker=nullptr,int lazy_window=-1,unsigned ranking_stride=0,RestartBoundCache<Key,Hash>* shared_bounds=nullptr,unsigned window=0,unsigned threshold_depth=0,bool reserve_records=false):
         start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),reverse_frontier(reverse),tracker(root_tracker),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),fingerprint_index(fingerprint),evaluator(h),dual_lazy_window(lazy_window),rank_stride(ranking_stride),bound_cache(shared_bounds),bound_window(window),look_depth(threshold_depth) {
         if(bound_cache&&((!window&&!look_depth)||!compact||!fast_state||!bucket_lower||!grouped_open||tracker||reverse||tail||lazy_window>=0||ranking_stride))throw std::invalid_argument("invalid restart-bound workspace");
         if(look_depth&&(!bound_cache||window||(look_depth!=2&&look_depth!=4)))throw std::invalid_argument("invalid threshold lookahead workspace");
@@ -133,7 +133,9 @@ public:
         if(dual_lazy_window>=0&&(!compact||!bucket_lower||!grouped_open||!fast_state||tracker||h.dual_mixed||h.dual_partitions.size()!=1))throw std::invalid_argument("invalid lazy dual workspace configuration");
         if(dual_lazy_window>=0)dual_checked.reserve(std::min<size_t>(cap,1000000));
         if(fingerprint_index&&(!compact||cap>ID_MASK))throw std::invalid_argument("fingerprint index requires compact index and <=8388607 records");
-        records.reserve(std::min<size_t>(cap,1000000));
+        // Reserve the exact cap only when requested. This avoids transient
+        // coexistence of old and doubled record arrays at large capacities.
+        records.reserve(reserve_records?cap:std::min<size_t>(cap,1000000));
         if(compact){size_t n=1;while(n<cap+cap/2+1)n*=2;slots.assign(n,NONE);}
         else best_g.reserve(std::min<size_t>(cap,1000000));
         RootPatternTracker::Packed tracked=tracker?tracker->root():RootPatternTracker::Packed{};

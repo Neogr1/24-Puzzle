@@ -235,3 +235,7 @@ GitHub Actions [실험 #47542921916](https://github.com/Neogr1/24-Puzzle/actions
 
 Run 47951044442, artifact 16119773862 SHA-256 79664f881da15579011f8caab4fef52f32e573456fe7239e377b4abcaecae629; 160/160 replay, paired IDs/boards/references/bounds checked. 30s uniform40 baseline→gated8m mean length105.25→104.70, W/T/L10/29/1, gap upper10.630→9.579%, RSS966.844→699.492MiB. High-MD40 mean117.80→116.70, W/T/L15/25/0, gap upper13.018→11.657%, RSS965.918→721.297MiB, restarts361→213. Unknown optima.
 고MD는 난이도 proxy이며 실제 최적 길이 미확인. [CSV](../../benchmarks/fresh_30s_paired_summary.csv). Gated8M을 동결 평가 후보로 선택, 기존 champion 및 실행 기본값 유지. [전체 646회 평가](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-gated8m-quality-30s.yml) 동일 DeepCubeA496/Korf50/OwnUniform100 및 30초, 별도 runner이므로 baseline 재측정 차이 유의. 모델 튜닝 금지, 정확 길이 및 tail, RSS, 재생 검증 후 채택 판단.
+
+## 30초 추가 레코드 한도 비교 (2026-12-08)
+
+Gated8M peak RSS 약723MiB, 목표 2GiB 이내에서 12M/16M의 탐색 세대 정보 보존 효과를 독립적으로 검사. [240회 paired](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-capacity-30s.yml), Gated8M/12M/16M, Korf50/Stress30 30초 동일 입력, 교대 순서, 동일 PDB 및 portfolio 정책, fingerprint index 미사용. RSS는 실측 전 미확정; 2GiB 초과 및 tail 악화 후보 미채택. 기본값 변경 없음.

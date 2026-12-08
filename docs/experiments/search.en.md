@@ -235,3 +235,7 @@ Test whether the 8M 5s gain / 10s regression relates to coupling of arm/weight/m
 
 Run 47951044442, artifact 16119773862 SHA-256 79664f881da15579011f8caab4fef52f32e573456fe7239e377b4abcaecae629; 160/160 replay, paired IDs/boards/references/bounds checked. 30s uniform40 baseline→gated8m mean length105.25→104.70, W/T/L10/29/1, gap upper10.630→9.579%, RSS966.844→699.492MiB. High-MD40 mean117.80→116.70, W/T/L15/25/0, gap upper13.018→11.657%, RSS965.918→721.297MiB, restarts361→213. Unknown optima.
 High MD is a difficulty proxy. [CSV](../../benchmarks/fresh_30s_paired_summary.csv). Freeze gated8M as evaluation candidate, preserve champion/default. [Full 646-search evaluation](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-gated8m-quality-30s.yml) same DeepCubeA496/Korf50/OwnUniform100, 30s; separate hosts, not controlled paired baseline. No tuning on fixed evaluation inputs. Decide after exact lengths, tails, RSS and replay.
+
+## 30-second capacity expansion comparison (2026-12-08)
+
+Gated8M peak RSS approximately 723MiB; test 12M/16M record limits within 2GiB resource target to preserve search generations. [240-search paired pilot](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-capacity-30s.yml), Gated8/12/16M, Korf50/Stress30 30s, counterbalanced order, same PDB/portfolio, no fingerprint index. RSS unverified until measurements; reject above 2GiB or weaker tail. Default unchanged.

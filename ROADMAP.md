@@ -45,9 +45,10 @@
 | OPEN bucket 주소 재사용 | 합성 2,000,008 operations/890,439 pops 동치, 6회 교대 중앙값0.379527→0.375147s(1.15%) | 미통합, 성능 이득 작음; 재현 코드 보존 |
 | 계측 오버헤드 및 자원 규격 | strict 초과/250ms 허용 별도, 30s Phase A 품질·RSS gate, expansions/s | 100회 완료: Korf50 off/on 전부 해 길이 동률, expanded/s848217→850883 (+0.31%, noise 가능), 계측 비용 독립 미확정; 계속 동일 계측 사용 |
 | Tile-detour integer closure | 8-puzzle 181440 states/483840 edges, admissibility/consistency 통과, 114개 +2 vs fusion (0.063%) | 실제 6666 감사 완료: uniform10000 fusion82.3398→closure82.3852, 227/10000 +2, exact12 edges141084 통과, skipped0; 추가 이득 작아 검색 미통합 |
-| Rank 회수 단일 순회 및 threshold | 합성6M 4회 교대 median415.254→317.297ms, probes9758501→7887902, index/OPEN order/count 동일 | 240회 완료: Korf50 extra .92→.88/.92, exact31 동일, single20 W/T/L1/49/0, 회수 시간76.033→58.310s; Stress30 전부 동률. Single20 동결 full1292회 평가, 추천 유지 |
+| Rank 회수 단일 순회 및 threshold | 합성6M 4회 교대 median415.254→317.297ms, probes9758501→7887902, index/OPEN order/count 동일 | 240회 완료: Korf50 extra .92→.88/.92, exact31 동일, single20 W/T/L1/49/0, 회수 시간76.033→58.310s; Stress30 전부 동률. full1292회 완료: exact431→432, extra.282258→.274194, 회수430.467→325.726s, 646개 W/T/L3/643/0, 이전 최고87.90% 미갱신. Single20 용량 실험 기준으로 사용, 기존 연구 추천 유지 |
 | 회수 후 CLOSED g 캐시 | exact full-key direct map, local 2M 기록/4M 조회, false hit0 | 240회 완료: Korf50 extra .92→.96/.96, W/T/L0/49/1 각, cache22 hits492296/writes432237705, 회수 비용 증가. 미채택. 320 workspace/64 exact oracle 통과 |
-| 회수 시 portfolio arm 전환 | 기존 restart 시에만 arm 전환, local 기존 정책 equivalence+trigger100010 checks PASS | Single20 vs Single20+rearm 160회 30s, 동일 PDB/메모리, switch counter, 품질 비교; 추천 변경 없음 |
+| 회수 시 portfolio arm 전환 | 기존 restart 시에만 arm 전환, local 기존 정책 equivalence+trigger100010 checks PASS | 160회 완료: Korf50 exact29→28 extra1→1.12, Stress30 99.967→100.033, W/T/L0/76/4, 미채택 |
+| Wide24B 레코드 | 26bit ID/24bit g, 6bit tag, 기존25bit 모드 유지. local 3M 필드/index checks PASS, 48M synthetic record+index RSS1374.875MiB | Single20 32M vs wide32/40/48 320회 30s, 2GiB 실제 RSS gate, g overflow 명시적 실패, 통합 검증 대기 |
 | 양방향 탐색 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

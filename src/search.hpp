@@ -17,7 +17,7 @@
 namespace p24 {
 using Clock=std::chrono::steady_clock;
 struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;uint64_t reclaimed=0,reclaims=0,restarts=0,reverse_expanded=0,meetings=0;double reverse_seconds=0;size_t reverse_records=0;uint64_t polish_expanded=0,polish_hits=0,polish_improvements=0;double polish_seconds=0;uint64_t root_pattern_expanded=0,root_pattern_hits=0,root_pattern_failure_hits=0,root_pattern_live_hits=0,root_pattern_live_writes=0,root_pattern_evaluated=0,root_pattern_stronger=0,root_pattern_gain_sum=0;int root_pattern_exact=0,root_pattern_gain=0,root_pattern_groups=0;double root_pattern_seconds=0;uint64_t dual_lazy_evaluated=0,dual_lazy_raised=0,dual_lazy_pruned=0,dual_lazy_requeued=0,epoch_restarts=0,rank_attempts=0,rank_evaluated=0,rank_changed=0,bound_backups=0,bound_cache_hits=0,bound_cache_writes=0,look_attempts=0,look_evals=0,look_proved=0,look_cache_prunes=0,reclaim_attempts=0,potential_intervals=0,potential_expanded=0,retired_hits=0,retired_writes=0,retired_replacements=0,reclaim_arm_switches=0;double reclaim_seconds=0;bool branch_profile=false;std::array<BranchCounts,2> branches{};};
-struct Options {bool branch_stats=false,reserve_records=false,packed_records=false,packed_reclaim_single_pass=false,reclaim_reweight=false;unsigned packed_index=0,packed_reclaim_percent=0,grouped_potential_mode=0,retired_g_bits=0;double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;bool grouped_open=false;bool fingerprint_index=false;bool reclaim_open=false;int dual_lazy_window=-1;int portfolio_epoch_ms=0;unsigned residual_rank_stride=0,residual_rank_model=0,restart_bound_window=0,threshold_look_depth=0;int root_pattern_percent=0,root_pairing=0;bool root_cache=false,root_live_cache=false;const Pdb* root_pdb=nullptr;int reverse_percent=0;int polish_percent=0;bool polish_ascending=false;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
+struct Options {bool branch_stats=false,reserve_records=false,packed_records=false,wide_records=false,packed_reclaim_single_pass=false,reclaim_reweight=false;unsigned packed_index=0,packed_reclaim_percent=0,grouped_potential_mode=0,retired_g_bits=0;double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;bool grouped_open=false;bool fingerprint_index=false;bool reclaim_open=false;int dual_lazy_window=-1;int portfolio_epoch_ms=0;unsigned residual_rank_stride=0,residual_rank_model=0,restart_bound_window=0,threshold_look_depth=0;int root_pattern_percent=0,root_pairing=0;bool root_cache=false,root_live_cache=false;const Pdb* root_pdb=nullptr;int reverse_percent=0;int polish_percent=0;bool polish_ascending=false;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
 struct Node {Key key;uint32_t parent;uint16_t g,h;uint8_t move;};
 struct Item {double f;uint16_t h;uint32_t id;bool operator<(const Item& o)const{return f!=o.f?f>o.f:(h!=o.h?h>o.h:id<o.id);}};
 struct Phase {bool exhausted=false;int lower=0;};
@@ -76,14 +76,14 @@ inline Result ida(const Board& start,const Heuristic& h,const Options& o){
  }
  r.seconds=std::chrono::duration<double>(Clock::now()-t).count();return r;
 }
-template<bool PackedRecords=false> inline Result solve_impl(const Board& b,const Heuristic& h,const Options& o){
+template<bool PackedRecords=false,bool WideRecords=false> inline Result solve_impl(const Board& b,const Heuristic& h,const Options& o){
  if(!solvable(b))throw std::invalid_argument("unsolvable board or invalid permutation");
  if(!std::isfinite(o.seconds)||o.seconds<=0||o.nodes<5||o.nodes>=UINT32_MAX||!std::isfinite(o.weight)||(o.weight!=0&&o.weight<1))throw std::invalid_argument("positive timeout and node limit >= 5 required");
  Result r;r.branch_profile=o.branch_stats;auto t=Clock::now();r.lower=h(b);if(b==goal()){r.found=r.optimal=true;return r;}
  auto end=t+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(o.seconds));
  std::vector<double> weights=o.weight>0?std::vector<double>{o.weight}:std::vector<double>{4.,2.5,1.7,1.3,1.1,1.};if(!o.anytime)weights.resize(1);
  if(o.adaptive && o.anytime && o.weight==0 && !o.focal){
-  using Workspace=AnytimeWorkspaceImpl<PackedRecords>;
+  using Workspace=AnytimeWorkspaceImpl<PackedRecords,WideRecords>;
   std::unique_ptr<RootPatternTracker> tracker;
   if(o.root_pattern_percent){
    if(!o.root_pdb&&h.pdbs.size()!=1)throw std::invalid_argument("root tracking requires one PDB partition or a separate root PDB");
@@ -263,13 +263,15 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
  if(o.residual_rank_model&&(!o.packed_records||!o.residual_rank_stride||o.residual_rank_model>2||o.grouped_potential_mode||!o.portfolio))throw std::invalid_argument("hard rank model requires packed portfolio and rank stride");
  if(o.grouped_potential_mode&&(!o.packed_records||o.grouped_potential_mode>2||o.potential_mode||o.packed_reclaim_percent||!o.portfolio))throw std::invalid_argument("grouped potential requires packed portfolio without reclaim");
  if(o.retired_g_bits&&(!o.packed_records||!o.packed_reclaim_percent||o.residual_rank_stride||(o.retired_g_bits!=20&&o.retired_g_bits!=22)))throw std::invalid_argument("retired cache requires plain packed ranked reclaim and 20 or 22 bits");
+ if(o.wide_records&&(!o.packed_records||o.packed_index!=2||!o.packed_reclaim_single_pass||!o.packed_reclaim_percent||o.retired_g_bits||o.residual_rank_stride||o.grouped_potential_mode||o.reclaim_reweight))throw std::invalid_argument("wide records require plain dense single-pass ranked reclaim");
  if(o.reclaim_reweight&&(!o.portfolio||!o.packed_records||!o.packed_reclaim_percent||!o.packed_reclaim_single_pass||o.retired_g_bits||o.residual_rank_stride))throw std::invalid_argument("reclaim reweight requires plain single-pass packed portfolio");
  if(o.packed_reclaim_single_pass&&(!o.packed_records||!o.packed_reclaim_percent))throw std::invalid_argument("single-pass rebuild requires ranked reclaim");
  if(o.packed_reclaim_percent&&(!o.packed_records||o.packed_reclaim_percent>99||o.reclaim_open))throw std::invalid_argument("ranked reclaim requires packed records and percent 1..99");
  if(o.packed_index&&(!o.packed_records||o.packed_index>2))throw std::invalid_argument("packed index requires packed records mode 1 or 2");
  if(o.packed_records){
-  if(!o.adaptive||!o.anytime||o.weight!=0||o.focal||!o.compact||!o.fast_state||!o.bucket_lower||!o.grouped_open||!o.reserve_records||o.nodes>32000000||o.root_pattern_percent||o.fingerprint_index||o.dual_lazy_window>=0||o.reclaim_open||o.reverse_percent||o.perimeter_depth||o.potential_mode||(o.residual_rank_stride&&!o.residual_rank_model)||o.restart_bound_window||o.threshold_look_depth||o.refine||o.opportunistic||o.polish_percent||o.stitch||o.stall_restart||o.portfolio_epoch_ms)
-   throw std::invalid_argument("packed records require reserved standard compact grouped forward search <=32M");
+  if(!o.adaptive||!o.anytime||o.weight!=0||o.focal||!o.compact||!o.fast_state||!o.bucket_lower||!o.grouped_open||!o.reserve_records||o.nodes>(o.wide_records?48000000u:32000000u)||o.root_pattern_percent||o.fingerprint_index||o.dual_lazy_window>=0||o.reclaim_open||o.reverse_percent||o.perimeter_depth||o.potential_mode||(o.residual_rank_stride&&!o.residual_rank_model)||o.restart_bound_window||o.threshold_look_depth||o.refine||o.opportunistic||o.polish_percent||o.stitch||o.stall_restart||o.portfolio_epoch_ms)
+   throw std::invalid_argument("packed records require reserved standard compact grouped forward search within capacity");
+  if(o.wide_records)return solve_impl<true,true>(b,h,o);
   return solve_impl<true>(b,h,o);
  }
  return solve_impl<false>(b,h,o);

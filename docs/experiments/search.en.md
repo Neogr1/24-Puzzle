@@ -239,3 +239,10 @@ High MD is a difficulty proxy. [CSV](../../benchmarks/fresh_30s_paired_summary.c
 ## 30-second capacity expansion comparison (2026-12-08)
 
 Gated8M peak RSS approximately 723MiB; test 12M/16M record limits within 2GiB resource target to preserve search generations. [240-search paired pilot](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-capacity-30s.yml), Gated8/12/16M, Korf50/Stress30 30s, counterbalanced order, same PDB/portfolio, no fingerprint index. RSS unverified until measurements; reject above 2GiB or weaker tail. Default unchanged.
+
+## Capacity and branching metrics (2026-12-08)
+
+Run 47987621365 artifact16137132212 SHA256 db5f09d49f288b4bbb689e41f06e4651dfb5960467a33c2082dc4e0f00d957b8, independently verified, replay240/240, paired IDs/boards/references/bounds. Korf50 8/12/16M exact23/24/25, mean extra1.56/1.36/1.36, worst6/4/4, W/T/L12M6/41/3,16M5/43/2, restarts242/151/102, RSS721.754/1016.203/1030.062MiB. Stress30 mean100.30/100.1667/100.1667, both2/28/0, unknown optima.
+[CSV](../../benchmarks/capacity_30s_summary.csv). Freeze 16M as evaluation candidate. [Full paired](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-capacity-full-branch-30s.yml) 8M/16M 30s on identical DeepCubeA496/Korf50/OwnUniform100, 1292 searches, 20 counterbalanced shards, both --branch-stats. Preserve 8M recommendation and ongoing fast fusion run47990367080.
+
+New --branch-stats counts legal degree, inverse, duplicate, bound cuts, fresh/better-g enqueue per completed forward expansion, split before/after first incumbent. Excludes root insertion, stale pops, auxiliary search; includes repeated expansions across restarts. Weighted aggregates, accounting identity checks, historical rows null. Uniform-blank theoretical degree3.2, nonroot noninverse2.2, not measured search averages. Local C++20 GCC -O3 -Wall -Wextra -Werror: 25 degrees and 911 possible classifications, incomplete classification detected, wall0.00s RSS1536KiB. Full integration and overhead pending; no retrospective estimates. [Protocol](../../benchmarks/PROTOCOL_V2.md).

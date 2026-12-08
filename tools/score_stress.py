@@ -7,6 +7,7 @@ import re
 import statistics
 from pathlib import Path
 from validate_corpora import replay
+import branch_metrics
 
 def main():
     p=argparse.ArgumentParser()
@@ -53,5 +54,7 @@ def main():
         excess=[100*(int(r["length"])/best[int(r["case"])]-1) for r in solved]
         gaps=[100*(int(r["length"])/max(1,int(r["lower"]))-1) for r in solved]
         print(f"| {mode} | {len(solved)}/{args.count} | {statistics.mean(int(r['length']) for r in solved):.2f} | {statistics.mean(excess):.2f}% | {p95(excess):.2f}% | {statistics.mean(gaps):.2f}% | {max(gaps):.2f}% | {time:.3f} |")
+    branches={m:branch_metrics.aggregate(branch_metrics.parse(r) for r in rows.values()) for m,rows in datasets.items()}
+    if any(v is not None for v in branches.values()):print("\n"+branch_metrics.table(branches))
     print("\nBest observed is a feasible upper bound, not the optimum. Certified gap is an upper bound on actual error; no optimality percentage target is inferred from this set.")
 if __name__=="__main__":main()

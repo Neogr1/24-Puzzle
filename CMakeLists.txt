@@ -114,3 +114,7 @@ if(NOT MSVC)
  target_compile_options(fast_line_fusion_pdb_audit PRIVATE -O3 -Wall -Wextra)
 endif()
 add_test(NAME fast_line_fusion_test COMMAND fast_line_fusion_test)
+
+add_executable(branch_stats_test tests/branch_stats_test.cpp)
+target_include_directories(branch_stats_test PRIVATE src)
+add_test(NAME branch_stats_test COMMAND branch_stats_test)

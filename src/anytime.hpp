@@ -1,5 +1,6 @@
 #pragma once
 #include "incremental.hpp"
+#include "branch_stats.hpp"
 #include "perimeter.hpp"
 #include "grouped_open.hpp"
 #include "residual_order.hpp"
@@ -325,6 +326,9 @@ public:
                 if(v>h){++result.bound_cache_hits;return v;}
                 return h;
             };
+            // Count actual outcomes, not inferred from peak record count.
+            const bool profile=result.branch_profile;
+            unsigned duplicates=0,cuts=0,fresh=0,better=0;
             for(int i=0;i<4;++i){
                 int m=(i+move_offset)%4;
                 if(r.move!=255 && m==(r.move^1)){
@@ -345,10 +349,17 @@ public:
                     if(backup)neighbor_min=std::min(neighbor_min,h);
                     RootPatternTracker::Packed tracked=tracker?tracker->after(r.tracked,projections,tile,p,z):RootPatternTracker::Packed{};
                     if(tracker){++result.root_pattern_evaluated;int gain=RootPatternTracker::sum(tracked)-h;if(gain>0){++result.root_pattern_stronger;result.root_pattern_gain_sum+=gain;h+=gain;}}
-                    if(g+h<static_cast<uint32_t>(upper))add(k,id,g,h,m,uint8_t(p),tracked,dual_lazy_window>=0&&fast_state&&old!=NONE&&dual_checked[old]);
-                }else if(backup)neighbor_min=std::min(neighbor_min,cached(k,records[old].h));
+                    if(g+h<static_cast<uint32_t>(upper)){
+                        add(k,id,g,h,m,uint8_t(p),tracked,dual_lazy_window>=0&&fast_state&&old!=NONE&&dual_checked[old]);
+                        if(profile){if(old==NONE)++fresh;else ++better;}
+                    }else if(profile)++cuts;
+                }else{
+                    if(profile)++duplicates;
+                    if(backup)neighbor_min=std::min(neighbor_min,cached(k,records[old].h));
+                }
                 std::swap(b[z],b[p]);
             }
+            if(profile)result.branches[result.found?1:0].add(z,r.move!=255,duplicates,cuts,fresh,better);
             if(backup){
                 ++result.bound_backups;
                 if(neighbor_min==INT_MAX)throw std::logic_error("empty Bellman neighborhood");

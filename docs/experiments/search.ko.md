@@ -239,3 +239,10 @@ Run 47951044442, artifact 16119773862 SHA-256 79664f881da15579011f8caab4fef52f32
 ## 30초 추가 레코드 한도 비교 (2026-12-08)
 
 Gated8M peak RSS 약723MiB, 목표 2GiB 이내에서 12M/16M의 탐색 세대 정보 보존 효과를 독립적으로 검사. [240회 paired](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-capacity-30s.yml), Gated8M/12M/16M, Korf50/Stress30 30초 동일 입력, 교대 순서, 동일 PDB 및 portfolio 정책, fingerprint index 미사용. RSS는 실측 전 미확정; 2GiB 초과 및 tail 악화 후보 미채택. 기본값 변경 없음.
+
+## 레코드 한도 및 분기율 (2026-12-08)
+
+Run 47987621365 artifact16137132212 SHA256 db5f09d49f288b4bbb689e41f06e4651dfb5960467a33c2082dc4e0f00d957b8, independently verified, replay240/240, paired IDs/boards/references/bounds. Korf50 8/12/16M exact23/24/25, mean extra1.56/1.36/1.36, worst6/4/4, W/T/L12M6/41/3,16M5/43/2, restarts242/151/102, RSS721.754/1016.203/1030.062MiB. Stress30 mean100.30/100.1667/100.1667, both2/28/0, unknown optima.
+[CSV](../../benchmarks/capacity_30s_summary.csv). 16M 동결 평가 후보 선정. [전체 paired](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-capacity-full-branch-30s.yml) 8M/16M 30초 동일 입력 DeepCubeA496/Korf50/OwnUniform100 총1292회, 20 shard 교대 순서, 양쪽 동일 --branch-stats. 현재 추천8M 유지. Fast Fusion run47990367080 유지. 
+
+신규 --branch-stats: 실제 forward 완료 확장마다 degree/역행/중복/하한 가지치기/신규·better-g 삽입 계측, 최초 incumbent 전후 및 전체를 구분. root 삽입, stale pop, 보조 탐색 제외; 재시작 반복 포함. 가중 평균 및 회계식 검증, 옛 CSV는 null. uniform blank 이론 degree3.2, 비루트 비역행2.2 (실측 아님). 직접 C++20 GCC -O3 -Wall -Wextra -Werror: degree25개 및 가능한 분류911개, 불완전 분류 검출, wall0.00s RSS1536KiB. 실제 통합 및 계측 overhead 검증 대기, 과거 결과로 분기율 추정하지 않음. [규격](../../benchmarks/PROTOCOL_V2.md).

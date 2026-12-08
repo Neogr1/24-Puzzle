@@ -51,7 +51,7 @@ template<bool PackedRecords=false> class AnytimeWorkspaceImpl {
     std::vector<Record> records;
     // Opt-in: one byte per record, only allocated for deferred dual evaluation.
     int dual_lazy_window=-1;
-    unsigned rank_stride=0;uint64_t rank_ticks=0;
+    unsigned rank_stride=0,rank_model=0;uint64_t rank_ticks=0;
     RestartBoundCache<Key,Hash>* bound_cache=nullptr;
     unsigned bound_window=0,look_depth=0;uint64_t look_ticks=0;
     std::vector<uint8_t> dual_checked;
@@ -139,12 +139,13 @@ template<bool PackedRecords=false> class AnytimeWorkspaceImpl {
     }
 public:
     enum class Stop { goal, deadline, capacity, exhausted };
-    AnytimeWorkspaceImpl(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false,const ReverseFrontier* reverse=nullptr,const RootPatternTracker* root_tracker=nullptr,int lazy_window=-1,unsigned ranking_stride=0,RestartBoundCache<Key,Hash>* shared_bounds=nullptr,unsigned window=0,unsigned threshold_depth=0,bool reserve_records=false,unsigned packed_index_mode=0):
-        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),reverse_frontier(reverse),tracker(root_tracker),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),fingerprint_index(fingerprint),packed_index(packed_index_mode),evaluator(h),dual_lazy_window(lazy_window),rank_stride(ranking_stride),bound_cache(shared_bounds),bound_window(window),look_depth(threshold_depth) {
+    AnytimeWorkspaceImpl(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false,const ReverseFrontier* reverse=nullptr,const RootPatternTracker* root_tracker=nullptr,int lazy_window=-1,unsigned ranking_stride=0,RestartBoundCache<Key,Hash>* shared_bounds=nullptr,unsigned window=0,unsigned threshold_depth=0,bool reserve_records=false,unsigned packed_index_mode=0,unsigned ranking_model=0):
+        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),reverse_frontier(reverse),tracker(root_tracker),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),fingerprint_index(fingerprint),packed_index(packed_index_mode),evaluator(h),dual_lazy_window(lazy_window),rank_stride(ranking_stride),rank_model(ranking_model),bound_cache(shared_bounds),bound_window(window),look_depth(threshold_depth) {
         if(packed_index&&(!PackedRecords||packed_index>2||!compact||fingerprint_index||cap>32000000||sizeof(size_t)<8))throw std::invalid_argument("packed index requires 64-bit packed compact records <=32M");
         if constexpr(PackedRecords){if(cap>PackedSearchRecord<Key>::ID_MASK||tracker||dual_lazy_window>=0||!compact||!fast_state||!bucket_lower||!grouped_open||fingerprint_index)throw std::invalid_argument("packed records require standard compact grouped forward workspace");}
         if(bound_cache&&((!window&&!look_depth)||!compact||!fast_state||!bucket_lower||!grouped_open||tracker||reverse||tail||lazy_window>=0||ranking_stride))throw std::invalid_argument("invalid restart-bound workspace");
         if(look_depth&&(!bound_cache||window||(look_depth!=2&&look_depth!=4)))throw std::invalid_argument("invalid threshold lookahead workspace");
+        if(rank_model&&(!PackedRecords||!rank_stride||rank_model>2||h.line_fusion||h.pdbs.size()!=1||!h.pdbs[0].packed_mode))throw std::invalid_argument("hard ranking requires packed regular 6666 workspace");
         if(rank_stride&&(!grouped_open||!bucket_lower||!compact||!fast_state||tracker||reverse_frontier||perimeter||lazy_window>=0||h.pdbs.size()!=1||!h.symmetry||!h.pdbs[0].zero_mode||h.dual_mixed||h.dynamic_partitions||h.pdbs[0].groups!=partition("6666")))throw std::invalid_argument("invalid residual ranking workspace");
         if(dual_lazy_window>=0&&(!compact||!bucket_lower||!grouped_open||!fast_state||tracker||h.dual_mixed||h.dual_partitions.size()!=1))throw std::invalid_argument("invalid lazy dual workspace configuration");
         if(dual_lazy_window>=0)dual_checked.reserve(std::min<size_t>(cap,1000000));
@@ -208,7 +209,7 @@ public:
     // The read-only marking phase can abort; once committing, finish atomically.
     template<class TimePoint>
     size_t reclaim_ranked(int upper,unsigned min_percent,TimePoint deadline){
-        if(!PackedRecords||!compact||!bucket_lower||!grouped_open||potential_target>=0||dual_lazy_window>=0||rank_stride||tracker||min_percent<1||min_percent>99)
+        if(!PackedRecords||!compact||!bucket_lower||!grouped_open||potential_target>=0||dual_lazy_window>=0||(rank_stride&&!rank_model)||tracker||min_percent<1||min_percent>99)
             throw std::logic_error("ranked reclaim requires standard packed workspace");
         const size_t old_size=records.size();
         RankKeep keep(old_size);
@@ -300,7 +301,7 @@ public:
                 bool changed=grouped.prefer(4,[&](uint32_t candidate){
                     const auto& a=records[candidate];
                     if(!live(candidate)||uint64_t(a.g())+a.h()>=uint64_t(upper))return std::numeric_limits<double>::infinity();
-                    ++result.rank_evaluated;return residual_order_score(heuristic.pdbs[0],unpack(a.key()),a.h());
+                    ++result.rank_evaluated;return residual_order_score(heuristic.pdbs[0],unpack(a.key()),a.h(),rank_model);
                 });
                 result.rank_changed+=changed;
             }

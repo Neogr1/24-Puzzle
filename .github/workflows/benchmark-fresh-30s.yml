@@ -1,0 +1,101 @@
+name: Quality-first independent uniform and high-MD paired pilot
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/benchmark-fresh-30s.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  cohort:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47677073129'
+          name: own-exact-results
+          path: exact
+      - run: |
+          python3 tools/make_own_corpus.py
+          python3 tools/make_fresh_30s.py --out cohort --exact exact
+          python3 tools/make_fresh_30s.py --out repeat --exact exact
+          diff -r cohort repeat
+          sha256sum cohort/*.txt > cohort/SHA256SUMS
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: fresh-30s-cohort
+          path: cohort/
+  compare:
+    needs: cohort
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: fresh-30s-cohort
+          path: cohort
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev time
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+      - run: |
+          set -euo pipefail
+          sha256sum -c cohort/SHA256SUMS
+          shard=${{ matrix.shard }}
+          mkdir -p results/uniform40 results/high_md40
+          bash tools/capture_benchmark_env.sh > "results/environment_$shard.txt"
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          test -n "$cpu"
+          common=(--pdb 6666 --zero-aware --packed-pdb --fast-lines --adaptive --compact --portfolio --lazy-partitions --fast-state --bucket-lower --grouped-open --seconds 30)
+          modes=(baseline gated8m)
+          for ((i=0;i<2;++i)); do
+            mode=${modes[$(((i+shard)%2))]}
+            flags=(--zero-direct --nodes 5000000)
+            if [ "$mode" = gated8m ]; then flags=(--component-zero --nodes 8000000); fi
+            for suite in uniform40 high_md40; do
+              /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "results/$suite/${mode}_$shard.time" taskset -c "$cpu" ./build/puzzle24 bench "${common[@]}" "${flags[@]}" --corpus "cohort/$suite.txt" --offset "$((shard*8))" --count 8 > "results/$suite/${mode}_$shard.csv"
+            done
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: fresh-30s-shard-${{ matrix.shard }}
+          path: results/
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: fresh-30s-cohort
+          path: cohort
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: fresh-30s-shard-*
+          path: results
+          merge-multiple: true
+      - run: |
+          for suite in uniform40 high_md40; do
+            python3 tools/score_stress.py "results/$suite" --count 40 --modes baseline gated8m > "results/$suite/summary.md"
+            cat "results/$suite/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: fresh-30s-results
+          path: |
+            results/
+            cohort/

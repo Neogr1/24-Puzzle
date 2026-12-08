@@ -18,7 +18,7 @@
 ## 진행 중 및 다음 우선순위
 
 1. 7656 미채택: 10초 평균 초과 1.88→2.28, RSS 964→3907MiB, 증분 비용 증가. 데이터 보존, 추가 대형 생성 보류.
-2. 기존 5/10초 epoch 960회 완료: 5초 gated8M 3.40→2.44, 10초 epoch8M 2.12 vs gated8M 2.52/baseline 2.04; 채택 보류. 30초 고정 기준선 646회 완료 및 독립 replay 통과, paired pilot 진행 중. 30초에서 해 품질 우선 평가하고, 6/7M·epoch 변형은 실제 결과에 따라 선별. 새 seed 반복 검증.
+2. 기존 5/10초 epoch 960회 완료: 5초 gated8M 3.40→2.44, 10초 epoch8M 2.12 vs gated8M 2.52/baseline 2.04; 채택 보류. 30초 고정 기준선 646회 완료 및 독립 replay 통과, paired 320회 완료: 30초 Korf50 gated8M 평균 초과 1.80→1.60, exact19→23, RSS965→721MiB; Stress30 소폭 개선. 독립 uniform40/high-MD40 (160회 paired) 검증 실행, 채택 보류. 30초에서 해 품질 우선 평가하고, 6/7M·epoch 변형은 실제 결과에 따라 선별. 새 seed 반복 검증.
 3. 자체 정확 거리 데이터 확충, admissible PDB 보존 및 학습 기반 노드 순서/정확 탐색 강화 우선. 496개는 고정 기준선 및 동결 후보의 평가에만 사용하고 개별 입력 튜닝 금지. 별도 신규 hard corpus로 일반화 확인.
 
 
@@ -30,7 +30,7 @@
 | 7타일 Zero-Aware / 연결요소 압축 | gated 160회 완료: Korf50 RSS 964.7→689.5MiB, 해 품질 거의 동일, Stress30 소폭 악화; 저메모리 후보 유지 | [연구 문서](docs/research/component-rank.ko.md), 5s gated8M 평균 초과 3.44→2.64, 10s 2.12→2.68으로 조건부 후보; 7타일 단일 그룹 40.67억 상태 생성 완료, 7656 paired 완료/미채택, 추가 생성 보류; epoch/capacity 비교로 전환 |
 | 학습 기반 잔차 | 실제 PDB validation MAE 2.604→1.980, same-h sibling 66.41%; 555/964 과대평가 | 동일 (g,h) bucket 내 stride16·최대4개 order-only 후보 30s paired 160회, 증명/가지치기 변경 없음. hard cohort 확충 및 독립 검증 후 채택 결정 |
 | Cut-budget integer closure / Dual cut | 8-puzzle 개선, 5×5 3타일 264 PDB 실험 추가 하한 강화 0 | [연구 문서](docs/research/cut-budget.ko.md), 3타일 구성 보류; 큰 패턴/교차 그룹의 추가 정보 이득 확인 전 대형 생성 금지 |
-| 분할 Walking Distance | 12+12/8+8+8 독립 5×5 0-1 BFS 검증; uniform10000 MD 강화 3288/579, LC 강화 780/94 | 기존 전체 WD가 분할 합을 지배. 6666 두 그룹의 합집합 WD와 기존 PDB 합을 부분집합별 max 후 비중첩 합하는 hybrid audit 진행; 하한·메모리 효과 없으면 보류. |
+| 분할 Walking Distance | 12+12/8+8+8 독립 5×5 0-1 BFS 검증; uniform10000 MD 강화 3288/579, LC 강화 780/94 | 실제 full WD/PDB 감사 완료: Korf50 기존 PDB 81.50→81.54, OwnUniform100 81.84→82.04; pair hybrid는 full max 대비 1/150만 강화. 비용 대비 이득 부족, 솔버 통합 보류. |
 | 양방향 탐색 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

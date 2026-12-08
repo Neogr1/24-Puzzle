@@ -300,3 +300,9 @@ Independent experimental copy of GroupedOpen uses stable unordered_map value poi
 Benchmark diagnostics: strict deadline, historical +250ms tolerance, max overrun, weighted expansions/s, full resource coverage, 30s Phase A quality and resource gates separately. Local Python 12 unit tests passed before additional partial-resource check, CI pending. Recompute original paired run48029154659 DeepCubeA496: gated16M strict351/496, packed32M315/496, both >250ms zero, max overrun .157509/.097140s. This corrects interpretation of '30s' as a target rather than exact hard runtime limit. [Branch profiling overhead pilot](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-branch-overhead-30s.yml) packed32M same cap off/on, 100 searches on full Korf50, max-parallel2 to limit runner competition; no result yet. Existing full reclaim run48058337885 and hard cohort48058337887 not cancelled. Official recommendation unchanged.
 
 한글 요약: 주소 재사용은 실제 솔버 미통합. 시간 초과와 메모리 기준 및 계측 비용을 명확히 분리해 보고.
+
+## Branch profiling overhead completed (2026-12-08)
+
+Run48064565779 artifact16173485039 SHA256 eeca0497b9c4ec8f722244860f47116bad0e36d94cc7b413b503711ee4ceb9f8 verified. Independent replay100/100 and on-mode branch identity. Korf50 packed32M off/on exact28/28, extra1.12/1.12, W/T/L0/50/0, expansions/s848217.44/850883.28, mean seconds28.663534/28.636864, peak RSS1430.422/1430.965MiB, both 44 restarts, 46 strict overruns and zero >250ms. No observed throughput penalty in this one paired run, +0.31% may be noise, not evidence of intrinsic acceleration. Retain profiling in research comparisons. [CSV](../../benchmarks/branch_overhead_30s_summary.csv).
+
+계측 실험 결과 동일 해 길이, 비용 0이라고 단정하지 않음.

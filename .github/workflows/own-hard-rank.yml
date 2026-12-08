@@ -1,0 +1,59 @@
+name: Hard exact PDB pairwise residual ranking
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/own-hard-rank.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  features:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47677073129'
+          name: own-exact-results
+          path: old
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '48058337887'
+          name: own-hard-results
+          path: new
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev time python3-numpy
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --target exact_features -j2
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          bash tools/capture_benchmark_env.sh > results/environment.txt
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          test -n "$cpu"
+          for cohort in old new; do
+            for split in train validation; do
+              sha256sum "$cohort/labels/$split.csv" >> results/inputs.sha
+              /usr/bin/time -v -o "results/${cohort}_$split.time" taskset -c "$cpu" ./build/exact_features db "$cohort/labels/$split.csv" > "results/${cohort}_$split.csv" 2> "results/${cohort}_$split.log"
+            done
+          done
+          test "$(wc -l < results/old_train.csv)" = 3065
+          test "$(wc -l < results/old_validation.csv)" = 965
+          test "$(wc -l < results/new_train.csv)" = 3357
+          test "$(wc -l < results/new_validation.csv)" = 960
+          OPENBLAS_NUM_THREADS=1 /usr/bin/time -v -o results/train_model.time taskset -c "$cpu" python3 tools/train_hard_rank.py results/old_train.csv results/new_train.csv results/old_validation.csv results/new_validation.csv results/model.json --source actual_pdb > results/training.log
+          cat results/training.log >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: own-hard-rank-results
+          path: results/

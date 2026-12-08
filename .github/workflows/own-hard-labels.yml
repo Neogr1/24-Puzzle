@@ -1,0 +1,103 @@
+name: Own hard exact label cohort 120s
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/own-hard-labels.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  cohort:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47677073129'
+          name: own-exact-results
+          path: prior
+      - run: |
+          set -euo pipefail
+          python3 tools/make_own_corpus.py
+          python3 tools/test_own_exact.py
+          python3 tools/own_hard.py generate --prior prior --out cohort
+          sha256sum cohort/own_hard_roots.txt cohort/manifest.csv > cohort/SHA256SUMS
+          python3 --version > cohort/python.txt
+          git rev-parse HEAD > cohort/commit.txt
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: own-hard-cohort
+          path: cohort/
+          if-no-files-found: error
+  label:
+    needs: cohort
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: own-hard-cohort
+          path: cohort
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev time
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+      - run: |
+          sha256sum -c cohort/SHA256SUMS
+          mkdir -p results
+          shard=${{ matrix.shard }}
+          bash tools/capture_benchmark_env.sh > "results/environment_$shard.txt"
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          test -n "$cpu"
+          common=(--pdb 6666 --seconds 120 --nodes 32000000 --reserve-records --packed-records --packed-index 2 --packed-reclaim-percent 20 --branch-stats --adaptive --compact --portfolio --packed-pdb --zero-aware --component-zero --lazy-partitions --fast-state --bucket-lower --fast-lines --grouped-open)
+          /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "results/label_$shard.time" taskset -c "$cpu" ./build/puzzle24 bench "${common[@]}" --corpus cohort/own_hard_roots.txt --offset "$((shard*10))" --count 10 > "results/label_$shard.csv"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: own-hard-shard-${{ matrix.shard }}
+          path: results/
+          if-no-files-found: error
+  summary:
+    needs: label
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: own-hard-cohort
+          path: cohort
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: own-hard-shard-*
+          path: results
+          merge-multiple: true
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47677073129'
+          name: own-exact-results
+          path: prior
+      - run: |
+          set -euo pipefail
+          python3 tools/make_own_corpus.py
+          sha256sum -c cohort/SHA256SUMS
+          python3 tools/own_hard.py extract --prior prior --manifest cohort/manifest.csv --raw results --out labels
+          cat labels/summary.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: own-hard-results
+          path: |
+            cohort/
+            results/
+            labels/

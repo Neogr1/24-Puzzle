@@ -51,10 +51,10 @@ def generate(root,out):
         w=csv.writer(f);w.writerow(['case','stratum','split','board']);w.writerows((i,s,t,' '.join(map(str,b))) for i,s,t,b in rows)
     print('cohort',len(rows),'sha256',hashlib.sha256((out/'own_exact_roots.txt').read_bytes()).hexdigest())
 
-def extract(root,out,manifest,raw):
+def extract(root,out,manifest,raw,extra_excluded=()):
     with manifest.open(newline='') as f: cases={int(r['case']):r for r in csv.DictReader(f)}
     if not cases:raise ValueError('empty manifest')
-    results={}; excluded=exclusions(root); owners=defaultdict(set); labels={}; stats=defaultdict(Counter)
+    results={}; excluded=exclusions(root)|set(extra_excluded); owners=defaultdict(set); labels={}; stats=defaultdict(Counter)
     for file in sorted(raw.glob('*.csv')):
         if not re.fullmatch(r'label_\d+\.csv',file.name):continue
         with file.open(newline='') as f:

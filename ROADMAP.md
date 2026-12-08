@@ -25,7 +25,7 @@
 | 과제 | 상태 | 다음 결정 |
 | --- | --- | --- |
 | 투영 상태 공유 하한 | [320회 비교 완료](https://github.com/Neogr1/24-Puzzle/actions/runs/47675941012), 미채택 | 평균 2.171% vs 기준선 1.835%; 기존 하한 강화 0.024%에 그쳐 잠정 보류 |
-| 자체 정확 거리 데이터 | [144개 구축 실험](https://github.com/Neogr1/24-Puzzle/actions/workflows/own-exact-labels.yml), 완료, 107/144 증명 및 4923 레이블, 독립 replay 통과 | hard cohort 확충 및 PDB 잔차 추출; [연구 문서](docs/research/own-exact.ko.md) |
+| 자체 정확 거리 데이터 | [144개 구축 실험](https://github.com/Neogr1/24-Puzzle/actions/workflows/own-exact-labels.yml), 완료, 107/144 증명 및 4923 레이블, 독립 replay 통과 | hard cohort120개 동결(seed0x24eac8, 40×walk160/240/uniform), 120s 별도 정확 거리 증명, prior roots/labels 제외, train72/val24/test24; PDB 잔차 추출은 검증 후; [연구 문서](docs/research/own-exact.ko.md) |
 | Dual PDB | eager 및 deferred 미채택 (lazy4 2.10% vs 1.87%, lazy_all 2.76%) | [연구 문서](docs/research/dual-pdb.ko.md), 비용 대비 이득 부족으로 보류; 기본 모델 유지 |
 | 7타일 Zero-Aware / 연결요소 압축 | gated 160회 완료: Korf50 RSS 964.7→689.5MiB, 해 품질 거의 동일, Stress30 소폭 악화; 저메모리 후보 유지 | [연구 문서](docs/research/component-rank.ko.md), 5s gated8M 평균 초과 3.44→2.64, 10s 2.12→2.68으로 조건부 후보; 7타일 단일 그룹 40.67억 상태 생성 완료, 7656 paired 완료/미채택, 추가 생성 보류; epoch/capacity 비교로 전환 |
 | 학습 기반 잔차 | 실제 PDB validation MAE 2.604→1.980, same-h sibling 66.41%; 555/964 과대평가 | 동일 (g,h) stride16 160회 완료: Korf50 전부 동률, Stress30 1패, 미채택. hard labels 및 ranking objective 재검토 |
@@ -40,8 +40,8 @@
 | 20M/24M 용량 및 exact reserve | local 32B record fill 24M RSS1001440→751616KiB, checksum 일치 | opt-in --reserve-records, 16M baseline/reserve16M/20M/24M/reserve16M+lazy, 400회 완료: baseline/reserve16/20/24/lazy16 mean extra1.24/1.24/1.36/1.28/1.16, Stress30 lazy16 동률, 20/24M 악화; 별도 reserve 단독 채택 보류 |
 | 24B exact 탐색 레코드 | 기존32B 대비25% 축소, local 200만 field roundtrip / 9 reject 통과, 32M RSS1001600→751616KiB | opt-in packed workspace, 320회 완료: packed32M vs reserved16M exact25→28, mean extra1.36→1.16, restart103→43, RSS1431MiB, stress100.10→100.033. full1292회 완료: exact411→428, extra0.3911→0.3065, restarts666→247, RSS1433MiB; 30초 연구 추천 packed32M 승격 |
 | Packed index | 25-bit exact ID + 7-bit fingerprint, optional nonpower-of-two slots; local synthetic 2M keys insert/hit/miss passed | 240회 완료: Korf50/Stress30 전부 해 길이 동률, tagged/dense expanded +6.46%/+6.10%, dense RSS1361MiB; dense 후속 후보 |
-| Packed rank 기반 frontier 회수 | 32M 합성 DAG 전수 mark 및 5,664,807 rank/parent 검증, remap 128MB→6MB | dense32M baseline vs 20/40% 회수, 240회 30s, 최소3s 남았을 때 시도, 기존 회수와 동일성 통합 검증 및 RSS gate |
-| Grouped Potential OPEN | 기존 per-record potential 5M/10s 미채택, 32M에서 bucket score 재정렬 local 40000 pop oracle 일치, 1M×40 reweight 0.805693→0.0117478s | Dense32M 동일 baseline/always potential/stall mix 240회 paired, 30s, branch stats 및 potential expansion counter; 실제 품질 확인 전 미채택 |
+| Packed rank 기반 frontier 회수 | 32M 합성 DAG 전수 mark 및 5,664,807 rank/parent 검증, remap 128MB→6MB | 240회 완료: Korf50 exact27→30/29, extra1.16→0.92/1.08, restart44→10/20, OPEN/exp1.7650→1.7228/1.7366, reclaim20 W/T/L6/44/0. Stress30 100.10→99.967. full packed32M/dense/reclaim20 1938회 동결 평가 시작; 공식 packed32M 유지 |
+| Grouped Potential OPEN | 기존 per-record potential 5M/10s 미채택, 32M에서 bucket score 재정렬 local 40000 pop oracle 일치, 1M×40 reweight 0.805693→0.0117478s | 240회 완료: Korf50 exact28→19/26, extra1.12→3.04/1.24, OPEN/exp1.7665→2.0098/1.9790, bound prune18.77→5.46/7.03%. 품질 악화로 미채택 |
 | 양방향 탐색 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

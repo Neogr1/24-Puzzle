@@ -2,6 +2,7 @@
 #include "incremental.hpp"
 #include "branch_stats.hpp"
 #include "search_record.hpp"
+#include "dense_index.hpp"
 #include <type_traits>
 #include "perimeter.hpp"
 #include "grouped_open.hpp"
@@ -40,6 +41,7 @@ template<bool PackedRecords=false> class AnytimeWorkspaceImpl {
     const ReverseFrontier* reverse_frontier;
     const RootPatternTracker* tracker;
     bool fast_state, bucket_lower, grouped_open, fingerprint_index;
+    unsigned packed_index=0;
     static constexpr uint32_t ID_MASK=(1u<<23)-1;
     std::vector<uint32_t> f_counts;
     uint32_t min_f=UINT32_MAX;
@@ -66,9 +68,17 @@ template<bool PackedRecords=false> class AnytimeWorkspaceImpl {
         return double(h)/double(potential_target-int(g));
     }
     uint32_t tag(size_t hash)const{return uint32_t(hash>>(sizeof(size_t)*8-9))<<23;}
-    uint32_t decode(uint32_t slot_value)const{return fingerprint_index&&slot_value!=NONE?slot_value&ID_MASK:slot_value;}
-    uint32_t encode(uint32_t id,size_t hash)const{return fingerprint_index?id|tag(hash):id;}
+    uint32_t decode(uint32_t slot_value)const{if constexpr(PackedRecords){if(packed_index)return DenseIndex32::decode(slot_value);}return fingerprint_index&&slot_value!=NONE?slot_value&ID_MASK:slot_value;}
+    uint32_t encode(uint32_t id,size_t hash)const{if constexpr(PackedRecords){if(packed_index)return DenseIndex32::encode(id,hash);}return fingerprint_index?id|tag(hash):id;}
     size_t slot(Key key,size_t hash) const {
+        if constexpr(PackedRecords){if(packed_index){
+            size_t i=packed_index==2?DenseIndex32::home(hash,slots.size()):hash&(slots.size()-1);
+            while(slots[i]!=NONE){
+                uint32_t v=slots[i];
+                if(DenseIndex32::match(v,hash)&&records[DenseIndex32::decode(v)].key()==key)break;
+                i=packed_index==2?DenseIndex32::next(i,slots.size()):(i+1)&(slots.size()-1);
+            }return i;
+        }}
         size_t i=hash&(slots.size()-1);
         const uint32_t wanted=tag(hash);
         while(slots[i]!=NONE){
@@ -128,8 +138,9 @@ template<bool PackedRecords=false> class AnytimeWorkspaceImpl {
     }
 public:
     enum class Stop { goal, deadline, capacity, exhausted };
-    AnytimeWorkspaceImpl(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false,const ReverseFrontier* reverse=nullptr,const RootPatternTracker* root_tracker=nullptr,int lazy_window=-1,unsigned ranking_stride=0,RestartBoundCache<Key,Hash>* shared_bounds=nullptr,unsigned window=0,unsigned threshold_depth=0,bool reserve_records=false):
-        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),reverse_frontier(reverse),tracker(root_tracker),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),fingerprint_index(fingerprint),evaluator(h),dual_lazy_window(lazy_window),rank_stride(ranking_stride),bound_cache(shared_bounds),bound_window(window),look_depth(threshold_depth) {
+    AnytimeWorkspaceImpl(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false,const ReverseFrontier* reverse=nullptr,const RootPatternTracker* root_tracker=nullptr,int lazy_window=-1,unsigned ranking_stride=0,RestartBoundCache<Key,Hash>* shared_bounds=nullptr,unsigned window=0,unsigned threshold_depth=0,bool reserve_records=false,unsigned packed_index_mode=0):
+        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),reverse_frontier(reverse),tracker(root_tracker),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),fingerprint_index(fingerprint),packed_index(packed_index_mode),evaluator(h),dual_lazy_window(lazy_window),rank_stride(ranking_stride),bound_cache(shared_bounds),bound_window(window),look_depth(threshold_depth) {
+        if(packed_index&&(!PackedRecords||packed_index>2||!compact||fingerprint_index||cap>32000000||sizeof(size_t)<8))throw std::invalid_argument("packed index requires 64-bit packed compact records <=32M");
         if constexpr(PackedRecords){if(cap>PackedSearchRecord<Key>::ID_MASK||tracker||dual_lazy_window>=0||!compact||!fast_state||!bucket_lower||!grouped_open||fingerprint_index)throw std::invalid_argument("packed records require standard compact grouped forward workspace");}
         if(bound_cache&&((!window&&!look_depth)||!compact||!fast_state||!bucket_lower||!grouped_open||tracker||reverse||tail||lazy_window>=0||ranking_stride))throw std::invalid_argument("invalid restart-bound workspace");
         if(look_depth&&(!bound_cache||window||(look_depth!=2&&look_depth!=4)))throw std::invalid_argument("invalid threshold lookahead workspace");
@@ -140,7 +151,7 @@ public:
         // Reserve the exact cap only when requested. This avoids transient
         // coexistence of old and doubled record arrays at large capacities.
         records.reserve(reserve_records?cap:std::min<size_t>(cap,1000000));
-        if(compact){size_t n=1;while(n<cap+cap/2+1)n*=2;slots.assign(n,NONE);}
+        if(compact){size_t n=1;if(packed_index==2)n=DenseIndex32::slots(cap);else while(n<cap+cap/2+1)n*=2;slots.assign(n,NONE);}
         else best_g.reserve(std::min<size_t>(cap,1000000));
         RootPatternTracker::Packed tracked=tracker?tracker->root():RootPatternTracker::Packed{};
         add(pack(start),NONE,0,std::max(h(start),RootPatternTracker::sum(tracked)),255,uint8_t(blank(start)),tracked);

@@ -137,3 +137,7 @@ if(NOT MSVC)
  target_compile_options(packed_workspace_test PRIVATE -O3 -Wall -Wextra)
 endif()
 add_test(NAME packed_workspace_test COMMAND packed_workspace_test)
+
+add_executable(dense_index_test tests/dense_index_test.cpp)
+target_include_directories(dense_index_test PRIVATE src)
+add_test(NAME dense_index_test COMMAND dense_index_test 100000)

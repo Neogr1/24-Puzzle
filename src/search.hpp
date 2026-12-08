@@ -16,7 +16,7 @@
 namespace p24 {
 using Clock=std::chrono::steady_clock;
 struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;uint64_t reclaimed=0,reclaims=0,restarts=0,reverse_expanded=0,meetings=0;double reverse_seconds=0;size_t reverse_records=0;uint64_t polish_expanded=0,polish_hits=0,polish_improvements=0;double polish_seconds=0;uint64_t root_pattern_expanded=0,root_pattern_hits=0,root_pattern_failure_hits=0,root_pattern_live_hits=0,root_pattern_live_writes=0,root_pattern_evaluated=0,root_pattern_stronger=0,root_pattern_gain_sum=0;int root_pattern_exact=0,root_pattern_gain=0,root_pattern_groups=0;double root_pattern_seconds=0;uint64_t dual_lazy_evaluated=0,dual_lazy_raised=0,dual_lazy_pruned=0,dual_lazy_requeued=0,epoch_restarts=0,rank_attempts=0,rank_evaluated=0,rank_changed=0,bound_backups=0,bound_cache_hits=0,bound_cache_writes=0,look_attempts=0,look_evals=0,look_proved=0,look_cache_prunes=0;bool branch_profile=false;std::array<BranchCounts,2> branches{};};
-struct Options {bool branch_stats=false,reserve_records=false;double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;bool grouped_open=false;bool fingerprint_index=false;bool reclaim_open=false;int dual_lazy_window=-1;int portfolio_epoch_ms=0;unsigned residual_rank_stride=0,restart_bound_window=0,threshold_look_depth=0;int root_pattern_percent=0,root_pairing=0;bool root_cache=false,root_live_cache=false;const Pdb* root_pdb=nullptr;int reverse_percent=0;int polish_percent=0;bool polish_ascending=false;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
+struct Options {bool branch_stats=false,reserve_records=false,packed_records=false;double seconds=10;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;bool grouped_open=false;bool fingerprint_index=false;bool reclaim_open=false;int dual_lazy_window=-1;int portfolio_epoch_ms=0;unsigned residual_rank_stride=0,restart_bound_window=0,threshold_look_depth=0;int root_pattern_percent=0,root_pairing=0;bool root_cache=false,root_live_cache=false;const Pdb* root_pdb=nullptr;int reverse_percent=0;int polish_percent=0;bool polish_ascending=false;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
 struct Node {Key key;uint32_t parent;uint16_t g,h;uint8_t move;};
 struct Item {double f;uint16_t h;uint32_t id;bool operator<(const Item& o)const{return f!=o.f?f>o.f:(h!=o.h?h>o.h:id<o.id);}};
 struct Phase {bool exhausted=false;int lower=0;};
@@ -75,13 +75,14 @@ inline Result ida(const Board& start,const Heuristic& h,const Options& o){
  }
  r.seconds=std::chrono::duration<double>(Clock::now()-t).count();return r;
 }
-inline Result solve(const Board& b,const Heuristic& h,const Options& o){
+template<bool PackedRecords=false> inline Result solve_impl(const Board& b,const Heuristic& h,const Options& o){
  if(!solvable(b))throw std::invalid_argument("unsolvable board or invalid permutation");
  if(!std::isfinite(o.seconds)||o.seconds<=0||o.nodes<5||o.nodes>=UINT32_MAX||!std::isfinite(o.weight)||(o.weight!=0&&o.weight<1))throw std::invalid_argument("positive timeout and node limit >= 5 required");
  Result r;r.branch_profile=o.branch_stats;auto t=Clock::now();r.lower=h(b);if(b==goal()){r.found=r.optimal=true;return r;}
  auto end=t+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(o.seconds));
  std::vector<double> weights=o.weight>0?std::vector<double>{o.weight}:std::vector<double>{4.,2.5,1.7,1.3,1.1,1.};if(!o.anytime)weights.resize(1);
  if(o.adaptive && o.anytime && o.weight==0 && !o.focal){
+  using Workspace=AnytimeWorkspaceImpl<PackedRecords>;
   std::unique_ptr<RootPatternTracker> tracker;
   if(o.root_pattern_percent){
    if(!o.root_pdb&&h.pdbs.size()!=1)throw std::invalid_argument("root tracking requires one PDB partition or a separate root PDB");
@@ -91,7 +92,7 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
    r.root_pattern_expanded=tracker->expanded;r.expanded+=tracker->expanded;r.root_pattern_exact=tracker->exact_groups;r.root_pattern_seconds=tracker->seconds;
    r.root_pattern_gain=std::max(0,RootPatternTracker::sum(tracker->root())-r.lower);r.lower+=r.root_pattern_gain;
   }
-  std::unique_ptr<AnytimeWorkspace> workspace;
+  std::unique_ptr<Workspace> workspace;
   std::unique_ptr<RestartBoundCache<Key,Hash>> bounds;
   if(o.restart_bound_window||o.threshold_look_depth)bounds=std::make_unique<RestartBoundCache<Key,Hash>>(20);
   std::unique_ptr<Perimeter> tail;
@@ -118,7 +119,7 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
    // Control intervals and smoothed weights limit heap rebuild overhead.
    double interval=std::min(remaining,std::clamp(o.seconds*(r.found?0.13:0.08),0.08,1.5));
    auto stop=now+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(interval));
-   if(!workspace){workspace=std::make_unique<AnytimeWorkspace>(b,h,forward_cap,o.incremental,o.compact,o.portfolio?generation%4:0,tail.get(),o.fast_state,o.bucket_lower,o.grouped_open,o.fingerprint_index,reverse.get(),tracker.get(),o.dual_lazy_window,o.residual_rank_stride,bounds.get(),o.restart_bound_window,o.threshold_look_depth,o.reserve_records);++generation;last_progress=Clock::now();}
+   if(!workspace){workspace=std::make_unique<Workspace>(b,h,forward_cap,o.incremental,o.compact,o.portfolio?generation%4:0,tail.get(),o.fast_state,o.bucket_lower,o.grouped_open,o.fingerprint_index,reverse.get(),tracker.get(),o.dual_lazy_window,o.residual_rank_stride,bounds.get(),o.restart_bound_window,o.threshold_look_depth,o.reserve_records);++generation;last_progress=Clock::now();}
    // Preserve the initial weighted search; use a tighter, incumbent-relative
    // ranking after the first solution. All puzzle solutions have equal parity.
    bool potential=r.found&&(o.potential_mode==1||(o.potential_mode==2&&(quality_stalls/2)%2==0));
@@ -128,7 +129,7 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
    int old_lower=r.lower;
    auto status=workspace->advance(stop,r);
    if(o.stitch)workspace->stitch(r);
-   if(o.opportunistic&&status==AnytimeWorkspace::Stop::goal&&Clock::now()<end){
+   if(o.opportunistic&&status==Workspace::Stop::goal&&Clock::now()<end){
     auto polish_end=std::min(end,Clock::now()+std::chrono::milliseconds(35));
     r.path=refine_path(b,r.path,polish_end,r.expanded);
    }
@@ -137,12 +138,12 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
    if(progress_enabled)search_progress(r.expanded,r.lower,r.found?int(r.path.size()):-1,r.peak_nodes);
    if(r.found&&r.lower>upper)throw std::logic_error("incumbent below certified lower bound");
    if(r.found&&r.lower==upper){r.optimal=true;break;}
-   if(status==AnytimeWorkspace::Stop::exhausted)break;
+   if(status==Workspace::Stop::exhausted)break;
    bool improved=r.found&&r.path.size()<previous;
    if(improved)quality_stalls=0;else if(r.found)++quality_stalls;
    // A voluntary restart is allowed only after sustained lack of shorter paths,
    // with enough budget left for another substantial search. Keep incumbent/L.
-   bool stalled=o.stall_restart&&r.found&&quality_stalls>=3&&status==AnytimeWorkspace::Stop::deadline&&
+   bool stalled=o.stall_restart&&r.found&&quality_stalls>=3&&status==Workspace::Stop::deadline&&
        std::chrono::duration<double>(end-Clock::now()).count()>2*interval;
    bool epoch=false;
    if(o.portfolio_epoch_ms){
@@ -150,10 +151,10 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
     if(improved||r.lower>old_lower)last_progress=stamp;
     auto ms=[](auto d){return std::chrono::duration_cast<std::chrono::milliseconds>(d).count();};
     epoch=portfolio_epoch_due(o.portfolio_epoch_ms,ms(stamp-last_progress),ms(search_end-stamp),
-      std::max<int64_t>(1,int64_t(interval*1000)),r.found,status==AnytimeWorkspace::Stop::deadline);
+      std::max<int64_t>(1,int64_t(interval*1000)),r.found,status==Workspace::Stop::deadline);
     if(epoch){++r.epoch_restarts;last_progress=stamp;}
    }
-   bool capped=status==AnytimeWorkspace::Stop::capacity||stalled||epoch;
+   bool capped=status==Workspace::Stop::capacity||stalled||epoch;
    if(stalled||epoch)quality_stalls=0;
    if(o.portfolio){++trials[arm];rewards[arm]+=(improved?(previous==SIZE_MAX?2.0:double(previous-r.path.size())):0.0)+0.25*std::max(0,r.lower-old_lower);}
    if(capped){
@@ -245,5 +246,13 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
   if(phase.exhausted&&r.found){r.optimal=true;r.lower=r.path.size();break;}
  }
  r.seconds=std::chrono::duration<double>(Clock::now()-t).count();return r;
+}
+inline Result solve(const Board& b,const Heuristic& h,const Options& o){
+ if(o.packed_records){
+  if(!o.adaptive||!o.anytime||o.weight!=0||o.focal||!o.compact||!o.fast_state||!o.bucket_lower||!o.grouped_open||!o.reserve_records||o.nodes>32000000||o.root_pattern_percent||o.fingerprint_index||o.dual_lazy_window>=0||o.reclaim_open||o.reverse_percent||o.perimeter_depth||o.potential_mode||o.residual_rank_stride||o.restart_bound_window||o.threshold_look_depth||o.refine||o.opportunistic||o.polish_percent||o.stitch||o.stall_restart||o.portfolio_epoch_ms)
+   throw std::invalid_argument("packed records require reserved standard compact grouped forward search <=32M");
+  return solve_impl<true>(b,h,o);
+ }
+ return solve_impl<false>(b,h,o);
 }
 }

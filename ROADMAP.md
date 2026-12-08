@@ -38,6 +38,7 @@
 | 30초 레코드 한도 확대 | Gated8M→12/16M, 2GiB 목표 내 가설 | 240회 완료/replay 통과: Korf50 mean extra 1.56→1.36/1.36, exact23→24/25, worst6→4, 16M RSS1030MiB. 8M/16M 전체 paired1292회 완료: DeepCubeA496 exact383→410, extra0.5202→0.3952, restart1794→688, RSS722→1031MiB; 30초 연구 추천16M 채택 |
 | 실제 탐색 분기율 | opt-in --branch-stats, 합법/비역행/중복/하한/OPEN 신규·개선, incumbent 전후 구분 | 911 합성 및 전체 paired1292회 독립 회계 통과; DeepCubeA496 OPEN/expanded 1.64868→1.66420, expanded 감소7.44%, pre 동일2.34276. 분기율과 해 품질/총 확장 함께 비교 |
 | 20M/24M 용량 및 exact reserve | local 32B record fill 24M RSS1001440→751616KiB, checksum 일치 | opt-in --reserve-records, 16M baseline/reserve16M/20M/24M/reserve16M+lazy, 400회 동일 30s 및 branch stats; 2GiB 실제 RSS 확인 후 선별 |
+| 24B exact 탐색 레코드 | 기존32B 대비25% 축소, local 200만 field roundtrip / 9 reject 통과, 32M RSS1001600→751616KiB | opt-in packed workspace, 실제 16M/24M/32M 320회 비교, 동일24M layout control, branch+replay+RSS 확인; 기존400회 유지 |
 | 양방향 탐색 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

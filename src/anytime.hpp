@@ -1,6 +1,8 @@
 #pragma once
 #include "incremental.hpp"
 #include "branch_stats.hpp"
+#include "search_record.hpp"
+#include <type_traits>
 #include "perimeter.hpp"
 #include "grouped_open.hpp"
 #include "residual_order.hpp"
@@ -17,10 +19,10 @@
 namespace p24 {
 // Search workspace survives weight changes. Immutable records preserve paths
 // even when a better g-value supersedes an ancestor. Reopen improved states.
-class AnytimeWorkspace {
+template<bool PackedRecords=false> class AnytimeWorkspaceImpl {
     static constexpr uint32_t NONE = UINT32_MAX;
-    struct Record { Key key; uint32_t parent, g; uint16_t h; uint8_t move; bool open; uint8_t blank_pos; RootPatternTracker::Packed tracked; };
-    static_assert(sizeof(Record)==32);
+    using Record=std::conditional_t<PackedRecords,PackedSearchRecord<Key>,FullSearchRecord<Key>>;
+    static_assert(sizeof(Record)==(PackedRecords?24:32));
     struct Entry {
         double f; uint16_t h; uint32_t id;
         bool operator<(const Entry& b) const {
@@ -71,7 +73,7 @@ class AnytimeWorkspace {
         const uint32_t wanted=tag(hash);
         while(slots[i]!=NONE){
             const uint32_t value=slots[i];
-            if((!fingerprint_index||(value&~ID_MASK)==wanted)&&records[decode(value)].key==key)break;
+            if((!fingerprint_index||(value&~ID_MASK)==wanted)&&records[decode(value)].key()==key)break;
             i=(i+1)&(slots.size()-1);
         }
         return i;
@@ -82,18 +84,18 @@ class AnytimeWorkspace {
     }
     bool live(uint32_t id) const {
         const auto& r = records[id];
-        if (!r.open) return false;
-        return compact || lookup(r.key)==id;
+        if (!r.open()) return false;
+        return compact || lookup(r.key())==id;
     }
     void count_add(uint32_t f){
         if(f>=f_counts.size())f_counts.resize(size_t(f)+1,0);
         ++f_counts[f];min_f=std::min(min_f,f);
     }
     void close(uint32_t id){
-        auto& r=records[id];if(!r.open)return;
-        r.open=false;
+        auto& r=records[id];if(!r.open())return;
+        r.set_open(false);
         if(bucket_lower){
-            uint32_t f=r.g+r.h;
+            uint32_t f=r.g()+r.h();
             if(!f_counts[f])throw std::logic_error("lower bucket underflow");
             --f_counts[f];
             if(f==min_f&&!f_counts[f]){
@@ -104,7 +106,8 @@ class AnytimeWorkspace {
     }
     void add(Key key,uint32_t parent,uint32_t g,int h,uint8_t move,uint8_t z,RootPatternTracker::Packed tracked={},bool checked=false) {
         uint32_t id=static_cast<uint32_t>(records.size());
-        records.push_back({key,parent,g,static_cast<uint16_t>(h),move,true,z,tracked});
+        if constexpr(PackedRecords){if(h<0||h>int(PackedSearchRecord<Key>::H_MASK)||g>id)throw std::logic_error("packed record invariant");}
+        records.emplace_back(key,parent,g,static_cast<uint16_t>(h),move,true,z,tracked);
         if(dual_lazy_window>=0)dual_checked.push_back(checked);
         if(compact){size_t hash=Hash{}(key),i=slot(key,hash);if(slots[i]!=NONE)close(decode(slots[i]));slots[i]=encode(id,hash);}
         else{if(bucket_lower){auto old=lookup(key);if(old!=NONE)close(old);}best_g[key]=id;}
@@ -119,14 +122,15 @@ class AnytimeWorkspace {
     void clean_weighted(){while(!open_empty()&&!live(open_top()))open_pop();}
     std::string path(uint32_t id) const {
         std::string p;
-        for (;records[id].parent!=NONE;id=records[id].parent) p+=LABEL[records[id].move];
+        for (;records[id].parent()!=NONE;id=records[id].parent()) p+=LABEL[records[id].move()];
         std::reverse(p.begin(),p.end());
         return p;
     }
 public:
     enum class Stop { goal, deadline, capacity, exhausted };
-    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false,const ReverseFrontier* reverse=nullptr,const RootPatternTracker* root_tracker=nullptr,int lazy_window=-1,unsigned ranking_stride=0,RestartBoundCache<Key,Hash>* shared_bounds=nullptr,unsigned window=0,unsigned threshold_depth=0,bool reserve_records=false):
+    AnytimeWorkspaceImpl(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false,const ReverseFrontier* reverse=nullptr,const RootPatternTracker* root_tracker=nullptr,int lazy_window=-1,unsigned ranking_stride=0,RestartBoundCache<Key,Hash>* shared_bounds=nullptr,unsigned window=0,unsigned threshold_depth=0,bool reserve_records=false):
         start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),reverse_frontier(reverse),tracker(root_tracker),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),fingerprint_index(fingerprint),evaluator(h),dual_lazy_window(lazy_window),rank_stride(ranking_stride),bound_cache(shared_bounds),bound_window(window),look_depth(threshold_depth) {
+        if constexpr(PackedRecords){if(cap>PackedSearchRecord<Key>::ID_MASK||tracker||dual_lazy_window>=0||!compact||!fast_state||!bucket_lower||!grouped_open||fingerprint_index)throw std::invalid_argument("packed records require standard compact grouped forward workspace");}
         if(bound_cache&&((!window&&!look_depth)||!compact||!fast_state||!bucket_lower||!grouped_open||tracker||reverse||tail||lazy_window>=0||ranking_stride))throw std::invalid_argument("invalid restart-bound workspace");
         if(look_depth&&(!bound_cache||window||(look_depth!=2&&look_depth!=4)))throw std::invalid_argument("invalid threshold lookahead workspace");
         if(rank_stride&&(!grouped_open||!bucket_lower||!compact||!fast_state||tracker||reverse_frontier||perimeter||lazy_window>=0||h.pdbs.size()!=1||!h.symmetry||!h.pdbs[0].zero_mode||h.dual_mixed||h.dynamic_partitions||h.pdbs[0].groups!=partition("6666")))throw std::invalid_argument("invalid residual ranking workspace");
@@ -154,20 +158,20 @@ public:
         size_t kept=0;
         for(size_t i=old_size;i-->0;){
             const auto& r=records[i];
-            if(map[i]!=MARK&&(!r.open||uint64_t(r.g)+r.h>=uint64_t(upper)))continue;
+            if(map[i]!=MARK&&(!r.open()||uint64_t(r.g())+r.h()>=uint64_t(upper)))continue;
             map[i]=MARK;++kept;
-            if(r.parent!=NONE)map[r.parent]=MARK;
+            if(r.parent()!=NONE)map[r.parent()]=MARK;
         }
         if(old_size-kept<std::max<size_t>(1,old_size/5))return 0;
         uint32_t dest=0;
         for(size_t i=0;i<old_size;++i){
             if(map[i]!=MARK)continue;
             auto r=records[i];
-            if(r.parent!=NONE){
-                if(map[r.parent]>=dest)throw std::logic_error("broken reclaim parent");
-                r.parent=map[r.parent];
+            if(r.parent()!=NONE){
+                if(map[r.parent()]>=dest)throw std::logic_error("broken reclaim parent");
+                r.set_parent(map[r.parent()]);
             }
-            r.open=r.open&&uint64_t(r.g)+r.h<uint64_t(upper);
+            r.set_open(r.open()&&uint64_t(r.g())+r.h()<uint64_t(upper));
             map[i]=dest;records[dest++]=r;
         }
         records.resize(dest);
@@ -176,14 +180,14 @@ public:
         f_counts.clear();min_f=UINT32_MAX;
         for(uint32_t id=0;id<records.size();++id){
             const auto& r=records[id];
-            size_t hash=Hash{}(r.key),i=slot(r.key,hash);
+            size_t hash=Hash{}(r.key()),i=slot(r.key(),hash);
             uint32_t old=decode(slots[i]);
-            if(old==NONE||records[old].g>r.g)slots[i]=encode(id,hash);
+            if(old==NONE||records[old].g()>r.g())slots[i]=encode(id,hash);
         }
         for(uint32_t id=0;id<records.size();++id){
-            const auto& r=records[id];if(!r.open)continue;
-            if(lookup(r.key)!=id)throw std::logic_error("reclaim lost live best-g");
-            grouped.push(id,r.g,r.h);count_add(r.g+r.h);
+            const auto& r=records[id];if(!r.open())continue;
+            if(lookup(r.key())!=id)throw std::logic_error("reclaim lost live best-g");
+            grouped.push(id,r.g(),r.h());count_add(r.g()+r.h());
         }
         return old_size-kept;
     }
@@ -194,7 +198,7 @@ public:
         if(grouped_open){grouped.reweight(w);return;}
         std::vector<Entry> entries; entries.reserve(compact?records.size():best_g.size());
         for(uint32_t id=0;id<records.size();++id) if(live(id)) {
-            const auto& r=records[id]; entries.push_back({priority(r.g,r.h),r.h,id});
+            const auto& r=records[id]; entries.push_back({priority(r.g(),r.h()),r.h(),id});
         }
         weighted_open=Queue(std::less<Entry>(),std::move(entries));
     }
@@ -212,8 +216,8 @@ public:
         Board b=start;int z=blank(b);uint32_t best_id=NONE;size_t best_cut=0,best=original.size();
         for(size_t i=0;i<=original.size();++i){
             auto id=lookup(pack(b));
-            if(id!=NONE&&size_t(records[id].g)+original.size()-i<best){
-                best=size_t(records[id].g)+original.size()-i;best_id=id;best_cut=i;
+            if(id!=NONE&&size_t(records[id].g())+original.size()-i<best){
+                best=size_t(records[id].g())+original.size()-i;best_id=id;best_cut=i;
             }
             if(i==original.size())break;
             int m=int(std::find(LABEL,LABEL+4,original[i])-LABEL);int p=m<4?neighbor(z,m):-1;
@@ -240,52 +244,52 @@ public:
                 ++result.rank_attempts;
                 bool changed=grouped.prefer(4,[&](uint32_t candidate){
                     const auto& a=records[candidate];
-                    if(!live(candidate)||uint64_t(a.g)+a.h>=uint64_t(upper))return std::numeric_limits<double>::infinity();
-                    ++result.rank_evaluated;return residual_order_score(heuristic.pdbs[0],unpack(a.key),a.h);
+                    if(!live(candidate)||uint64_t(a.g())+a.h()>=uint64_t(upper))return std::numeric_limits<double>::infinity();
+                    ++result.rank_evaluated;return residual_order_score(heuristic.pdbs[0],unpack(a.key()),a.h());
                 });
                 result.rank_changed+=changed;
             }
             uint32_t id=open_top();
             Record r=records[id];
-            if(r.g+r.h>=static_cast<uint32_t>(upper)){open_pop();close(id);continue;}
+            if(r.g()+r.h()>=static_cast<uint32_t>(upper)){open_pop();close(id);continue;}
             // Only proof of the strict improvement threshold is needed.
             // A failed/unsampled proof changes neither h nor OPEN.
-            if(look_depth&&result.found&&uint64_t(upper)-r.g-r.h<=2){
-                int target=upper-int(r.g);
-                bool proved=bound_cache->get(r.key)>=target;
+            if(look_depth&&result.found&&uint64_t(upper)-r.g()-r.h()<=2){
+                int target=upper-int(r.g());
+                bool proved=bound_cache->get(r.key())>=target;
                 if(proved)++result.look_cache_prunes;
                 else if(++look_ticks%8==0){
                     ++result.look_attempts;
-                    Board b=unpack(r.key);
-                    proved=p24look::threshold(b,r.blank_pos,-1,int(look_depth),target,r.h,heuristic,result.look_evals);
-                    if(proved){++result.look_proved;bound_cache->raise(r.key,target);}
+                    Board b=unpack(r.key());
+                    proved=p24look::threshold(b,r.blank_pos(),-1,int(look_depth),target,r.h(),heuristic,result.look_evals);
+                    if(proved){++result.look_proved;bound_cache->raise(r.key(),target);}
                 }
                 if(proved){open_pop();close(id);continue;}
             }
             // Preserve cheap evaluation until an incumbent exists.  Window 0
             // checks all expansion candidates; positive windows only near the bound.
             if(dual_lazy_window>=0&&result.found&&!dual_checked[id]&&
-               (dual_lazy_window==0||uint64_t(upper)-r.g-r.h<=uint64_t(dual_lazy_window))){
+               (dual_lazy_window==0||uint64_t(upper)-r.g()-r.h()<=uint64_t(dual_lazy_window))){
                 dual_checked[id]=1;
                 ++result.dual_lazy_evaluated;
-                int strong=std::max<int>(r.h,heuristic.dual_mixed_bound(unpack(r.key)));
-                if(strong>r.h){
+                int strong=std::max<int>(r.h(),heuristic.dual_mixed_bound(unpack(r.key())));
+                if(strong>r.h()){
                     ++result.dual_lazy_raised;
                     // Remove the old priority and lower-bucket count before mutating h.
                     // No duplicate queue entry is left behind for this live record.
-                    open_pop();close(id);records[id].h=static_cast<uint16_t>(strong);
-                    if(uint64_t(r.g)+strong>=uint64_t(upper)){++result.dual_lazy_pruned;continue;}
-                    records[id].open=true;grouped.push(id,r.g,static_cast<uint16_t>(strong));count_add(r.g+strong);
+                    open_pop();close(id);records[id].set_h(static_cast<uint16_t>(strong));
+                    if(uint64_t(r.g())+strong>=uint64_t(upper)){++result.dual_lazy_pruned;continue;}
+                    records[id].set_open(true);grouped.push(id,r.g(),static_cast<uint16_t>(strong));count_add(r.g()+strong);
                     ++result.dual_lazy_requeued;continue;
                 }
             }
             // A reverse meeting gives only a feasible suffix. Keep this node
             // OPEN: unlike an exact perimeter, the suffix cannot justify pruning.
-            if(reverse_frontier&&unsigned(r.h)<=reverse_frontier->depth_bound()){
-                int d=reverse_frontier->distance(r.key);
-                if(d>=0&&size_t(r.g)+d<size_t(upper)){
-                    auto p=path(id)+reverse_frontier->suffix(r.key);
-                    if(p.size()!=size_t(r.g)+d||!replay(start,p))throw std::logic_error("invalid bidirectional meeting");
+            if(reverse_frontier&&unsigned(r.h())<=reverse_frontier->depth_bound()){
+                int d=reverse_frontier->distance(r.key());
+                if(d>=0&&size_t(r.g())+d<size_t(upper)){
+                    auto p=path(id)+reverse_frontier->suffix(r.key());
+                    if(p.size()!=size_t(r.g())+d||!replay(start,p))throw std::logic_error("invalid bidirectional meeting");
                     result.path=std::move(p);result.found=true;++result.meetings;
                     return Stop::goal;
                 }
@@ -293,20 +297,20 @@ public:
             // An exact suffix closes this record safely: every continuation
             // through it is at least as long as g + exact distance.
             // A later lower-g arrival still reopens the state.
-            if(perimeter&&r.h<=perimeter->depth()){
-                int d=perimeter->distance(r.key);
+            if(perimeter&&r.h()<=perimeter->depth()){
+                int d=perimeter->distance(r.key());
                 if(d>=0){
                     open_pop();close(id);
-                    if(size_t(r.g)+d<static_cast<size_t>(upper)){
-                        auto p=path(id)+perimeter->suffix(r.key);
-                        if(p.size()!=size_t(r.g)+d||!replay(start,p))throw std::logic_error("invalid perimeter solution");
+                    if(size_t(r.g())+d<static_cast<size_t>(upper)){
+                        auto p=path(id)+perimeter->suffix(r.key());
+                        if(p.size()!=size_t(r.g())+d||!replay(start,p))throw std::logic_error("invalid perimeter solution");
                         result.path=std::move(p);result.found=true;return Stop::goal;
                     }
                     continue;
                 }
             }
-            Board b=unpack(r.key);
-            if(r.h==0 && b==goal()){
+            Board b=unpack(r.key());
+            if(r.h()==0 && b==goal()){
                 open_pop();close(id);
                 auto p=path(id);if(!replay(start,p))throw std::logic_error("invalid anytime path");
                 if(!result.found||p.size()<result.path.size()){result.path=std::move(p);result.found=true;return Stop::goal;}
@@ -318,10 +322,10 @@ public:
             ++result.expanded;
             if(progress_enabled&&(result.expanded&32767)==0)search_progress(result.expanded,result.lower,result.found?int(result.path.size()):-1,result.peak_nodes);
             RootPatternTracker::Projections projections{};if(tracker)projections=tracker->project(b);
-            int z=fast_state?r.blank_pos:blank(b);if(tracker)r.tracked=tracker->refresh(r.tracked,projections,z);bool reset_done=false;if(incremental&&!fast_state){evaluator.reset(b);reset_done=true;}
+            int z=fast_state?r.blank_pos():blank(b);if(tracker)r.set_tracked(tracker->refresh(r.tracked(),projections,z));bool reset_done=false;if(incremental&&!fast_state){evaluator.reset(b);reset_done=true;}
             // Cache unconditional bounds only. Include the inverse parent
             // in the backup even though normal search skips that edge.
-            bool backup=bound_window&&bound_cache&&result.found&&uint64_t(r.g)+r.h+bound_window>=uint64_t(upper);
+            bool backup=bound_window&&bound_cache&&result.found&&uint64_t(r.g())+r.h()+bound_window>=uint64_t(upper);
             int neighbor_min=INT_MAX;
             auto cached=[&](Key key,int h){
                 int v=bound_cache->get(key);
@@ -333,23 +337,23 @@ public:
             unsigned duplicates=0,cuts=0,fresh=0,better=0;
             for(int i=0;i<4;++i){
                 int m=(i+move_offset)%4;
-                if(r.move!=255 && m==(r.move^1)){
-                    if(backup){const auto& p=records[r.parent];neighbor_min=std::min(neighbor_min,cached(p.key,p.h));}
+                if(r.move()!=255 && m==(r.move()^1)){
+                    if(backup){const auto& p=records[r.parent()];neighbor_min=std::min(neighbor_min,cached(p.key(),p.h()));}
                     continue;
                 }
                 int p=neighbor(z,m);if(p<0)continue;
-                int tile=b[p];std::swap(b[z],b[p]);Key k=fast_state?moved_key(r.key,z,p,tile):pack(b);uint32_t g=r.g+1;
+                int tile=b[p];std::swap(b[z],b[p]);Key k=fast_state?moved_key(r.key(),z,p,tile):pack(b);uint32_t g=r.g()+1;
                 uint32_t old=lookup(k);
-                if(old==NONE||records[old].g>g){
+                if(old==NONE||records[old].g()>g){
                     int h;
-                    if(fast_state&&old!=NONE)h=records[old].h;
+                    if(fast_state&&old!=NONE)h=records[old].h();
                     else{
                         if(incremental&&!reset_done){std::swap(b[z],b[p]);evaluator.reset(b);std::swap(b[z],b[p]);reset_done=true;}
                         h=incremental?evaluator.after(b,tile,p,z):heuristic(b);
                     }
                     if(bound_window&&bound_cache&&result.found&&(backup||uint64_t(g)+h+bound_window>=uint64_t(upper)))h=cached(k,h);
                     if(backup)neighbor_min=std::min(neighbor_min,h);
-                    RootPatternTracker::Packed tracked=tracker?tracker->after(r.tracked,projections,tile,p,z):RootPatternTracker::Packed{};
+                    RootPatternTracker::Packed tracked=tracker?tracker->after(r.tracked(),projections,tile,p,z):RootPatternTracker::Packed{};
                     if(tracker){++result.root_pattern_evaluated;int gain=RootPatternTracker::sum(tracked)-h;if(gain>0){++result.root_pattern_stronger;result.root_pattern_gain_sum+=gain;h+=gain;}}
                     if(g+h<static_cast<uint32_t>(upper)){
                         add(k,id,g,h,m,uint8_t(p),tracked,dual_lazy_window>=0&&fast_state&&old!=NONE&&dual_checked[old]);
@@ -357,19 +361,20 @@ public:
                     }else if(profile)++cuts;
                 }else{
                     if(profile)++duplicates;
-                    if(backup)neighbor_min=std::min(neighbor_min,cached(k,records[old].h));
+                    if(backup)neighbor_min=std::min(neighbor_min,cached(k,records[old].h()));
                 }
                 std::swap(b[z],b[p]);
             }
-            if(profile)result.branches[result.found?1:0].add(z,r.move!=255,duplicates,cuts,fresh,better);
+            if(profile)result.branches[result.found?1:0].add(z,r.move()!=255,duplicates,cuts,fresh,better);
             if(backup){
                 ++result.bound_backups;
                 if(neighbor_min==INT_MAX)throw std::logic_error("empty Bellman neighborhood");
                 int v=neighbor_min+1;
-                if(v>r.h&&bound_cache->raise(r.key,v))++result.bound_cache_writes;
+                if(v>r.h()&&bound_cache->raise(r.key(),v))++result.bound_cache_writes;
             }
             result.peak_nodes=std::max(result.peak_nodes,records.size()+(reverse_frontier?reverse_frontier->size():0));
         }
     }
 };
+using AnytimeWorkspace=AnytimeWorkspaceImpl<false>;
 }

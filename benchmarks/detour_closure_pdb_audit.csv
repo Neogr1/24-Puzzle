@@ -1,0 +1,5 @@
+cohort,n,baseline_mean,fusion_mean,closure_or_fusion_mean,gain_vs_base,gain_vs_fusion,max_gain_vs_fusion,skipped,mean_choices,max_choices,baseline_seconds,audit_seconds
+exact12,42272,11.1212,11.1215,11.1217,12,4,2,0,1.01803,4,0.0194781,0.210726
+korf50,50,81.5,81.86,81.9,10,1,2,0,3.78,48,0.00016541,0.000204728
+own_uniform100,100,81.84,82.18,82.24,20,3,2,0,3.61,24,0.000292561,0.000446923
+uniform10000,10000,81.9406,82.3398,82.3852,2155,227,2,0,3.5828,96,0.0217411,0.0580053

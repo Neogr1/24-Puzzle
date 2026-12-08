@@ -208,7 +208,7 @@ public:
     // and every predecessor. Rank of a marked old ID is its exact new ID.
     // The read-only marking phase can abort; once committing, finish atomically.
     template<class TimePoint>
-    size_t reclaim_ranked(int upper,unsigned min_percent,TimePoint deadline){
+    size_t reclaim_ranked(int upper,unsigned min_percent,TimePoint deadline,bool single_pass=false){
         if(!PackedRecords||!compact||!bucket_lower||!grouped_open||potential_target>=0||dual_lazy_window>=0||(rank_stride&&!rank_model)||tracker||min_percent<1||min_percent>99)
             throw std::logic_error("ranked reclaim requires standard packed workspace");
         const size_t old_size=records.size();
@@ -239,9 +239,15 @@ public:
             const auto& r=records[id];
             size_t hash=Hash{}(r.key()),i=slot(r.key(),hash);
             uint32_t old=decode(slots[i]);
-            if(old==NONE||records[old].g()>r.g())slots[i]=encode(id,hash);
+            if(old==NONE||records[old].g()>r.g()){
+                // IDs are visited in order. A live compact record is the
+                // unique best-g version; any later supersession is a bug.
+                if(single_pass&&old!=NONE&&records[old].open())throw std::logic_error("rank reclaim superseded live record");
+                slots[i]=encode(id,hash);
+            }else if(single_pass&&r.open())throw std::logic_error("rank reclaim nonbest live record");
+            if(single_pass&&r.open()){grouped.push(id,r.g(),r.h());count_add(r.g()+r.h());}
         }
-        for(uint32_t id=0;id<records.size();++id){
+        if(!single_pass)for(uint32_t id=0;id<records.size();++id){
             const auto& r=records[id];if(!r.open())continue;
             if(lookup(r.key())!=id)throw std::logic_error("rank reclaim lost live best-g");
             grouped.push(id,r.g(),r.h());count_add(r.g()+r.h());

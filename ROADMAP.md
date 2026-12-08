@@ -44,7 +44,8 @@
 | Grouped Potential OPEN | 기존 per-record potential 5M/10s 미채택, 32M에서 bucket score 재정렬 local 40000 pop oracle 일치, 1M×40 reweight 0.805693→0.0117478s | 240회 완료: Korf50 exact28→19/26, extra1.12→3.04/1.24, OPEN/exp1.7665→2.0098/1.9790, bound prune18.77→5.46/7.03%. 품질 악화로 미채택 |
 | OPEN bucket 주소 재사용 | 합성 2,000,008 operations/890,439 pops 동치, 6회 교대 중앙값0.379527→0.375147s(1.15%) | 미통합, 성능 이득 작음; 재현 코드 보존 |
 | 계측 오버헤드 및 자원 규격 | strict 초과/250ms 허용 별도, 30s Phase A 품질·RSS gate, expansions/s | 100회 완료: Korf50 off/on 전부 해 길이 동률, expanded/s848217→850883 (+0.31%, noise 가능), 계측 비용 독립 미확정; 계속 동일 계측 사용 |
-| Tile-detour integer closure | 8-puzzle 181440 states/483840 edges, admissibility/consistency 통과, 114개 +2 vs fusion (0.063%) | 실제 component 6666 audit exact12/Korf50/OwnUniform100/uniform10000, cap65536 conflict-cover choices, 계산비용·gain 조사 후 판단; 검색 미통합 |
+| Tile-detour integer closure | 8-puzzle 181440 states/483840 edges, admissibility/consistency 통과, 114개 +2 vs fusion (0.063%) | 실제 6666 감사 완료: uniform10000 fusion82.3398→closure82.3852, 227/10000 +2, exact12 edges141084 통과, skipped0; 추가 이득 작아 검색 미통합 |
+| Rank 회수 단일 순회 및 threshold | 합성6M 4회 교대 median415.254→317.297ms, probes9758501→7887902, index/OPEN order/count 동일 | Reclaim20 기준 vs single20/single10, 240회 30s paired, actual workspace equality CI 대기; 추천/default 유지 |
 | 양방향 탐색 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

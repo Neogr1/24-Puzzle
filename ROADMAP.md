@@ -42,6 +42,8 @@
 | Packed index | 25-bit exact ID + 7-bit fingerprint, optional nonpower-of-two slots; local synthetic 2M keys insert/hit/miss passed | 240회 완료: Korf50/Stress30 전부 해 길이 동률, tagged/dense expanded +6.46%/+6.10%, dense RSS1361MiB; dense 후속 후보 |
 | Packed rank 기반 frontier 회수 | 32M 합성 DAG 전수 mark 및 5,664,807 rank/parent 검증, remap 128MB→6MB | 240회 완료: Korf50 exact27→30/29, extra1.16→0.92/1.08, restart44→10/20, OPEN/exp1.7650→1.7228/1.7366, reclaim20 W/T/L6/44/0. Stress30 100.10→99.967. full packed32M/dense/reclaim20 1938회 동결 평가 시작; 공식 packed32M 유지 |
 | Grouped Potential OPEN | 기존 per-record potential 5M/10s 미채택, 32M에서 bucket score 재정렬 local 40000 pop oracle 일치, 1M×40 reweight 0.805693→0.0117478s | 240회 완료: Korf50 exact28→19/26, extra1.12→3.04/1.24, OPEN/exp1.7665→2.0098/1.9790, bound prune18.77→5.46/7.03%. 품질 악화로 미채택 |
+| OPEN bucket 주소 재사용 | 합성 2,000,008 operations/890,439 pops 동치, 6회 교대 중앙값0.379527→0.375147s(1.15%) | 미통합, 성능 이득 작음; 재현 코드 보존 |
+| 계측 오버헤드 및 자원 규격 | strict 초과/250ms 허용 별도, 30s Phase A 품질·RSS gate, expansions/s | Packed32M branch off/on Korf50 100회, 기존 실행 정책 그대로; 기존 1938/120회 작업 유지 |
 | 양방향 탐색 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

@@ -1,0 +1,9 @@
+#include "cached_open_pilot.hpp"
+#include <chrono>
+#include <iostream>
+#include <random>
+#include <tuple>
+using GroupedOpen=p24::GroupedOpenPilot;
+using Clock=std::chrono::steady_clock;
+struct Op{unsigned type,id,g,h;double weight;int target;};
+int main(){std::mt19937 rng(241209);std::vector<Op> ops;size_t n=0;unsigned id=0;for(unsigned i=0;i<2000000;++i){unsigned r=rng()%1000;if(n==0||r<550){ops.push_back({0,id++,unsigned(rng()%160),unsigned(rng()%100),0,-1});++n;}else if(r<995){ops.push_back({1,0,0,0,0,-1});--n;}else if(r<997){ops.push_back({2,0,0,0,1.+(rng()%150)/100.,rng()%2?int(80+rng()%150):-1});}else{ops.push_back({3,0,0,0,0,-1});}if(i%250000==249999){ops.push_back({4,0,0,0,0,-1});n=0;}}GroupedOpen a,b;b.set_cached(true);uint64_t checks=0;auto score=[](uint32_t x){return double(x%17);};for(auto o:ops){switch(o.type){case 0:a.push(o.id,o.g,o.h);b.push(o.id,o.g,o.h);break;case 1:if(a.top()!=b.top())throw std::logic_error("top");a.pop();b.pop();++checks;break;case 2:a.reweight(o.weight,o.target);b.reweight(o.weight,o.target);break;case 3:if(a.prefer(4,score)!=b.prefer(4,score))throw std::logic_error("prefer");break;case 4:a.clear();b.clear();break;}if(a.size()!=b.size()||a.buckets()!=b.buckets()||a.empty()!=b.empty()||(!a.empty()&&a.top()!=b.top()))throw std::logic_error("state");}std::cout<<"checks="<<checks<<" operations="<<ops.size()<<'\n';std::cout<<"mode,rep,seconds,checksum\n";uint64_t expected=0;for(int rep=0;rep<6;++rep)for(int i=0;i<2;++i){bool cache=(rep+i)%2;GroupedOpen q;q.set_cached(cache);uint64_t sum=0;auto t=Clock::now();for(auto o:ops){switch(o.type){case 0:q.push(o.id,o.g,o.h);break;case 1:sum+=q.top();q.pop();break;case 2:q.reweight(o.weight,o.target);break;case 3:q.prefer(4,score);break;case 4:q.clear();break;}}if(!rep&&!i)expected=sum;if(sum!=expected)throw std::logic_error("checksum");std::cout<<cache<<','<<rep<<','<<std::chrono::duration<double>(Clock::now()-t).count()<<','<<sum<<'\n';}}

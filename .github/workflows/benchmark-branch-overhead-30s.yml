@@ -1,0 +1,80 @@
+name: Branch profiling overhead packed32M
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/benchmark-branch-overhead-30s.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: [0,1,2,3,4]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+      - run: |
+          set -euo pipefail
+          shard=${{ matrix.shard }}
+          mkdir -p results
+          bash tools/capture_benchmark_env.sh > "results/environment_$shard.txt"
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          test -n "$cpu"
+          python3 tools/test_resource_metrics.py
+          common=(--pdb 6666 --zero-aware --packed-pdb --fast-lines --adaptive --compact --portfolio --lazy-partitions --fast-state --bucket-lower --grouped-open)
+          modes=(off on)
+          for budget in 30; do
+            mkdir -p "results/${budget}s/korf50"
+            for ((i=0;i<2;i++)); do
+              mode=${modes[$(((i+shard+budget)%2))]}
+              case "$mode" in
+                off) flags=(--component-zero --nodes 32000000 --reserve-records --packed-records);;
+                on) flags=(--component-zero --nodes 32000000 --reserve-records --packed-records --branch-stats);;
+              esac
+              for suite in korf50; do
+                args=(--corpus benchmarks/korf50.txt --offset "$((shard*10))" --count 10)
+                /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "results/${budget}s/$suite/${mode}_$shard.time" taskset -c "$cpu" ./build/puzzle24 bench "${common[@]}" "${flags[@]}" --seconds "$budget" "${args[@]}" > "results/${budget}s/$suite/${mode}_$shard.csv"
+              done
+            done
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: branch-overhead-30s-${{ matrix.shard }}
+          path: results/
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: branch-overhead-30s-*
+          path: results
+          merge-multiple: true
+      - run: |
+          for budget in 30; do
+            folder="results/${budget}s"
+            python3 tools/score_paired.py "$folder/korf50" --corpus korf50.txt --modes off on > "$folder/korf50-summary.md"
+            python3 tools/score_quality.py "$folder/korf50" --corpus korf50.txt --budget "$budget" --modes off on --json "$folder/quality.json" > "$folder/quality.md"
+            echo "## ${budget}s" >> "$GITHUB_STEP_SUMMARY"
+            cat "$folder/korf50-summary.md" "$folder/quality.md" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: branch-overhead-30s-results
+          path: results/

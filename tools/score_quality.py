@@ -10,6 +10,7 @@ import statistics as st
 from pathlib import Path
 from validate_corpora import replay
 import branch_metrics
+from resource_metrics import time_metrics, phase_a_metrics
 ROOT=Path(__file__).resolve().parents[1]/"benchmarks"
 def percentile(xs,q):
     return sorted(xs)[max(0,math.ceil(len(xs)*q)-1)] if xs else None
@@ -61,6 +62,8 @@ def aggregate(rows,budget):
       polish_expanded=sum(r["polish_expanded"] for r in all_rows),polish_hits=sum(r["polish_hits"] for r in all_rows),polish_improvements=sum(r["polish_improvements"] for r in all_rows),mean_polish_seconds=mean([r["polish_seconds"] for r in all_rows]),
       root_pattern_exact_groups=sum(r["root_pattern_exact"] for r in all_rows),root_pattern_total_groups=sum(r["root_pattern_groups"] for r in all_rows),root_pattern_failure_hits=sum(r["root_pattern_failure_hits"] for r in all_rows),root_pattern_live_hits=sum(r["root_pattern_live_hits"] for r in all_rows),root_pattern_live_writes=sum(r["root_pattern_live_writes"] for r in all_rows),root_pattern_evaluated=sum(r["root_pattern_evaluated"] for r in all_rows),root_pattern_stronger=sum(r["root_pattern_stronger"] for r in all_rows),root_pattern_gain_sum=sum(r["root_pattern_gain_sum"] for r in all_rows),root_pattern_mean_gain=mean([r["root_pattern_gain"] for r in all_rows]),root_pattern_expanded=sum(r["root_pattern_expanded"] for r in all_rows),root_pattern_hits=sum(r["root_pattern_hits"] for r in all_rows),root_pattern_mean_seconds=mean([r["root_pattern_seconds"] for r in all_rows]),
       mean_gap_upper_pct=mean(gap),p95_gap_upper_pct=percentile(gap,.95),max_gap_upper_pct=max(gap) if gap else None)
+    out.update(time_metrics(times,budget))
+    out['expanded_per_second']=sum(r['expanded'] for r in all_rows)/sum(times) if sum(times)>0 else None
     out['branching']=branch_metrics.aggregate(r['branch_profile'] for r in all_rows)
     if exact_refs:
         extra=[r["length"]-r["distance"] for r in solved]
@@ -79,7 +82,8 @@ def resources(root,mode,rows):
     for f in files:
         d=dict(x.split("=",1) for x in f.read_text().strip().split())
         rss.append(int(d["peak_rss_kib"]));wall.append(float(d["wall_seconds"]))
-    return dict(processes=len(files),max_rss_mib=max(rss)/1024 if rss else None,
+    expected={f.stem for f in root.glob('*.csv') if re.fullmatch(re.escape(mode)+r'_\d+\.csv',f.name)}
+    return dict(processes=len(files),rss_complete=bool(expected) and {f.stem for f in files}==expected,max_rss_mib=max(rss)/1024 if rss else None,
       total_process_wall_s=sum(wall) if wall else None,
       process_overhead_s=max(0,sum(wall)-sum(r["seconds"] for r in rows.values())) if wall else None)
 def main():
@@ -92,7 +96,7 @@ def main():
     print("| Mode | Solved | Exact length | Mean extra | Worst extra | Mean length | Mean time | P95 time | Peak RSS MiB | Gate |")
     print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |")
     for mode in a.modes:
-        rows=load_rows(a.root,mode,cases);stats=aggregate(rows,a.budget);stats.update(resources(a.root,mode,rows))
+        rows=load_rows(a.root,mode,cases);stats=aggregate(rows,a.budget);stats.update(resources(a.root,mode,rows));stats.update(phase_a_metrics(stats,a.budget))
         if all(d>=0 for d,_ in cases.values()):
             stats["strata"]={}
             for lo,hi in ((0,80),(81,90),(91,100),(101,1000)):
@@ -103,6 +107,11 @@ def main():
         exact=f'{stats["exact_length"]}/{stats["cases"]}' if "exact_length" in stats else "-"
         gate="FINAL" if stats.get("final_gate") else "COMPETITIVE" if stats.get("competitive_gate") else "NOT MET" if "competitive_gate" in stats else "unknown optima"
         print(f'| {mode} | {stats["solved"]}/{stats["cases"]} | {exact} | {fmt("mean_extra_moves")} | {fmt("max_extra_moves")} | {fmt("mean_length")} | {fmt("mean_seconds")} | {fmt("p95_seconds")} | {fmt("max_rss_mib")} | {gate} |')
+    print('\n| Mode | > budget | > budget + 0.25s | Max overrun s | Expanded/s | RSS <=2GiB | Phase A intermediate | Phase A final |')
+    print('| --- | ---: | ---: | ---: | ---: | --- | --- | --- |')
+    for m,s in result['modes'].items():
+        fmt=lambda k: '-' if s[k] is None else str(s[k]) if isinstance(s[k],bool) else f'{s[k]:.6g}'
+        print('| '+m+' | '+' | '.join(fmt(k) for k in ('over_budget_strict','over_budget_250ms','max_overrun_seconds','expanded_per_second','memory_within_2gib','phase_a_intermediate_gate','phase_a_final_gate'))+' |')
     branches={m:s['branching'] for m,s in result['modes'].items()}
     if any(v is not None for v in branches.values()):print("\n"+branch_metrics.table(branches))
     a.json.write_text(json.dumps(result,indent=2,allow_nan=False)+"\n")

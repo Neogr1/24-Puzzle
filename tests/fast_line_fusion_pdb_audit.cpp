@@ -20,7 +20,7 @@ Cases read_cases(const char* path,size_t n){
 }
 int main(int argc,char**argv){try{
     if(argc!=4)throw std::invalid_argument("usage: line_fusion_pdb DB KORF UNIFORM");
-    Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);h.fast_lines=true;h.lazy_partitions=true;h.line_fusion=true;h.configure_fusion();IncrementalHeuristic inc(h);
+    Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);h.fast_lines=true;h.lazy_partitions=true;h.line_fusion=true;h.configure_fusion();IncrementalHeuristic inc(h);h.fusion_winners=true;IncrementalHeuristic winners(h);
     Cases exact{{goal(),0}};std::unordered_map<Key,int,Hash> seen{{pack(goal()),0}};
     for(size_t i=0;i<exact.size();++i){auto [b,d]=exact[i];if(d==12)continue;int z=blank(b);for(int m=0;m<4;++m){int q=neighbor(z,m);if(q<0)continue;auto c=b;std::swap(c[z],c[q]);if(seen.emplace(pack(c),d+1).second)exact.emplace_back(c,d+1);}}
     if(exact.size()!=42272)throw std::logic_error("exact coverage");
@@ -45,10 +45,20 @@ int main(int argc,char**argv){try{
         for(auto& [b,d]:*cases){auto a=calc(b);if(a[1]!=base[i++]||(d>=0&&a[3]>d))throw std::logic_error("reference bound");for(int j=0;j<4;++j)sums[j]+=a[j];gb+=a[3]>a[1];gd+=a[3]>a[2];mx=std::max(mx,a[3]-a[1]);}
         std::cout<<name<<','<<cases->size();for(auto n:sums)std::cout<<','<<double(n)/cases->size();std::cout<<','<<gb<<','<<gd<<','<<mx<<','<<bs<<','<<std::chrono::duration<double>(Clock::now()-t).count()<<'\n';
     }
-    uint64_t edges=0;for(auto& [b,d]:exact){int a=calc(b)[3],z=blank(b);inc.reset(b);if(inc.value()!=a)throw std::logic_error("reset mismatch");for(int k=0;k<4;++k){int q=neighbor(z,k);if(q<0)continue;auto c=b;int tile=c[q];std::swap(c[z],c[q]);int expected=calc(c)[3];if(std::abs(expected-a)>1||inc.after(c,tile,q,z)!=expected)throw std::logic_error("edge/after mismatch");inc.move(c,tile,q,z);if(inc.value()!=expected)throw std::logic_error("move mismatch");inc.move(b,tile,z,q);if(inc.value()!=a)throw std::logic_error("undo mismatch");++edges;}}
+    uint64_t edges=0;for(auto& [b,d]:exact){int a=calc(b)[3],z=blank(b);inc.reset(b);winners.reset(b);if(inc.value()!=a||winners.value()!=a)throw std::logic_error("reset mismatch");for(int k=0;k<4;++k){int q=neighbor(z,k);if(q<0)continue;auto c=b;int tile=c[q];std::swap(c[z],c[q]);int expected=calc(c)[3];if(std::abs(expected-a)>1||inc.after(c,tile,q,z)!=expected||winners.after(c,tile,q,z)!=expected)throw std::logic_error("edge/after mismatch");inc.move(c,tile,q,z);winners.move(c,tile,q,z);if(inc.value()!=expected||winners.value()!=expected)throw std::logic_error("move mismatch");inc.move(b,tile,z,q);winners.move(b,tile,z,q);if(inc.value()!=a||winners.value()!=a)throw std::logic_error("undo mismatch");++edges;}}
     if(edges!=141084)throw std::logic_error("edge coverage");std::cerr<<"PASS edges="<<edges<<'\n';
     uint64_t checksum=0,random_edges=0;auto t=Clock::now();
-    for(auto [b,d]:random){inc.reset(b);int a=h(b);if(inc.value()!=a)throw std::logic_error("random reset");int z=blank(b);for(int k=0;k<4;++k){int q=neighbor(z,k);if(q<0)continue;auto c=b;int tile=c[q];std::swap(c[z],c[q]);int v=inc.after(c,tile,q,z);if(v!=h(c)||std::abs(v-a)>1)throw std::logic_error("random child");checksum+=v;++random_edges;}}
+    for(auto [b,d]:random){inc.reset(b);winners.reset(b);int a=h(b);if(inc.value()!=a||winners.value()!=a)throw std::logic_error("random reset");int z=blank(b);for(int k=0;k<4;++k){int q=neighbor(z,k);if(q<0)continue;auto c=b;int tile=c[q];std::swap(c[z],c[q]);int v=inc.after(c,tile,q,z);if(v!=h(c)||v!=winners.after(c,tile,q,z)||std::abs(v-a)>1)throw std::logic_error("random child");checksum+=v;++random_edges;}}
     std::cerr<<"PASS random_edges="<<random_edges<<" checksum="<<checksum<<" seconds="<<std::chrono::duration<double>(Clock::now()-t).count()<<'\n';
+    // Separately time reset plus all nonreverse-agnostic sibling evaluations
+    // using a frozen uniform corpus. Same checksum, no search ordering effects.
+    std::cout.flush();std::cerr<<"mode,parents,edges,seconds,checksum\n";
+    for(bool win:{false,true}){
+        auto& e=win?winners:inc;uint64_t sum=0,n=0;auto begin=Clock::now();
+        for(int rep=0;rep<20;++rep)for(auto [b,d]:random){
+            e.reset(b);int z=blank(b);for(int k=0;k<4;++k){int q=neighbor(z,k);if(q<0)continue;auto c=b;int tile=c[q];std::swap(c[z],c[q]);sum+=e.after(c,tile,q,z);++n;}}
+        if(sum!=checksum*20||n!=random_edges*20)throw std::logic_error("timed sibling checksum");
+        std::cerr<<(win?"winners":"fusion")<<','<<random.size()*20<<','<<n<<','<<std::chrono::duration<double>(Clock::now()-begin).count()<<','<<sum<<'\n';
+    }
     return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

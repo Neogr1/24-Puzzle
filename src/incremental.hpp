@@ -21,6 +21,9 @@ class IncrementalHeuristic {
     bool symmetry,lazy_partitions,fast_lines,dynamic_partitions;
     const DynamicCover* cover;
     const p24fusion::FastFusion5* fusion;
+    bool fusion_winners;
+    mutable bool winners_ready=false;
+    mutable p24fusion::FastFusion5::Prepared prepared;
     const Heuristic* mixed_source;
     int mixed_value=0;
     LineCodes line_codes;
@@ -35,8 +38,9 @@ class IncrementalHeuristic {
     }
     void refresh(const Board& b,int axis,int line){int i=5*axis+line;int v=conflict(b,axis,line);conflict_sum+=v-conflicts[i];conflicts[i]=v;}
 public:
-    explicit IncrementalHeuristic(const Heuristic& h):symmetry(h.symmetry),lazy_partitions(h.lazy_partitions),fast_lines(h.fast_lines),dynamic_partitions(h.dynamic_partitions),cover(&h.dynamic_cover),fusion(h.line_fusion?&h.fusion:nullptr),mixed_source(h.dual_mixed?&h:nullptr){if(mixed_source)return;patterns.reserve(h.pdbs.size());for(const auto& p:h.pdbs)patterns.emplace_back(p,dynamic_partitions||fusion);}
+    explicit IncrementalHeuristic(const Heuristic& h):symmetry(h.symmetry),lazy_partitions(h.lazy_partitions),fast_lines(h.fast_lines),dynamic_partitions(h.dynamic_partitions),cover(&h.dynamic_cover),fusion(h.line_fusion?&h.fusion:nullptr),fusion_winners(h.fusion_winners),mixed_source(h.dual_mixed?&h:nullptr){if(mixed_source)return;patterns.reserve(h.pdbs.size());for(const auto& p:h.pdbs)patterns.emplace_back(p,dynamic_partitions||fusion);}
     void reset(const Board& b){
+        winners_ready=false;
         md_sum=manhattan(b);conflict_sum=0;conflicts.fill(0);
         if(fast_lines){line_codes.reset(b);conflict_sum=line_codes.value();}
         else for(int a=0;a<2;++a)for(int l=0;l<5;++l)refresh(b,a,l);
@@ -47,6 +51,7 @@ public:
     }
     // Board must already reflect the move. Undo calls the same method with reversed positions.
     void move(const Board& b,int tile,int from,int to){
+        winners_ready=false;
         md_sum+=md(tile,to)-md(tile,from);
         if(fast_lines){line_codes.move(tile,from,to);conflict_sum=line_codes.value();}
         else{refresh(b,0,from/5);if(from/5!=to/5)refresh(b,0,to/5);
@@ -56,6 +61,19 @@ public:
     }
     // A* siblings share the parent cache; compute a child without modifying it.
     int after(const Board& b,int tile,int from,int to) const {
+        if(fusion&&fusion_winners){
+            const auto& p=patterns[0];
+            if(!winners_ready){
+                std::array<int,8> values{};for(int s=0;s<2;++s)for(int j=0;j<4;++j)values[s*4+j]=p.values[s][j]-p.md_values[s][j];
+                prepared=fusion->prepare(line_codes.raw(),conflict_sum,values);winners_ready=true;
+            }
+            int delta=md(tile,to)-md(tile,from);
+            int g0=p.group[tile],g1=p.group[transpose(tile)]+4;
+            auto get=[&](int s){int t=s?transpose(tile):tile,a=s?transpose(from):from,c=s?transpose(to):to,g=p.group[t];
+                int d=p.md_values[s][g]+delta;U64 id=p.ids[s][g]+(U64(c-a)<<p.shift[t]);
+                return p.pdb->lookup(g,id,d,a)-d-(p.values[s][g]-p.md_values[s][g]);};
+            return md_sum+prepared.best+fusion->child_delta(prepared,line_codes.raw(),line_codes.after_codes(tile,from,to),delta,g0,g1,get);
+        }
         int v=md_sum+md(tile,to)-md(tile,from);
         if(fast_lines)v+=line_codes.after(tile,from,to);
         else{

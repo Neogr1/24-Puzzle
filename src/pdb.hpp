@@ -83,7 +83,7 @@ struct Heuristic {
     std::vector<Pdb> pdbs;
     bool symmetry=true,lazy_partitions=false,fast_lines=false,dynamic_partitions=false;
     DynamicCover dynamic_cover;
-    bool line_fusion=false;
+    bool line_fusion=false,fusion_winners=false;
     p24fusion::FastFusion5 fusion;
     void configure_fusion(){
         if(!line_fusion)return;

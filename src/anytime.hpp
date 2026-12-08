@@ -4,6 +4,7 @@
 #include "search_record.hpp"
 #include "dense_index.hpp"
 #include "rank_keep.hpp"
+#include "retired_g.hpp"
 #include <type_traits>
 #include "perimeter.hpp"
 #include "grouped_open.hpp"
@@ -49,6 +50,9 @@ template<bool PackedRecords=false> class AnytimeWorkspaceImpl {
     std::vector<uint32_t> slots;
     IncrementalHeuristic evaluator;
     std::vector<Record> records;
+    RetiredG<Key,Hash> retired;
+    bool retired_active=false;
+    uint64_t retired_writes=0,retired_replacements=0;
     // Opt-in: one byte per record, only allocated for deferred dual evaluation.
     int dual_lazy_window=-1;
     unsigned rank_stride=0,rank_model=0;uint64_t rank_ticks=0;
@@ -139,8 +143,9 @@ template<bool PackedRecords=false> class AnytimeWorkspaceImpl {
     }
 public:
     enum class Stop { goal, deadline, capacity, exhausted };
-    AnytimeWorkspaceImpl(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false,const ReverseFrontier* reverse=nullptr,const RootPatternTracker* root_tracker=nullptr,int lazy_window=-1,unsigned ranking_stride=0,RestartBoundCache<Key,Hash>* shared_bounds=nullptr,unsigned window=0,unsigned threshold_depth=0,bool reserve_records=false,unsigned packed_index_mode=0,unsigned ranking_model=0):
-        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),reverse_frontier(reverse),tracker(root_tracker),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),fingerprint_index(fingerprint),packed_index(packed_index_mode),evaluator(h),dual_lazy_window(lazy_window),rank_stride(ranking_stride),rank_model(ranking_model),bound_cache(shared_bounds),bound_window(window),look_depth(threshold_depth) {
+    AnytimeWorkspaceImpl(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false,const ReverseFrontier* reverse=nullptr,const RootPatternTracker* root_tracker=nullptr,int lazy_window=-1,unsigned ranking_stride=0,RestartBoundCache<Key,Hash>* shared_bounds=nullptr,unsigned window=0,unsigned threshold_depth=0,bool reserve_records=false,unsigned packed_index_mode=0,unsigned ranking_model=0,unsigned retired_bits=0):
+        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),reverse_frontier(reverse),tracker(root_tracker),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),fingerprint_index(fingerprint),packed_index(packed_index_mode),evaluator(h),retired(retired_bits),dual_lazy_window(lazy_window),rank_stride(ranking_stride),rank_model(ranking_model),bound_cache(shared_bounds),bound_window(window),look_depth(threshold_depth) {
+        if(retired_bits&&(!PackedRecords||!compact||!fast_state||!bucket_lower||!grouped_open||tracker||reverse||tail||lazy_window>=0||ranking_stride||shared_bounds))throw std::invalid_argument("retired cache requires plain packed forward workspace");
         if(packed_index&&(!PackedRecords||packed_index>2||!compact||fingerprint_index||cap>32000000||sizeof(size_t)<8))throw std::invalid_argument("packed index requires 64-bit packed compact records <=32M");
         if constexpr(PackedRecords){if(cap>PackedSearchRecord<Key>::ID_MASK||tracker||dual_lazy_window>=0||!compact||!fast_state||!bucket_lower||!grouped_open||fingerprint_index)throw std::invalid_argument("packed records require standard compact grouped forward workspace");}
         if(bound_cache&&((!window&&!look_depth)||!compact||!fast_state||!bucket_lower||!grouped_open||tracker||reverse||tail||lazy_window>=0||ranking_stride))throw std::invalid_argument("invalid restart-bound workspace");
@@ -225,7 +230,13 @@ public:
         grouped=GroupedOpen{};grouped.reweight(weight);
         uint32_t dest=0;
         for(size_t i=0;i<old_size;++i){
-            if(!keep.has(i))continue;
+            if(!keep.has(i)){
+                if(retired.enabled()&&!records[i].open()){
+                    unsigned changed=retired.remember(records[i].key(),records[i].g());
+                    retired_writes+=changed!=0;retired_replacements+=changed==2;
+                }
+                continue;
+            }
             auto r=records[i];
             if(r.parent()!=NONE){auto p=keep.rank(r.parent());if(p>=dest)throw std::logic_error("broken rank parent");r.set_parent(p);}
             r.set_open(r.open()&&uint64_t(r.g())+r.h()<uint64_t(upper));
@@ -252,8 +263,11 @@ public:
             if(lookup(r.key())!=id)throw std::logic_error("rank reclaim lost live best-g");
             grouped.push(id,r.g(),r.h());count_add(r.g()+r.h());
         }
+        retired_active=retired.enabled();
         return old_size-kept;
     }
+    uint64_t retired_write_count()const{return retired_writes;}
+    uint64_t retired_replacement_count()const{return retired_replacements;}
     void reweight(double w,int target=-1) {
         if(target==potential_target&&(target>=0||w==weight)){weight=w;return;}
         weight=w;potential_target=target;
@@ -406,6 +420,12 @@ public:
                 int p=neighbor(z,m);if(p<0)continue;
                 int tile=b[p];std::swap(b[z],b[p]);Key k=fast_state?moved_key(r.key(),z,p,tile):pack(b);uint32_t g=r.g()+1;
                 uint32_t old=lookup(k);
+                // Only a forgotten closed prefix from this workspace may
+                // dominate a new arrival. Exact key comparison is mandatory.
+                if(old==NONE&&retired_active&&retired.get(k)<=g){
+                    ++result.retired_hits;if(profile)++duplicates;
+                    std::swap(b[z],b[p]);continue;
+                }
                 if(old==NONE||records[old].g()>g){
                     int h;
                     if(fast_state&&old!=NONE)h=records[old].h();

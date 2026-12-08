@@ -28,7 +28,7 @@
 | 자체 정확 거리 데이터 | [144개 구축 실험](https://github.com/Neogr1/24-Puzzle/actions/workflows/own-exact-labels.yml), 완료, 107/144 증명 및 4923 레이블, 독립 replay 통과 | hard120개 완료: solved120, certified73, 5292 신규 labels, 기존 합계10215, 6 splits disjoint. walk160/240/uniform 증명37/30/6. 실제 PDB pairwise residual ranking train/validation 실행; [연구 문서](docs/research/own-exact.ko.md) |
 | Dual PDB | eager 및 deferred 미채택 (lazy4 2.10% vs 1.87%, lazy_all 2.76%) | [연구 문서](docs/research/dual-pdb.ko.md), 비용 대비 이득 부족으로 보류; 기본 모델 유지 |
 | 7타일 Zero-Aware / 연결요소 압축 | gated 160회 완료: Korf50 RSS 964.7→689.5MiB, 해 품질 거의 동일, Stress30 소폭 악화; 저메모리 후보 유지 | [연구 문서](docs/research/component-rank.ko.md), 5s gated8M 평균 초과 3.44→2.64, 10s 2.12→2.68으로 조건부 후보; 7타일 단일 그룹 40.67억 상태 생성 완료, 7656 paired 완료/미채택, 추가 생성 보류; epoch/capacity 비교로 전환 |
-| 학습 기반 잔차 | 실제 PDB validation MAE 2.604→1.980, same-h sibling 66.41%; 555/964 과대평가 | 동일 (g,h) stride16 160회 완료: Korf50 전부 동률, Stress30 1패, 미채택. combined train6420/validation1923, LC fixture ranking 62.10→66.40%, new validation62.70→69.73%, 실제 PDB 검증 완료: pairwise same-h 72.02% vs ridge67.69%, 신규70.13% vs64.77%; cheap5 features66.97%/69.13%, 추가 lookup0; full64/cheap64 vs reclaim20 baseline 240회 30s 등록, test untouched |
+| 학습 기반 잔차 | 실제 PDB validation MAE 2.604→1.980, same-h sibling 66.41%; 555/964 과대평가 | 동일 (g,h) stride16 160회 완료: Korf50 전부 동률, Stress30 1패, 미채택. combined train6420/validation1923, LC fixture ranking 62.10→66.40%, new validation62.70→69.73%, 실제 PDB 검증 완료: pairwise same-h 72.02% vs ridge67.69%, 신규70.13% vs64.77%; cheap5 features66.97%/69.13%, 추가 lookup0; 240회 완료: Korf50 exact29 동일, extra1→.96/.96, W/T/L1/49/0 각, Stress30 전부 동률; cheap64 후속 후보로 보존, 추천 유지, test untouched |
 | Cut-budget integer closure / Dual cut | 8-puzzle 개선, 5×5 3타일 264 PDB 실험 추가 하한 강화 0 | [연구 문서](docs/research/cut-budget.ko.md), 3타일 구성 보류; 큰 패턴/교차 그룹의 추가 정보 이득 확인 전 대형 생성 금지 |
 | 분할 Walking Distance | 12+12/8+8+8 독립 5×5 0-1 BFS 검증; uniform10000 MD 강화 3288/579, LC 강화 780/94 | 실제 full WD/PDB 감사 완료: Korf50 기존 PDB 81.50→81.54, OwnUniform100 81.84→82.04; pair hybrid는 full max 대비 1/150만 강화. 비용 대비 이득 부족, 솔버 통합 보류. |
 | 순서 보존 방향별 PDB | 6타일 ordered rows 8개 테이블, depth12 검증 통과; uniform10000 LC 대비 7개 개선 | 추가 정보 부족, 현 분할 보류; 기존 6666보다 강한 하한 확인 전 통합 금지 |
@@ -46,6 +46,7 @@
 | 계측 오버헤드 및 자원 규격 | strict 초과/250ms 허용 별도, 30s Phase A 품질·RSS gate, expansions/s | 100회 완료: Korf50 off/on 전부 해 길이 동률, expanded/s848217→850883 (+0.31%, noise 가능), 계측 비용 독립 미확정; 계속 동일 계측 사용 |
 | Tile-detour integer closure | 8-puzzle 181440 states/483840 edges, admissibility/consistency 통과, 114개 +2 vs fusion (0.063%) | 실제 6666 감사 완료: uniform10000 fusion82.3398→closure82.3852, 227/10000 +2, exact12 edges141084 통과, skipped0; 추가 이득 작아 검색 미통합 |
 | Rank 회수 단일 순회 및 threshold | 합성6M 4회 교대 median415.254→317.297ms, probes9758501→7887902, index/OPEN order/count 동일 | Reclaim20 기준 vs single20/single10, 240회 30s paired, actual workspace equality CI 대기; 추천/default 유지 |
+| 회수 후 CLOSED g 캐시 | exact full-key direct map, local 2M 기록/4M 조회, false hit0 | 20/22bit cache(24/96MiB) vs Reclaim20, 240회 paired, 독립 shallow oracle 및 replay/branch 통합 감사 대기; restart 시 폐기 |
 | 양방향 탐색 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

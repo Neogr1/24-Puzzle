@@ -249,9 +249,8 @@ public:
     }
     void reweight(double w,int target=-1) {
         if(target==potential_target&&(target>=0||w==weight)){weight=w;return;}
-        if(grouped_open&&target>=0)throw std::invalid_argument("grouped OPEN requires weighted priority");
         weight=w;potential_target=target;
-        if(grouped_open){grouped.reweight(w);return;}
+        if(grouped_open){grouped.reweight(w,target);return;}
         std::vector<Entry> entries; entries.reserve(compact?records.size():best_g.size());
         for(uint32_t id=0;id<records.size();++id) if(live(id)) {
             const auto& r=records[id]; entries.push_back({priority(r.g(),r.h()),r.h(),id});

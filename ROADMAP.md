@@ -41,6 +41,7 @@
 | 24B exact 탐색 레코드 | 기존32B 대비25% 축소, local 200만 field roundtrip / 9 reject 통과, 32M RSS1001600→751616KiB | opt-in packed workspace, 320회 완료: packed32M vs reserved16M exact25→28, mean extra1.36→1.16, restart103→43, RSS1431MiB, stress100.10→100.033. full1292회 완료: exact411→428, extra0.3911→0.3065, restarts666→247, RSS1433MiB; 30초 연구 추천 packed32M 승격 |
 | Packed index | 25-bit exact ID + 7-bit fingerprint, optional nonpower-of-two slots; local synthetic 2M keys insert/hit/miss passed | 240회 완료: Korf50/Stress30 전부 해 길이 동률, tagged/dense expanded +6.46%/+6.10%, dense RSS1361MiB; dense 후속 후보 |
 | Packed rank 기반 frontier 회수 | 32M 합성 DAG 전수 mark 및 5,664,807 rank/parent 검증, remap 128MB→6MB | dense32M baseline vs 20/40% 회수, 240회 30s, 최소3s 남았을 때 시도, 기존 회수와 동일성 통합 검증 및 RSS gate |
+| Grouped Potential OPEN | 기존 per-record potential 5M/10s 미채택, 32M에서 bucket score 재정렬 local 40000 pop oracle 일치, 1M×40 reweight 0.805693→0.0117478s | Dense32M 동일 baseline/always potential/stall mix 240회 paired, 30s, branch stats 및 potential expansion counter; 실제 품질 확인 전 미채택 |
 | 양방향 탐색 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

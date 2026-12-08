@@ -5,6 +5,7 @@
 #include <unordered_map>
 #include <vector>
 #include "sampled_tie.hpp"
+#include "grouped_priority.hpp"
 
 namespace p24 {
 // All records with the same (g,h) have exactly the same weighted score.
@@ -22,6 +23,7 @@ class GroupedOpen {
     std::unordered_map<uint64_t,std::vector<uint32_t>> ids;
     std::vector<Bucket> heap;
     double weight=1;
+    int target=-1;
     size_t count=0;
     static uint64_t key(uint32_t g,uint16_t h){return (uint64_t(g)<<16)|h;}
 public:
@@ -32,7 +34,7 @@ public:
         auto [it,created]=ids.try_emplace(key(g,h));
         it->second.push_back(id);++count;
         if(created){
-            heap.push_back({g+weight*h,g,h});
+            heap.push_back({grouped_priority(g,h,weight,target),g,h});
             std::push_heap(heap.begin(),heap.end());
         }
     }
@@ -53,10 +55,10 @@ public:
             std::pop_heap(heap.begin(),heap.end());heap.pop_back();
         }
     }
-    void reweight(double w){
-        if(weight==w)return;
-        weight=w;
-        for(auto& b:heap)b.f=b.g+w*b.h;
+    void reweight(double w,int bound=-1){
+        if(target==bound&&(bound>=0||weight==w)){weight=w;return;}
+        weight=w;target=bound;
+        for(auto& b:heap)b.f=grouped_priority(b.g,b.h,w,bound);
         std::make_heap(heap.begin(),heap.end());
     }
 };

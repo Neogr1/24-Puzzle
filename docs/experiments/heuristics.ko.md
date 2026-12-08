@@ -117,3 +117,11 @@ Quality-v2 원본 646개 보드에서 방향별 Inversion + LC는 LC보다 2/646
 | --- | ---: | ---: | ---: |
 | 55554 | 0.254초 | 0.112초 | 2.27배 |
 | 6666 | 0.296초 | 0.133초 | 2.22배 |
+
+## 타일 그룹 분할 Walking Distance (2026-12-08)
+
+사용자 제안: 수평/수직 각각 12+12 또는 8+8+8 비중첩 타일 집합의 WD 합. 기존 5×5 full WD만 구현되어 있었으며 이번에 별도 실험. 그룹 안 타일은 목표 축 좌표별 개수, 비소속 타일은 익명, 빈칸 축 좌표 포함. 해당 축의 소속 타일 횡단만 cost1, 비소속 타일 횡단 cost0; 직교축은 자유. 0-1 BFS로 정확 추상 거리. 각 full WD 경로를 그룹별 투영하면 비용합이 원래 비용이므로 MD≤sum split WD≤full WD. 각 그룹 거리 합은 실제 타일 이동 비용 분할이므로 허용적·일관적. 그룹별 축 좌표 조합 mixed-radix dense index, invalid 슬롯은 255, settled high bit, 거리<127 검사. 12+12 44,077,950 dense bytes, 8+8+8 1,359,425 bytes, full shared table 65,650,495 bytes; index/queue 별도. Full WD는 두 축 공유 가능, split은 축별 다른 목표 분포 때문에 별도 생성.
+
+직접 C++20 GCC14.2.0 -O3 -Wall -Wextra -Werror, AMD EPYC 9V74 Linux6.18.64 단일 프로세스(affinity 미고정), wall2.61s peak RSS60816KiB exit0. 정확 depth12 42272, 인접 이동141084 모두 통과. uniform10000 parity-corrected seed241208 (최적 미상): MD75.9616 LC78.6688 split12 76.6458 split8 76.0788, MD 강화3288/579, LC 강화780/94. Korf 부분 25개(30초 기준선 완료 shard에서 취득), MD77.16 LC79.8 split12 78.12 split8 77.16, 참조 위반0. [CSV](../../benchmarks/split_wd_pilot.csv), [table counts](../../benchmarks/split_wd_tables.csv). 로컬 /mnt/data/split-wd/pilot.cpp 및 test.log, 실행 종료. 최초 warning 수정 후 Werror 성공. 재현: g++ -std=c++20 -O3 -Wall -Wextra -Werror -Isrc tests/split_wd_pilot.cpp -o /tmp/splitwd && /usr/bin/time -v /tmp/splitwd benchmarks/korf50.txt (전체 Korf50은 신규 CI에서 측정).
+
+새 hybrid 가설: 기존 6666 두 그룹 A,B의 합집합 WD(A∪B)를 구축하고 max(PDB(A)+PDB(B), WD_x(A∪B)+WD_y(A∪B))로 묶음 비용을 강화. 보완 두 그룹에 같은 계산을 더하고 세 가지 pairing 및 transpose 최대. 각 묶음이 비중첩 실제 타일 이동 비용만 세므로 허용적이며 full WD 단순 max보다 강해질 가능성. [실제 PDB 감사 workflow](https://github.com/Neogr1/24-Puzzle/actions/workflows/benchmark-split-wd.yml): full WD 생성 재사용 경로, split 및 pair hybrid 실제 6666 비교, depth12 정확성/인접 일관성 및 Korf50/OwnUniform100, RSS. CI 통합 및 전체 PDB 결합 결과 대기, solver default 변경 없음. 추가 하한 이득이 확인되면 30초 paired search; 그렇지 않으면 보류. 기존 30초 baseline/portfolio/learned rank jobs 유지.

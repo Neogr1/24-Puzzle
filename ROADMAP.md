@@ -30,6 +30,7 @@
 | 7타일 Zero-Aware / 연결요소 압축 | gated 160회 완료: Korf50 RSS 964.7→689.5MiB, 해 품질 거의 동일, Stress30 소폭 악화; 저메모리 후보 유지 | [연구 문서](docs/research/component-rank.ko.md), 5s gated8M 평균 초과 3.44→2.64, 10s 2.12→2.68으로 조건부 후보; 7타일 단일 그룹 40.67억 상태 생성 완료, 7656 paired 완료/미채택, 추가 생성 보류; epoch/capacity 비교로 전환 |
 | 학습 기반 잔차 | 실제 PDB validation MAE 2.604→1.980, same-h sibling 66.41%; 555/964 과대평가 | 동일 (g,h) bucket 내 stride16·최대4개 order-only 후보 30s paired 160회, 증명/가지치기 변경 없음. hard cohort 확충 및 독립 검증 후 채택 결정 |
 | Cut-budget integer closure / Dual cut | 8-puzzle 개선, 5×5 3타일 264 PDB 실험 추가 하한 강화 0 | [연구 문서](docs/research/cut-budget.ko.md), 3타일 구성 보류; 큰 패턴/교차 그룹의 추가 정보 이득 확인 전 대형 생성 금지 |
+| 분할 Walking Distance | 12+12/8+8+8 독립 5×5 0-1 BFS 검증; uniform10000 MD 강화 3288/579, LC 강화 780/94 | 기존 전체 WD가 분할 합을 지배. 6666 두 그룹의 합집합 WD와 기존 PDB 합을 부분집합별 max 후 비중첩 합하는 hybrid audit 진행; 하한·메모리 효과 없으면 보류. |
 | 양방향 탐색 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

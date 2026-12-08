@@ -1,0 +1,4 @@
+cohort,n,md_mean,lc_mean,split12_mean,split8_mean,split12_gt_md,split8_gt_md,split12_gt_lc,split8_gt_lc,violations
+exact12,42272,10.6478,10.6837,10.7761,10.7319,2615,1739,2401,1619,0
+uniform10000,10000,75.9616,78.6688,76.6458,76.0788,3288,579,780,94,0
+korf_partial,25,77.16,79.8,78.12,77.16,10,0,4,0,0

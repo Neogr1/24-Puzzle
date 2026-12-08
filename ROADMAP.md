@@ -12,13 +12,13 @@
 ## 현재 기준
 
 - 추천: Grouped OPEN 6666 Zero-Aware, 500만 레코드, Korf50 최신 paired 기준선 평균 1.8353%, P95 4.3478% (동일 모델의 재측정).
-- 경쟁 기준선: 30초 DeepCubeA496 372/496 최적 길이(75%), 평균 초과 0.6371회, 최악 10, 평균 탐색 25.232초, RSS 969.227MiB. 과거 10초 345/496, 0.754회, 8.762초 보존. 동일 하드웨어 직접 비교 미완료. [30초 CSV](benchmarks/quality_30s_baseline.csv).
+- 30초 연구 추천: Grouped OPEN 6666 Gated 8M, DeepCubeA496 388/496 최적 길이(78.23%), 평균 초과 0.5040회, 최악 6, 평균 24.547초, RSS 722.586MiB. 별도 runner 비교이며 기존 Direct5M 372/496, 평균 초과 0.6371, 최악10 보존. [후보 평가 CSV](benchmarks/gated8m_quality_30s.csv). 과거 10초 345/496, 0.754회, 8.762초 보존. 동일 하드웨어 직접 비교 미완료. [30초 CSV](benchmarks/quality_30s_baseline.csv).
 - 12+12/8+8+8 및 7665 base는 전체 품질 또는 자원 대비 이득 부족으로 미채택. 기존 7타일 파일 보존.
 
 ## 진행 중 및 다음 우선순위
 
 1. 7656 미채택: 10초 평균 초과 1.88→2.28, RSS 964→3907MiB, 증분 비용 증가. 데이터 보존, 추가 대형 생성 보류.
-2. 기존 5/10초 epoch 960회 완료: 5초 gated8M 3.40→2.44, 10초 epoch8M 2.12 vs gated8M 2.52/baseline 2.04; 채택 보류. 30초 고정 기준선 646회 완료 및 독립 replay 통과, paired 320회 완료: 30초 Korf50 gated8M 평균 초과 1.80→1.60, exact19→23, RSS965→721MiB; Stress30 소폭 개선. 독립 uniform40/high-MD40 160회 완료: 고MD 15/25/0, mean117.80→116.70; gated8M 동결 후보 전체 646회 30초 평가 시작, 채택 보류. 30초에서 해 품질 우선 평가하고, 6/7M·epoch 변형은 실제 결과에 따라 선별. 새 seed 반복 검증.
+2. 기존 5/10초 epoch 960회 완료: 5초 gated8M 3.40→2.44, 10초 epoch8M 2.12 vs gated8M 2.52/baseline 2.04; 채택 보류. 30초 고정 기준선 646회 완료 및 독립 replay 통과, paired 320회 완료: 30초 Korf50 gated8M 평균 초과 1.80→1.60, exact19→23, RSS965→721MiB; Stress30 소폭 개선. 독립 uniform40/high-MD40 160회 완료: 고MD 15/25/0, mean117.80→116.70; gated8M 동결 후보 전체 646회 평가 완료, 30초 연구 추천으로 채택 (기존 앱 기본값 및 5/10초 추천 미변경). 30초에서 해 품질 우선 평가하고, 6/7M·epoch 변형은 실제 결과에 따라 선별. 새 seed 반복 검증.
 3. 자체 정확 거리 데이터 확충, admissible PDB 보존 및 학습 기반 노드 순서/정확 탐색 강화 우선. 496개는 고정 기준선 및 동결 후보의 평가에만 사용하고 개별 입력 튜닝 금지. 별도 신규 hard corpus로 일반화 확인.
 
 
@@ -33,7 +33,7 @@
 | 분할 Walking Distance | 12+12/8+8+8 독립 5×5 0-1 BFS 검증; uniform10000 MD 강화 3288/579, LC 강화 780/94 | 실제 full WD/PDB 감사 완료: Korf50 기존 PDB 81.50→81.54, OwnUniform100 81.84→82.04; pair hybrid는 full max 대비 1/150만 강화. 비용 대비 이득 부족, 솔버 통합 보류. |
 | 순서 보존 방향별 PDB | 6타일 ordered rows 8개 테이블, depth12 검증 통과; uniform10000 LC 대비 7개 개선 | 추가 정보 부족, 현 분할 보류; 기존 6666보다 강한 하한 확인 전 통합 금지 |
 | Whitmore 상한 / 구성적 풀이 | 원문 접근 불가, OEIS 205 상한 확인. 독립 12후보 구성적 solver 평균182.205/200; Korf50/OwnUniform100 1519개 checkpoint 접미 개선0 | 비상용 후보만 보존; Whitmore 알고리즘 재현 아님, 205 보장 없음 |
-| 재시작 간 하한 공유 | 짧은 비역행 lookahead LC pilot: uniform10000 depth4 5136개 강화, exact12 42272 검증 통과 | 실제 6666 Zero-Aware depth0~4 강도·비용 감사; 이득 확인 시 unconditional root bound cache 및 30s paired |
+| 재시작 간 하한 공유 | 짧은 비역행 lookahead LC pilot: uniform10000 depth4 5136개 강화, exact12 42272 검증 통과 | 실제 6666 lookahead 감사 컴파일 누락 수정 후 재실행. 별도 저비용 Bellman backup cache 구현, 8-puzzle 181440 전수 및 2842552 검사 통과; Gated8M 30s window2/4 paired 240회, 통합 검증 대기 |
 | 양방향 탐색 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

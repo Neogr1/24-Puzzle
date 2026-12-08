@@ -3,6 +3,7 @@
 #include "perimeter.hpp"
 #include "grouped_open.hpp"
 #include "residual_order.hpp"
+#include "restart_bound.hpp"
 #include "reverse_frontier.hpp"
 #include "root_pattern_tracker.hpp"
 #include <chrono>
@@ -44,6 +45,8 @@ class AnytimeWorkspace {
     // Opt-in: one byte per record, only allocated for deferred dual evaluation.
     int dual_lazy_window=-1;
     unsigned rank_stride=0;uint64_t rank_ticks=0;
+    RestartBoundCache<Key,Hash>* bound_cache=nullptr;
+    unsigned bound_window=0;
     std::vector<uint8_t> dual_checked;
     std::unordered_map<Key,uint32_t,Hash> best_g;
     Queue weighted_open, admissible_open;
@@ -120,8 +123,9 @@ class AnytimeWorkspace {
     }
 public:
     enum class Stop { goal, deadline, capacity, exhausted };
-    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false,const ReverseFrontier* reverse=nullptr,const RootPatternTracker* root_tracker=nullptr,int lazy_window=-1,unsigned ranking_stride=0):
-        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),reverse_frontier(reverse),tracker(root_tracker),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),fingerprint_index(fingerprint),evaluator(h),dual_lazy_window(lazy_window),rank_stride(ranking_stride) {
+    AnytimeWorkspace(const Board& b,const Heuristic& h,size_t limit,bool inc,bool compact_index=false,unsigned order=0,const Perimeter* tail=nullptr,bool fast=false,bool buckets=false,bool group_open=false,bool fingerprint=false,const ReverseFrontier* reverse=nullptr,const RootPatternTracker* root_tracker=nullptr,int lazy_window=-1,unsigned ranking_stride=0,RestartBoundCache<Key,Hash>* shared_bounds=nullptr,unsigned window=0):
+        start(b),heuristic(h),cap(limit),incremental(inc),compact(compact_index),move_offset(order%4),perimeter(tail),reverse_frontier(reverse),tracker(root_tracker),fast_state(fast),bucket_lower(buckets),grouped_open(group_open),fingerprint_index(fingerprint),evaluator(h),dual_lazy_window(lazy_window),rank_stride(ranking_stride),bound_cache(shared_bounds),bound_window(window) {
+        if(bound_cache&&(!window||!compact||!fast_state||!bucket_lower||!grouped_open||tracker||reverse||tail||lazy_window>=0||ranking_stride))throw std::invalid_argument("invalid restart-bound workspace");
         if(rank_stride&&(!grouped_open||!bucket_lower||!compact||!fast_state||tracker||reverse_frontier||perimeter||lazy_window>=0||h.pdbs.size()!=1||!h.symmetry||!h.pdbs[0].zero_mode||h.dual_mixed||h.dynamic_partitions||h.pdbs[0].groups!=partition("6666")))throw std::invalid_argument("invalid residual ranking workspace");
         if(dual_lazy_window>=0&&(!compact||!bucket_lower||!grouped_open||!fast_state||tracker||h.dual_mixed||h.dual_partitions.size()!=1))throw std::invalid_argument("invalid lazy dual workspace configuration");
         if(dual_lazy_window>=0)dual_checked.reserve(std::min<size_t>(cap,1000000));
@@ -296,9 +300,21 @@ public:
             if(progress_enabled&&(result.expanded&32767)==0)search_progress(result.expanded,result.lower,result.found?int(result.path.size()):-1,result.peak_nodes);
             RootPatternTracker::Projections projections{};if(tracker)projections=tracker->project(b);
             int z=fast_state?r.blank_pos:blank(b);if(tracker)r.tracked=tracker->refresh(r.tracked,projections,z);bool reset_done=false;if(incremental&&!fast_state){evaluator.reset(b);reset_done=true;}
+            // Cache unconditional bounds only. Include the inverse parent
+            // in the backup even though normal search skips that edge.
+            bool backup=bound_cache&&result.found&&uint64_t(r.g)+r.h+bound_window>=uint64_t(upper);
+            int neighbor_min=INT_MAX;
+            auto cached=[&](Key key,int h){
+                int v=bound_cache->get(key);
+                if(v>h){++result.bound_cache_hits;return v;}
+                return h;
+            };
             for(int i=0;i<4;++i){
                 int m=(i+move_offset)%4;
-                if(r.move!=255 && m==(r.move^1))continue;
+                if(r.move!=255 && m==(r.move^1)){
+                    if(backup){const auto& p=records[r.parent];neighbor_min=std::min(neighbor_min,cached(p.key,p.h));}
+                    continue;
+                }
                 int p=neighbor(z,m);if(p<0)continue;
                 int tile=b[p];std::swap(b[z],b[p]);Key k=fast_state?moved_key(r.key,z,p,tile):pack(b);uint32_t g=r.g+1;
                 uint32_t old=lookup(k);
@@ -309,11 +325,19 @@ public:
                         if(incremental&&!reset_done){std::swap(b[z],b[p]);evaluator.reset(b);std::swap(b[z],b[p]);reset_done=true;}
                         h=incremental?evaluator.after(b,tile,p,z):heuristic(b);
                     }
+                    if(bound_cache&&result.found&&(backup||uint64_t(g)+h+bound_window>=uint64_t(upper)))h=cached(k,h);
+                    if(backup)neighbor_min=std::min(neighbor_min,h);
                     RootPatternTracker::Packed tracked=tracker?tracker->after(r.tracked,projections,tile,p,z):RootPatternTracker::Packed{};
                     if(tracker){++result.root_pattern_evaluated;int gain=RootPatternTracker::sum(tracked)-h;if(gain>0){++result.root_pattern_stronger;result.root_pattern_gain_sum+=gain;h+=gain;}}
                     if(g+h<static_cast<uint32_t>(upper))add(k,id,g,h,m,uint8_t(p),tracked,dual_lazy_window>=0&&fast_state&&old!=NONE&&dual_checked[old]);
-                }
+                }else if(backup)neighbor_min=std::min(neighbor_min,cached(k,records[old].h));
                 std::swap(b[z],b[p]);
+            }
+            if(backup){
+                ++result.bound_backups;
+                if(neighbor_min==INT_MAX)throw std::logic_error("empty Bellman neighborhood");
+                int v=neighbor_min+1;
+                if(v>r.h&&bound_cache->raise(r.key,v))++result.bound_cache_writes;
             }
             result.peak_nodes=std::max(result.peak_nodes,records.size()+(reverse_frontier?reverse_frontier->size():0));
         }

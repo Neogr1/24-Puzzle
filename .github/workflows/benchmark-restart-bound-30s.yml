@@ -1,0 +1,80 @@
+name: Restart-persistent Bellman bound 30s paired pilot
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/benchmark-restart-bound-30s.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+      - run: |
+          shard=${{ matrix.shard }}
+          mkdir -p results
+          bash tools/capture_benchmark_env.sh > "results/environment_$shard.txt"
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          test -n "$cpu"
+          common=(--pdb 6666 --zero-aware --packed-pdb --fast-lines --adaptive --compact --portfolio --lazy-partitions --fast-state --bucket-lower --grouped-open)
+          modes=(baseline backup2 backup4)
+          for budget in 30; do
+            mkdir -p "results/${budget}s/korf50" "results/${budget}s/stress30"
+            for ((i=0;i<3;i++)); do
+              mode=${modes[$(((i+shard+budget)%3))]}
+              case "$mode" in
+                baseline) flags=(--component-zero --nodes 8000000);;
+                backup2) flags=(--component-zero --nodes 8000000 --restart-bound-window 2);;
+                backup4) flags=(--component-zero --nodes 8000000 --restart-bound-window 4);;
+              esac
+              for suite in korf50 stress30; do
+                args=(--corpus benchmarks/korf50.txt --offset "$((shard*10))" --count 10)
+                if [ "$suite" = stress30 ]; then args=(--steps -1 --seed 20261206 --offset "$((shard*6))" --count 6); fi
+                /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "results/${budget}s/$suite/${mode}_$shard.time" taskset -c "$cpu" ./build/puzzle24 bench "${common[@]}" "${flags[@]}" --seconds "$budget" "${args[@]}" > "results/${budget}s/$suite/${mode}_$shard.csv"
+              done
+            done
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: restart-bound-30s-${{ matrix.shard }}
+          path: results/
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: restart-bound-30s-*
+          path: results
+          merge-multiple: true
+      - run: |
+          for budget in 30; do
+            folder="results/${budget}s"
+            python3 tools/score_paired.py "$folder/korf50" --corpus korf50.txt --modes baseline backup2 backup4 > "$folder/korf50-summary.md"
+            python3 tools/score_stress.py "$folder/stress30" --count 30 --modes baseline backup2 backup4 > "$folder/stress30-summary.md"
+            python3 tools/score_quality.py "$folder/korf50" --corpus korf50.txt --budget "$budget" --modes baseline backup2 backup4 --json "$folder/quality.json" > "$folder/quality.md"
+            echo "## ${budget}s" >> "$GITHUB_STEP_SUMMARY"
+            cat "$folder/korf50-summary.md" "$folder/stress30-summary.md" "$folder/quality.md" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: restart-bound-30s-results
+          path: results/

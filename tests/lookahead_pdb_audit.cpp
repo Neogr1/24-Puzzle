@@ -4,15 +4,19 @@
 #include <iostream>
 #include <random>
 #include <sstream>
+#include <unordered_map>
 using namespace p24;
 using Clock=std::chrono::steady_clock;
 using Cases=std::vector<std::pair<Board,int>>;
 Cases read_cases(const char* path,size_t n){
     std::ifstream in(path);if(!in)throw std::runtime_error("missing corpus");std::string l;Cases a;
     while(std::getline(in,l)){if(l.empty()||l[0]=='#')continue;std::istringstream row(l);int id,d;Board b{};
-        if(!(row>>id>>d))throw std::logic_error("bad corpus");for(auto& t:b){int x;if(!(row>>x)||x<0||x>=25)throw std::logic_error("bad tile");t=x;}
-        if(!solvable(b))throw std::logic_error("bad parity");a.emplace_back(b,d);}
-    if(a.size()!=n)throw std::logic_error("corpus coverage");return a;
+        if(!(row>>id>>d))throw std::logic_error("bad corpus");
+        for(auto& t:b){int x;if(!(row>>x)||x<0||x>=25)throw std::logic_error("bad tile");t=x;}
+        if(!solvable(b))throw std::logic_error("bad parity");
+        a.emplace_back(b,d);}
+    if(a.size()!=n)throw std::logic_error("corpus coverage");
+    return a;
 }
 int main(int argc,char**argv){try{
     if(argc!=4)throw std::invalid_argument("usage: lookahead_pdb DB KORF UNIFORM");

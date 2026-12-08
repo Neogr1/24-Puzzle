@@ -2,7 +2,7 @@ name: Admissible short lookahead PDB audit
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/benchmark-lookahead-pdb.yml']
+    paths: ['.github/workflows/benchmark-lookahead-pdb.yml', 'tests/lookahead_pdb_audit.cpp']
   workflow_dispatch:
 permissions:
   contents: read

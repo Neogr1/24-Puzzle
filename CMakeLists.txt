@@ -223,3 +223,7 @@ add_test(NAME wide_workspace_test COMMAND wide_workspace_test)
 add_executable(incumbent_policy_test tests/incumbent_policy_test.cpp)
 target_include_directories(incumbent_policy_test PRIVATE src)
 add_test(NAME incumbent_policy_test COMMAND incumbent_policy_test)
+
+add_executable(incumbent_checkpoints_test tests/incumbent_checkpoints_test.cpp)
+target_include_directories(incumbent_checkpoints_test PRIVATE src)
+add_test(NAME incumbent_checkpoints_test COMMAND incumbent_checkpoints_test)

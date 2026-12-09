@@ -13,6 +13,7 @@
 
 - 추천: Grouped OPEN 6666 Zero-Aware, 500만 레코드, Korf50 최신 paired 기준선 평균 1.8353%, P95 4.3478% (동일 모델의 재측정).
 - 30초 연구 추천: Grouped OPEN 6666 Dense32M+Reclaim20, DeepCubeA496 exact436/496(87.90%), certified186, mean extra0.258065, worst6, mean22.667s, peak RSS1375.387MiB. 동일 paired packed32M exact430, extra0.302419, restarts252→107, OPEN/exp1.58545→1.54758, W/T/L10/486/0. 1938회 전체 replay/branch accounting 통과. [집계](benchmarks/reclaim_full_30s_summary.csv). 이전 [packed32M 결과](benchmarks/packed32_full_30s_summary.csv), 실행 기본값 및 단시간 추천 보존. Strict 30s 초과310/496, 최대98.499ms, +250ms 초과0. 품질 목표 미달.
+- 신규 30초 실험 기준: Dense32M+Single20. 반복 전체 paired 평가에서 DeepCubeA496 exact436/496, mean extra0.258065, certified184, mean22.76453s, max RSS1377.848MiB, paired two-pass exact434, extra.266129, 회수428.284→327.003s. 독립 seed80에서 용량 확대와 해 길이 전부 동률. 기존 최고 기록 및 실행 기본값 보존. [집계](benchmarks/wide_full_fresh_30s_summary.csv).
 - 12+12/8+8+8 및 7665 base는 전체 품질 또는 자원 대비 이득 부족으로 미채택. 기존 7타일 파일 보존.
 
 ## 진행 중 및 다음 우선순위
@@ -48,7 +49,8 @@
 | Rank 회수 단일 순회 및 threshold | 합성6M 4회 교대 median415.254→317.297ms, probes9758501→7887902, index/OPEN order/count 동일 | 240회 완료: Korf50 extra .92→.88/.92, exact31 동일, single20 W/T/L1/49/0, 회수 시간76.033→58.310s; Stress30 전부 동률. full1292회 완료: exact431→432, extra.282258→.274194, 회수430.467→325.726s, 646개 W/T/L3/643/0, 이전 최고87.90% 미갱신. Single20 용량 실험 기준으로 사용, 기존 연구 추천 유지 |
 | 회수 후 CLOSED g 캐시 | exact full-key direct map, local 2M 기록/4M 조회, false hit0 | 240회 완료: Korf50 extra .92→.96/.96, W/T/L0/49/1 각, cache22 hits492296/writes432237705, 회수 비용 증가. 미채택. 320 workspace/64 exact oracle 통과 |
 | 회수 시 portfolio arm 전환 | 기존 restart 시에만 arm 전환, local 기존 정책 equivalence+trigger100010 checks PASS | 160회 완료: Korf50 exact29→28 extra1→1.12, Stress30 99.967→100.033, W/T/L0/76/4, 미채택 |
-| Wide24B 레코드 | 26bit ID/24bit g, 6bit tag, 기존25bit 모드 유지. local 3M 필드/index checks PASS, 48M synthetic record+index RSS1374.875MiB | 320회 완료: Korf50 exact30/30/29/30, extra1/1/1/.92, wide48 W/T/L2/48/0, restart12→1, reclaims39→0, stress 전부 동률, 최대 RSS1867.367MiB. 전체 1938회 동결(reclaim20/single20/wide48), 새 seed uniform40/highMD40 240회(baseline/wide44/wide48); 추천 유지 |
+| Wide24B 레코드 | 26bit ID/24bit g, 6bit tag, 기존25bit 모드 유지. local 3M 필드/index checks PASS, 48M synthetic record+index RSS1374.875MiB | 320회 완료: Korf50 exact30/30/29/30, extra1/1/1/.92, wide48 W/T/L2/48/0, restart12→1, reclaims39→0, stress 전부 동률, 최대 RSS1867.367MiB. 전체1938회 완료 exact434/436/435, extra.266129/.258065/.262097, RSS1380.898/1377.848/1877.398MiB. 독립240회 80개 해 길이 전부 동률, wide44/48 메모리 대비 품질 이득 없음; Single20 신규 실험 기준으로 유지, Wide48 보류 |
+| 최초 해 이후 고정 weight 및 trace | Single20 DeepCubeA496 pre1913.18 / total18361910.03 expanded, 대부분 개선/증명 단계. local policy 600000 checks, trace/reject PASS | Single20 adaptive vs post1.0/1.2 240회 30s, first/best length/time, updates 및 기존 분기율; 실험 기본값 유지 |
 | 양방향 탐색 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

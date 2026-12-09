@@ -219,3 +219,7 @@ if(NOT MSVC)
  target_compile_options(wide_workspace_test PRIVATE -O3 -Wall -Wextra)
 endif()
 add_test(NAME wide_workspace_test COMMAND wide_workspace_test)
+
+add_executable(incumbent_policy_test tests/incumbent_policy_test.cpp)
+target_include_directories(incumbent_policy_test PRIVATE src)
+add_test(NAME incumbent_policy_test COMMAND incumbent_policy_test)

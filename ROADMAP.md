@@ -48,7 +48,7 @@
 | Rank 회수 단일 순회 및 threshold | 합성6M 4회 교대 median415.254→317.297ms, probes9758501→7887902, index/OPEN order/count 동일 | 240회 완료: Korf50 extra .92→.88/.92, exact31 동일, single20 W/T/L1/49/0, 회수 시간76.033→58.310s; Stress30 전부 동률. full1292회 완료: exact431→432, extra.282258→.274194, 회수430.467→325.726s, 646개 W/T/L3/643/0, 이전 최고87.90% 미갱신. Single20 용량 실험 기준으로 사용, 기존 연구 추천 유지 |
 | 회수 후 CLOSED g 캐시 | exact full-key direct map, local 2M 기록/4M 조회, false hit0 | 240회 완료: Korf50 extra .92→.96/.96, W/T/L0/49/1 각, cache22 hits492296/writes432237705, 회수 비용 증가. 미채택. 320 workspace/64 exact oracle 통과 |
 | 회수 시 portfolio arm 전환 | 기존 restart 시에만 arm 전환, local 기존 정책 equivalence+trigger100010 checks PASS | 160회 완료: Korf50 exact29→28 extra1→1.12, Stress30 99.967→100.033, W/T/L0/76/4, 미채택 |
-| Wide24B 레코드 | 26bit ID/24bit g, 6bit tag, 기존25bit 모드 유지. local 3M 필드/index checks PASS, 48M synthetic record+index RSS1374.875MiB | Single20 32M vs wide32/40/48 320회 30s, 2GiB 실제 RSS gate, g overflow 명시적 실패, 통합 검증 대기 |
+| Wide24B 레코드 | 26bit ID/24bit g, 6bit tag, 기존25bit 모드 유지. local 3M 필드/index checks PASS, 48M synthetic record+index RSS1374.875MiB | 320회 완료: Korf50 exact30/30/29/30, extra1/1/1/.92, wide48 W/T/L2/48/0, restart12→1, reclaims39→0, stress 전부 동률, 최대 RSS1867.367MiB. 전체 1938회 동결(reclaim20/single20/wide48), 새 seed uniform40/highMD40 240회(baseline/wide44/wide48); 추천 유지 |
 | 양방향 탐색 | 후보 | 실제 하한 강도 및 탐색 예산 대비 효과 확인 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

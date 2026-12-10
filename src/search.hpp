@@ -3,6 +3,7 @@
 #include "anytime.hpp"
 #include "portfolio_arm.hpp"
 #include "incumbent_policy.hpp"
+#include "post_weight_window.hpp"
 #include "refinement.hpp"
 #include "bounded_polish.hpp"
 #include <memory>
@@ -17,8 +18,8 @@
 #include <functional>
 namespace p24 {
 using Clock=std::chrono::steady_clock;
-struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;uint64_t reclaimed=0,reclaims=0,restarts=0,reverse_expanded=0,meetings=0;double reverse_seconds=0;size_t reverse_records=0;uint64_t polish_expanded=0,polish_hits=0,polish_improvements=0;double polish_seconds=0;uint64_t root_pattern_expanded=0,root_pattern_hits=0,root_pattern_failure_hits=0,root_pattern_live_hits=0,root_pattern_live_writes=0,root_pattern_evaluated=0,root_pattern_stronger=0,root_pattern_gain_sum=0;int root_pattern_exact=0,root_pattern_gain=0,root_pattern_groups=0;double root_pattern_seconds=0;uint64_t dual_lazy_evaluated=0,dual_lazy_raised=0,dual_lazy_pruned=0,dual_lazy_requeued=0,epoch_restarts=0,rank_attempts=0,rank_evaluated=0,rank_changed=0,bound_backups=0,bound_cache_hits=0,bound_cache_writes=0,look_attempts=0,look_evals=0,look_proved=0,look_cache_prunes=0,reclaim_attempts=0,potential_intervals=0,potential_expanded=0,retired_hits=0,retired_writes=0,retired_replacements=0,reclaim_arm_switches=0;double reclaim_seconds=0;IncumbentTrace incumbent;bool branch_profile=false;std::array<BranchCounts,2> branches{};};
-struct Options {bool branch_stats=false,reserve_records=false,packed_records=false,wide_records=false,packed_reclaim_single_pass=false,reclaim_reweight=false;unsigned packed_index=0,packed_reclaim_percent=0,grouped_potential_mode=0,retired_g_bits=0;double seconds=10,post_weight=0;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;bool grouped_open=false;bool fingerprint_index=false;bool reclaim_open=false;int dual_lazy_window=-1;int portfolio_epoch_ms=0;unsigned residual_rank_stride=0,residual_rank_model=0,restart_bound_window=0,threshold_look_depth=0;int root_pattern_percent=0,root_pairing=0;bool root_cache=false,root_live_cache=false;const Pdb* root_pdb=nullptr;int reverse_percent=0;int polish_percent=0;bool polish_ascending=false;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
+struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;uint64_t reclaimed=0,reclaims=0,restarts=0,reverse_expanded=0,meetings=0;double reverse_seconds=0;size_t reverse_records=0;uint64_t polish_expanded=0,polish_hits=0,polish_improvements=0;double polish_seconds=0;uint64_t root_pattern_expanded=0,root_pattern_hits=0,root_pattern_failure_hits=0,root_pattern_live_hits=0,root_pattern_live_writes=0,root_pattern_evaluated=0,root_pattern_stronger=0,root_pattern_gain_sum=0;int root_pattern_exact=0,root_pattern_gain=0,root_pattern_groups=0;double root_pattern_seconds=0;uint64_t dual_lazy_evaluated=0,dual_lazy_raised=0,dual_lazy_pruned=0,dual_lazy_requeued=0,epoch_restarts=0,rank_attempts=0,rank_evaluated=0,rank_changed=0,bound_backups=0,bound_cache_hits=0,bound_cache_writes=0,look_attempts=0,look_evals=0,look_proved=0,look_cache_prunes=0,reclaim_attempts=0,potential_intervals=0,potential_expanded=0,retired_hits=0,retired_writes=0,retired_replacements=0,reclaim_arm_switches=0,post_fixed_intervals=0,post_fixed_expanded=0;double reclaim_seconds=0;IncumbentTrace incumbent;bool branch_profile=false;std::array<BranchCounts,2> branches{};};
+struct Options {bool branch_stats=false,reserve_records=false,packed_records=false,wide_records=false,packed_reclaim_single_pass=false,reclaim_reweight=false;unsigned packed_index=0,packed_reclaim_percent=0,grouped_potential_mode=0,retired_g_bits=0;double seconds=10,post_weight=0,post_weight_until=0;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;bool grouped_open=false;bool fingerprint_index=false;bool reclaim_open=false;int dual_lazy_window=-1;int portfolio_epoch_ms=0;unsigned residual_rank_stride=0,residual_rank_model=0,restart_bound_window=0,threshold_look_depth=0;int root_pattern_percent=0,root_pairing=0;bool root_cache=false,root_live_cache=false;const Pdb* root_pdb=nullptr;int reverse_percent=0;int polish_percent=0;bool polish_ascending=false;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
 struct Node {Key key;uint32_t parent;uint16_t g,h;uint8_t move;};
 struct Item {double f;uint16_t h;uint32_t id;bool operator<(const Item& o)const{return f!=o.f?f>o.f:(h!=o.h?h>o.h:id<o.id);}};
 struct Phase {bool exhausted=false;int lower=0;};
@@ -117,9 +118,12 @@ template<bool PackedRecords=false,bool WideRecords=false> inline Result solve_im
   while(Clock::now()<(r.found?search_end:end)){
    auto now=Clock::now();
    double remaining=std::chrono::duration<double>((r.found?search_end:end)-now).count();
-   double elapsed=std::chrono::duration<double>(now-t).count()/o.seconds;
+   double elapsed_seconds=std::chrono::duration<double>(now-t).count();
+   double elapsed=elapsed_seconds/o.seconds;
+   bool fixed_active=post_weight_active(o.post_weight,r.found,elapsed_seconds,o.post_weight_until);
    // Control intervals and smoothed weights limit heap rebuild overhead.
    double interval=std::min(remaining,std::clamp(o.seconds*(r.found?0.13:0.08),0.08,1.5));
+   if(fixed_active&&o.post_weight_until>0)interval=std::min(interval,o.post_weight_until-elapsed_seconds);
    auto stop=now+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(interval));
    if(!workspace){workspace=std::make_unique<Workspace>(b,h,forward_cap,o.incremental,o.compact,o.portfolio?generation%4:0,tail.get(),o.fast_state,o.bucket_lower,o.grouped_open,o.fingerprint_index,reverse.get(),tracker.get(),o.dual_lazy_window,o.residual_rank_stride,bounds.get(),o.restart_bound_window,o.threshold_look_depth,o.reserve_records,o.packed_index,o.residual_rank_model,o.retired_g_bits);++generation;last_progress=Clock::now();}
    // Preserve the initial weighted search; use a tighter, incumbent-relative
@@ -127,11 +131,12 @@ template<bool PackedRecords=false,bool WideRecords=false> inline Result solve_im
    unsigned potential_mode=o.grouped_potential_mode?o.grouped_potential_mode:unsigned(o.potential_mode);
    bool potential=r.found&&(potential_mode==1||(potential_mode==2&&(quality_stalls/2)%2==0));
    int improvement_target=potential?int(r.path.size())-2:-1;
-   workspace->reweight(incumbent_weight(weight,o.post_weight,r.found),improvement_target);
+   workspace->reweight(fixed_active?o.post_weight:weight,improvement_target);
    size_t previous=r.found?r.path.size():SIZE_MAX;
    int old_lower=r.lower;
    uint64_t before_expanded=r.expanded;
    auto status=workspace->advance(stop,r);
+   if(fixed_active){++r.post_fixed_intervals;r.post_fixed_expanded+=r.expanded-before_expanded;}
    if(potential){++r.potential_intervals;r.potential_expanded+=r.expanded-before_expanded;}
    if(o.stitch)workspace->stitch(r);
    if(o.opportunistic&&status==Workspace::Stop::goal&&Clock::now()<end){
@@ -265,6 +270,7 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
  if(o.residual_rank_model&&(!o.packed_records||!o.residual_rank_stride||o.residual_rank_model>2||o.grouped_potential_mode||!o.portfolio))throw std::invalid_argument("hard rank model requires packed portfolio and rank stride");
  if(o.grouped_potential_mode&&(!o.packed_records||o.grouped_potential_mode>2||o.potential_mode||o.packed_reclaim_percent||!o.portfolio))throw std::invalid_argument("grouped potential requires packed portfolio without reclaim");
  if(o.retired_g_bits&&(!o.packed_records||!o.packed_reclaim_percent||o.residual_rank_stride||(o.retired_g_bits!=20&&o.retired_g_bits!=22)))throw std::invalid_argument("retired cache requires plain packed ranked reclaim and 20 or 22 bits");
+ if(!valid_post_window(o.post_weight,o.post_weight_until,o.seconds))throw std::invalid_argument("post weight window must be positive, below total budget and paired with post weight");
  if(!valid_post_weight(o.post_weight)||(o.post_weight>0&&(!o.packed_records||!o.portfolio||!o.packed_reclaim_single_pass||!o.packed_reclaim_percent||o.grouped_potential_mode||o.reclaim_reweight||o.residual_rank_stride||o.retired_g_bits)))throw std::invalid_argument("post weight requires plain packed single-pass portfolio, weight 1..4");
  if(o.wide_records&&(!o.packed_records||o.packed_index!=2||!o.packed_reclaim_single_pass||!o.packed_reclaim_percent||o.retired_g_bits||o.residual_rank_stride||o.grouped_potential_mode||o.reclaim_reweight))throw std::invalid_argument("wide records require plain dense single-pass ranked reclaim");
  if(o.reclaim_reweight&&(!o.portfolio||!o.packed_records||!o.packed_reclaim_percent||!o.packed_reclaim_single_pass||o.retired_g_bits||o.residual_rank_stride))throw std::invalid_argument("reclaim reweight requires plain single-pass packed portfolio");

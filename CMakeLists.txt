@@ -227,3 +227,7 @@ add_test(NAME incumbent_policy_test COMMAND incumbent_policy_test)
 add_executable(incumbent_checkpoints_test tests/incumbent_checkpoints_test.cpp)
 target_include_directories(incumbent_checkpoints_test PRIVATE src)
 add_test(NAME incumbent_checkpoints_test COMMAND incumbent_checkpoints_test)
+
+add_executable(post_weight_window_test tests/post_weight_window_test.cpp)
+target_include_directories(post_weight_window_test PRIVATE src)
+add_test(NAME post_weight_window_test COMMAND post_weight_window_test)

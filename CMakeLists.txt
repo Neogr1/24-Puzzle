@@ -231,3 +231,7 @@ add_test(NAME incumbent_checkpoints_test COMMAND incumbent_checkpoints_test)
 add_executable(post_weight_window_test tests/post_weight_window_test.cpp)
 target_include_directories(post_weight_window_test PRIVATE src)
 add_test(NAME post_weight_window_test COMMAND post_weight_window_test)
+
+add_executable(warm_stall_test tests/warm_stall_test.cpp)
+target_include_directories(warm_stall_test PRIVATE src)
+add_test(NAME warm_stall_test COMMAND warm_stall_test)

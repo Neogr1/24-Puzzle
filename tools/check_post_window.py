@@ -4,7 +4,7 @@ import csv,sys
 from pathlib import Path
 root=Path(sys.argv[1])
 for suite,n in [('korf50',50),('stress30',30)]:
-    for mode in ('baseline','warm2','warm5','warm10'):
+    for mode in (sys.argv[2:] or ('baseline','warm2','warm5','warm10')):
         rows=[]
         for p in sorted((root/suite).glob(mode+'_*.csv')):
             with p.open() as f:rows.extend(csv.DictReader(f))

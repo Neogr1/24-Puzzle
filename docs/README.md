@@ -24,6 +24,7 @@
 - Arbitrary-target landmark PDB and residual covers: [Research record](research/target-landmark-bidir.md).
 - Layer Beam, expanded TT, learned selection: [Research record](research/layer-beam.md).
 - Weighted inversion distance cutoff: [Research record](research/inversion-gate.md).
+- Online adaptive prefix search: [Research record](research/adaptive-prefix-beam.md).
 
 - [Evaluation protocol](../benchmarks/PROTOCOL_V2.md), [corpus provenance](../benchmarks/CORPORA.md), [machine-readable results](../benchmarks/).
 - [Early development log](history/early-roadmap.ko.md), [competitive research log](history/competitive-roadmap.ko.md). Historical status statements are snapshots, not current status.

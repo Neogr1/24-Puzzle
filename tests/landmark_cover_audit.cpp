@@ -30,7 +30,7 @@ int main(int argc,char** argv){try{
     auto korf=read_cases(argv[2],50),own=read_cases(argv[3],100);Cases random;std::mt19937 rng(241211);
     for(int i=0;i<10000;++i){auto b=goal();std::shuffle(b.begin(),b.end(),rng);if(!solvable(b))std::swap(*std::find(b.begin(),b.end(),0),*std::find(b.begin(),b.end(),1));if(!solvable(b))throw std::logic_error("random parity");random.emplace_back(b,-1);}
     std::cout<<"groups="<<lc.groups()<<" covers="<<lc.combinations()<<'\n';
-    std::cout<<"suite,n,base_mean,fixed_mean,cover_mean,fixed_gains,cover_gains,cover_over_fixed,max_gain,base_seconds,cover_seconds,threshold_seconds,proofs,edges\n";
+    std::cout<<"suite,n,base_mean,fixed_mean,cover_mean,fixed_gains,cover_gains,cover_over_fixed,max_gain,base_seconds,cover_seconds,threshold_seconds,proofs,edges,reference_seconds,fast_seconds\n";
     for(auto [name,cases]:{std::pair{"exact12",&exact},std::pair{"korf50",&korf},std::pair{"own_uniform100",&own},std::pair{"uniform10000",&random}}){
         std::vector<int> base;auto t=Clock::now();long long sb=0,sf=0,sc=0;size_t fg=0,cg=0,cf=0,proofs=0,edges=0;int mx=0;
         for(auto& [b,d]:*cases){base.push_back(h(b));sb+=base.back();}
@@ -41,12 +41,18 @@ int main(int argc,char** argv){try{
         for(size_t i=0;i<cases->size();++i){auto [b,d]=(*cases)[i];auto v=vals[i];int a=base[i];
             if(v.individual[0]!=a||v.fixed<a||v.cover<v.fixed||(d>=0&&v.cover>d)||((v.cover-a)&1)||((v.fixed-a)&1))throw std::logic_error("bound violation");
             sf+=v.fixed;sc+=v.cover;fg+=v.fixed>a;cg+=v.cover>a;cf+=v.cover>v.fixed;mx=std::max(mx,v.cover-a);
-            bool p=lc.proves(b,a+2);if(p!=(v.cover>=a+2))throw std::logic_error("threshold violation");proofs+=p;
+            lc.verify_fast(b);bool p=lc.proves(b,a+2);if(p!=lc.proves_reference(b,a+2))throw std::logic_error("fast threshold mismatch");if(p!=(v.cover>=a+2))throw std::logic_error("threshold violation");proofs+=p;
         }
         double pt=std::chrono::duration<double>(Clock::now()-t).count();
         if(cases==&exact){for(size_t i=0;i<exact.size();++i){auto [b,d]=exact[i];int z=blank(b);for(int m=0;m<4;++m){int q=neighbor(z,m);if(q<0)continue;auto a=b;std::swap(a[z],a[q]);auto j=seen.find(pack(a));if(j==seen.end())continue;++edges;
             if(std::abs(vals[i].cover-vals[j->second].cover)>1||std::abs(vals[i].fixed-vals[j->second].fixed)>1)throw std::logic_error("consistency violation");}}}
-        double n=cases->size();std::cout<<name<<','<<cases->size()<<','<<sb/n<<','<<sf/n<<','<<sc/n<<','<<fg<<','<<cg<<','<<cf<<','<<mx<<','<<bt<<','<<ct<<','<<pt<<','<<proofs<<','<<edges<<'\n';
+        auto rt=Clock::now();size_t reference_count=0,fast_count=0;
+        for(size_t i=0;i<cases->size();++i)reference_count+=lc.proves_reference((*cases)[i].first,base[i]+2);
+        auto ft=Clock::now();
+        for(size_t i=0;i<cases->size();++i)fast_count+=lc.proves((*cases)[i].first,base[i]+2);
+        double fast_time=std::chrono::duration<double>(Clock::now()-ft).count(),reference_time=std::chrono::duration<double>(ft-rt).count();
+        if(reference_count!=proofs||fast_count!=proofs)throw std::logic_error("timed proof count mismatch");
+        double n=cases->size();std::cout<<name<<','<<cases->size()<<','<<sb/n<<','<<sf/n<<','<<sc/n<<','<<fg<<','<<cg<<','<<cf<<','<<mx<<','<<bt<<','<<ct<<','<<pt<<','<<proofs<<','<<edges<<','<<reference_time<<','<<fast_time<<'\n';
     }
     return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}

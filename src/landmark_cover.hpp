@@ -1,5 +1,7 @@
 #pragma once
 #include "target_landmark_pdb.hpp"
+#include "maximal_cover.hpp"
+#include <optional>
 #include <functional>
 #include <map>
 
@@ -12,6 +14,7 @@ class LandmarkCover {
     std::array<std::array<unsigned,8>,7> index{};
     std::vector<std::array<unsigned,4>> covers;
     static constexpr unsigned NONE=56;
+    std::optional<MaximalResidualCover> maximal;
 public:
     struct Values{int fixed=0,cover=0;std::array<int,7> individual{};};
     explicit LandmarkCover(const Pdb& p){
@@ -42,6 +45,7 @@ public:
         };
         build(0,0,0);
         if(masks.size()!=24||covers.size()!=351)throw std::logic_error("landmark cover geometry mismatch");
+        maximal.emplace(masks);if(maximal->size()!=148)throw std::logic_error("maximal geometry mismatch");
     }
     size_t groups()const{return masks.size();}
     size_t combinations()const{return covers.size();}
@@ -60,7 +64,7 @@ public:
     // Early-out proof for strict incumbent improvement. Evaluate one landmark
     // at a time; no extra table or stored per-node state. The partial covers
     // also give valid bounds (unknown residuals are zero).
-    bool proves(const Board& b,int target)const{
+    bool proves_reference(const Board& b,int target)const{
         std::array<int,57> v{};const int md0=manhattan(b);
         if(md0>=target)return true;
         for(unsigned i=0;i<landmarks.size();++i){
@@ -69,6 +73,24 @@ public:
             for(const auto& c:covers)if(md0+v[c[0]]+v[c[1]]+v[c[2]]+v[c[3]]>=target)return true;
         }
         return false;
+    }
+    bool proves(const Board& b,int target)const{
+        Board pos{};std::array<int,N> distances{};int md0=0;
+        for(int i=0;i<N;++i){int tile=b[i];pos[tile]=i;if(tile!=BLANK){distances[tile]=md(i,tile);md0+=distances[tile];}}
+        if(md0>=target)return true;
+        std::array<int,57> v{};
+        for(unsigned i=0;i<landmarks.size();++i){
+            auto r=landmarks[i].residuals_fast(pos,distances);bool changed=false;
+            for(unsigned j=0;j<8;++j){auto& x=v[index[i][j]];if(r[j]>x){x=r[j];changed=true;}}
+            if(changed&&maximal->reaches(v,target-md0))return true;
+        }
+        return false;
+    }
+    // Direct oracle for per-landmark lookup equivalence in audit only.
+    void verify_fast(const Board& b)const{
+        Board pos{};std::array<int,N> distances{};
+        for(int i=0;i<N;++i){int tile=b[i];pos[tile]=i;if(tile!=BLANK)distances[tile]=md(i,tile);}
+        for(const auto& l:landmarks)if(l.residuals(b)!=l.residuals_fast(pos,distances))throw std::logic_error("fast residual mismatch");
     }
 };
 }

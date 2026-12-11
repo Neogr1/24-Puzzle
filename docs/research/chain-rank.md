@@ -14,3 +14,11 @@ Archived feature artifact16172279096 train6420/931 unequal-distance same-h sibli
 
 ## Further research
 Use an exact MD-increasing-move budget or longer lookahead only if throughput supports it. Consider local closed MD1 cycles and approach costs, reuse graph deltas. A downhill path is a feasibility witness for a short action sequence, not proof of smaller d*. Do not use learned score for pruning or certified lower.
+
+## Final pilot results
+
+Run48817193146, artifact16539638191 SHA256 c012d94d56184fbf7ad51af5d2286f163b29002c2c57772fc2b38680a335248b. CRC/SHA, 600/600 final paths, paired board/label coverage, certified lower and beam accounting independently verified; native audit 73928 chain deltas. [CSV](../../benchmarks/chain_rank_5s_summary.csv). Korf50 Warm2/V2/Chain3/Chain4 extra2.04/1.72/1.72/1.68, exact17/19/18/19, worst6 each. Own100 lengths103.54/103.14/103.10/103.16. Chain3 vs V2 W/T/L4/144/2; Chain4 3/145/2. Chain4 Korf EPS1.137M vs1.333M (-14.8%), Chain3 1.281M (-3.9%). Improvement too small for promotion. No full public496 chain measurement yet.
+
+## Cutoff-only Chain4
+
+[Branch](https://github.com/Neogr1/24-Puzzle/tree/research/chain-cutoff-rank), [run48821077806](https://github.com/Neogr1/24-Puzzle/actions/runs/48821077806). Frozen Chain4 weights unchanged. Candidate generation stores raw linear base (including global arc feature) in temporary double array, no local graph score. At truncation histogram h counts determine boundary H with count(h<H)<width<=count(h<=H). Evaluate local graph and quantize only nodes with h=H when count(h<=H)>width. Below H all retained, above H all discarded. If layer fits or cutoff group fits exactly, no graph evaluations needed. Final cutoff membership matches eager Chain4 for identical candidate set and scores, but order of retained nodes differs because other h groups have zero rank; subsequent expansion/dedup/solution discovery may change. No proof of identical search trajectory. Temporary extra memory <=2MiB at maximum width65536, node layout unchanged. 600 paired searches Warm2/RankV2/Chain4/Cutoff4, Korf50+Own100 5s. Audit rank evaluation count <= enqueued, h cutoff preserved, path replay and branch accounting. Native integration/performance pending. 

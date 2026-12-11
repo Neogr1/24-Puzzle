@@ -128,6 +128,16 @@ function message(s){$("status").textContent=s}
 function shuffle(){let b=[...goal];for(let i=24;i>0;i--){let j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}if(!solvable(b)){let i=b.indexOf(0),j=b.indexOf(1);[b[i],b[j]]=[b[j],b[i]]}return b}
 function walk(n){let b=[...goal],z=24,last="";const opposite={L:"R",R:"L",U:"D",D:"U"};for(let i=0;i<n;i++){let ms=["L","R","U","D"].filter(m=>m!==opposite[last]&&neighbor(z,m)>=0);let m=ms[Math.floor(Math.random()*ms.length)],p=neighbor(z,m);[b[z],b[p]]=[b[p],b[z]];z=p;last=m}return b}
 async function api(path,body){let r=await fetch(path,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});let d=await r.json();if(!r.ok)throw Error(d.error||"Request failed");return d}
+let pdbCache=null;
+function renderCache(c){
+  if(c)pdbCache=c;
+  const cache=pdbCache,note=$("pdb-cache-note");
+  $("release-cache").disabled=busy||!cache||cache.state!=="idle";
+  if(!cache){note.textContent="PDB 메모리 캐시 확인 중";return}
+  const name=profiles.find(p=>p.id===cache.profile)?.label||cache.profile;
+  note.textContent=!cache.enabled?"PDB 메모리 유지 꺼짐":cache.state==="active"?name+" · 사용 중":cache.state==="idle"?name+" · RAM 유지 중 ("+Math.floor(cache.remaining_seconds/60)+"분 "+cache.remaining_seconds%60+"초)": "PDB 메모리 미로딩 · 최초 실행 시 로딩";
+}
+async function updateCache(){if(busy)return;try{const s=await api("/api/status");if(!busy)renderCache(s.pdb_cache)}catch(e){}}
 function profileState(){
   const p=profiles.find(p=>p.id===$("profile").value),strategy=$("strategy").value;
   const beam=beamStrategies.includes(strategy),packed=packedStrategies.includes(strategy);
@@ -138,9 +148,9 @@ function profileState(){
   const sec=Number($("seconds").value);
   const invalid=!Number.isFinite(sec)||sec<.1||sec>120?"탐색 시간은 0.1~120초로 입력하세요":(beam||packed)&&p?.id!=="component"?"Component Zero 프로필을 선택하세요":beam&&!beamAvailable?"Beam 실행 파일 빌드 필요":strategy==="warm2"&&Number($("seconds").value)<=2?"Warm2는 2초 초과 필요":"";
   $("ready").textContent=invalid||(p?.ready?"준비됨":p?"미생성 그룹 "+p.missing+"개":"");
-  $("prepare").disabled=busy||!p||p.ready;$("solve").disabled=busy||!p?.ready||!!invalid;$("prepare-note").hidden=!!p?.ready;for(const b of document.querySelectorAll("[data-seconds]")){b.disabled=busy;b.classList.toggle("active",Number(b.dataset.seconds)===sec);b.setAttribute("aria-pressed",String(Number(b.dataset.seconds)===sec))}showModel()
+  $("prepare").disabled=busy||!p||p.ready;$("solve").disabled=busy||!p?.ready||!!invalid;$("prepare-note").hidden=!!p?.ready;for(const b of document.querySelectorAll("[data-seconds]")){b.disabled=busy;b.classList.toggle("active",Number(b.dataset.seconds)===sec);b.setAttribute("aria-pressed",String(Number(b.dataset.seconds)===sec))}showModel();renderCache()
 }
-async function refresh(){const d=await api("/api/config");profiles=d.profiles;benchmarks=d.benchmarks;recommended=d.recommended;beamAvailable=!!d.beam_available;modelChoices=collectModels(benchmarks);
+async function refresh(){const d=await api("/api/config");profiles=d.profiles;benchmarks=d.benchmarks;recommended=d.recommended;beamAvailable=!!d.beam_available;modelChoices=collectModels(benchmarks);pdbCache=d.status?.pdb_cache||null;
   if($("profile").options.length===0){
     for(const p of profiles){const o=element("option","",p.label);o.value=p.id;$("profile").append(o)}
     comparisonSuite=recommended.suite;selectModel(configKey(recommended),recommended.seconds,recommended.suite)
@@ -191,9 +201,10 @@ function showPath(path){
   }
 }
 const phaseNames={preparing:"PDB 구축",loading:"PDB 로딩",searching:"탐색",finalizing:"결과 검증"};
-const stepNames={starting:"시작 준비",allocate:"테이블 메모리 할당",bfs:"거리 테이블 생성 (BFS)",bfs_done:"거리 생성 완료",sort_overrides:"Zero-Aware 레코드 정렬 및 인덱스 구축",base_write:"기본 PDB 저장",zero_write:"Zero-Aware 압축 저장",verify_archive:"저장 데이터 재검증",base_read:"기본 PDB 파일 읽기",base_decode:"압축 거리 복원",zero_read:"Zero-Aware 파일 읽기",zero_index:"희소 인덱스 구축",direct_index:"직접 조회 인덱스 구축",pack_residual:"3bit 런타임 테이블 구성",group_done:"그룹 로딩 완료",expand:"해 탐색 및 개선",verify_result:"해 경로 검증"};
+const stepNames={starting:"시작 준비",cache_hit:"PDB 메모리 재사용",cache_miss:"PDB 최초 로딩",component_index:"Component 인덱스 구축",allocate:"테이블 메모리 할당",bfs:"거리 테이블 생성 (BFS)",bfs_done:"거리 생성 완료",sort_overrides:"Zero-Aware 레코드 정렬 및 인덱스 구축",base_write:"기본 PDB 저장",zero_write:"Zero-Aware 압축 저장",verify_archive:"저장 데이터 재검증",base_read:"기본 PDB 파일 읽기",base_decode:"압축 거리 복원",zero_read:"Zero-Aware 파일 읽기",zero_index:"희소 인덱스 구축",direct_index:"직접 조회 인덱스 구축",pack_residual:"3bit 런타임 테이블 구성",group_done:"그룹 로딩 완료",expand:"해 탐색 및 개선",verify_result:"해 경로 검증"};
 const secs=x=>Number(x||0).toFixed(1)+"초";
 function renderProgress(s){
+  renderCache(s.pdb_cache);
   if(!s||s.state==="idle")return;
   const panel=$("progress-panel");panel.hidden=false;
   const phase=phaseNames[s.phase]||s.phase,m=s.metrics||{},done=s.state==="done",failed=s.state==="failed";
@@ -256,8 +267,10 @@ for(const id of ["profile","strategy","seconds","nodes"])$(id).onchange=profileS
 $("seconds").oninput=profileState;
 for(const b of document.querySelectorAll("[data-seconds]"))b.onclick=()=>{$("seconds").value=b.dataset.seconds;profileState()};
 $("prepare").onclick=async()=>{lock(true);message("PDB 준비 중…");const token=startProgress("PDB 구축");try{const r=await api("/api/prepare",{profile:$("profile").value});endProgress(token,r.progress);await refresh();message("PDB 준비 완료")}catch(e){await failProgress(token);message(e.message)}finally{lock(false)}};
-$("solve").onclick=async()=>{stop();frames=[];step=0;board=[...original];clearResult();lock(true);message("솔버 실행 중");const token=startProgress("PDB 로딩");try{let r=await api("/api/solve",{board:original,profile:$("profile").value,strategy:$("strategy").value,seconds:Number($("seconds").value),nodes:Number($("nodes").value)});$("length").textContent=r.found?r.length+"회":"미해결";$("lower").textContent=r.lower+"회";$("error").textContent=errorText(r);$("error-label").textContent=reference!==null?"실제 해 길이 오차":r.optimal?"증명된 오차":"해 길이 오차 상한";$("time").textContent=r.seconds.toFixed(3)+"s";$("wall").textContent=r.wall_seconds.toFixed(3)+"s";$("expanded").textContent=number(r.expanded);$("proof").textContent=r.optimal?"최적성 증명 완료":r.found?"시간 제한 내 최선의 해":"제한 내 해를 찾지 못했습니다.";history(r);if(r.found)buildFrames(r.path);endProgress(token,r.progress);message("탐색 완료")}catch(e){await failProgress(token);message(e.message)}finally{lock(false)}};
+$("solve").onclick=async()=>{stop();frames=[];step=0;board=[...original];clearResult();lock(true);message("솔버 실행 중");const token=startProgress("PDB 로딩");try{let r=await api("/api/solve",{board:original,profile:$("profile").value,strategy:$("strategy").value,seconds:Number($("seconds").value),nodes:Number($("nodes").value)});$("length").textContent=r.found?r.length+"회":"미해결";$("lower").textContent=r.lower+"회";$("error").textContent=errorText(r);$("error-label").textContent=reference!==null?"실제 해 길이 오차":r.optimal?"증명된 오차":"해 길이 오차 상한";$("time").textContent=r.seconds.toFixed(3)+"s";$("wall").textContent=r.wall_seconds.toFixed(3)+"s";$("expanded").textContent=number(r.expanded);$("proof").textContent=r.optimal?"최적성 증명 완료":r.found?"시간 제한 내 최선의 해":"제한 내 해를 찾지 못했습니다.";history(r);if(r.found)buildFrames(r.path);endProgress(token,r.progress);message(r.pdb_cache_hit?"탐색 완료 · PDB 메모리 재사용":"탐색 완료")}catch(e){await failProgress(token);message(e.message)}finally{lock(false)}};
 $("copy-path").onclick=copySolution;
 $("seek").oninput=()=>{stop();setStep(Number($("seek").value))};$("back").onclick=()=>{stop();setStep(step-1)};$("next").onclick=()=>{stop();setStep(step+1)};$("restore").onclick=()=>{stop();setStep(0)};$("play").onclick=()=>{if(timer!==null){stop();return}if(step===frames.length-1)setStep(0);$("play").textContent="일시정지";timer=setInterval(()=>{if(step>=frames.length-1){stop();return}setStep(step+1)},Number($("play-speed").value))};$("play-speed").onchange=()=>{if(timer!==null){stop();$("play").click()}};$("clear").onclick=()=>$("history").replaceChildren();
 document.addEventListener("keydown",e=>{if(busy||e.altKey||e.ctrlKey||e.metaKey||$("model-dialog").open||["INPUT","SELECT","TEXTAREA","BUTTON"].includes(document.activeElement?.tagName))return;if(e.key==="ArrowLeft"&&frames.length){e.preventDefault();stop();setStep(step-1)}else if(e.key==="ArrowRight"&&frames.length){e.preventDefault();stop();setStep(step+1)}});
+$("release-cache").onclick=async()=>{if(busy)return;lock(true);try{const r=await api("/api/cache/release",{});renderCache(r.pdb_cache);message("PDB 메모리 해제 완료")}catch(e){message(e.message)}finally{lock(false)}};
+setInterval(updateCache,5000);
 setBoard(walk(30),null,"30회 스크램블");Promise.all([refresh(),loadCases()]).catch(e=>message(e.message));

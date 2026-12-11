@@ -66,3 +66,5 @@ Historical Quality-v2 frozen baseline: GitHub-hosted Ubuntu Linux x86_64, 4 visi
 | Current priorities | [ROADMAP](ROADMAP.md) |
 
 Development history is maintained in topic-specific documentation, not appended to this README.
+
+[Detailed algorithm internals (Korean)](docs/algorithms/README.md): implemented search, heuristic and adaptive policy explanations.

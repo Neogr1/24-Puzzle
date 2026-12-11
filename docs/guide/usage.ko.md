@@ -12,7 +12,7 @@ cd 24-Puzzle
 docker compose up --build
 ```
 
-[http://localhost:8080](http://localhost:8080)에 접속합니다. 이미지는 C++ 솔버를 빌드하고 55554 PDB를 생성합니다. Warm2 32M / 5초가 자동 선택됩니다. **PDB 준비** 버튼을 누르면 누락된 그룹을 생성하며, 즉시 실행하려면 빠른 시작을 선택합니다. 생성 데이터는 Docker 볼륨에 저장합니다. 6타일 Zero-Aware 생성은 메모리 사용량이 크므로 대형 구성에는 Docker 메모리 8GB 이상을 권장합니다. 최초 빌드·생성 및 PDB 로딩 시간은 탐색 시간과 별개입니다. `docker compose down`으로 종료하면 볼륨은 유지됩니다.
+[http://localhost:8080](http://localhost:8080)에 접속합니다. 이미지는 실행용 C++ 솔버 두 개만 빌드하며 테스트 및 PDB 생성은 생략합니다. Warm2 32M / 5초가 자동 선택됩니다. **PDB 준비** 버튼을 누르면 누락된 그룹을 생성하며, 즉시 실행하려면 빠른 시작을 선택합니다. 생성 데이터는 Docker 볼륨에 저장합니다. 6타일 Zero-Aware 생성은 메모리 사용량이 크므로 대형 구성에는 Docker 메모리 8GB 이상을 권장합니다. 최초 PDB 생성 및 로딩 시간은 탐색 시간과 별개입니다. `docker compose down`으로 종료하면 볼륨은 유지됩니다.
 
 Docker 없이도 아래 빌드를 수행한 후 `python web/server.py --solver build/puzzle24`로 실행할 수 있습니다(Windows 다중 구성 빌드: `python web/server.py --solver build/Release/puzzle24.exe`). Python 3.10 이상 표준 라이브러리만 사용합니다. 누락된 PDB는 웹 UI에서 생성할 수 있습니다.
 
@@ -99,7 +99,7 @@ Gzip 압축 파일만으로도 원본 바이너리 없이 솔버를 실행할 �
 
 웹 API는 Packed Component Zero에서 레코드 1,000~3,200만개, 기존 모델에서 최대800만개, Beam은 0(폭 자동)을 허용합니다. 탐색 0.1~120초(Warm2는 2초 초과)입니다. Docker는 두 네이티브 실행 파일과 최신 요약 CSV 및 코퍼스를 포함합니다. 6666 Zero-Aware 파일이 없으면 PDB 준비를 선택합니다. Component 조회는 `--component-zero --zero-aware --packed-pdb`를 사용하며 `--zero-direct`와 함께 쓰지 않습니다. Beam은 실험 후보이며 미병합 ID/prefix 실험은 아직 웹에서 실행하지 않습니다. 업데이트 시 Named Volume을 보존합니다. CPU 전용입니다.
 
-Docker 빌드는 CMake/CTest와 55554 생성을 포함하지만 웹 컨테이너와 HTTP API는 `web-modern-smoke.yml`에서 별도 통합 검증합니다. Compose의 LAN 공개 설정은 의도된 것으로 인증 없는 공개 인터넷 서비스로 사용하지 않습니다.
+배포용 빌드는 BUILD_TESTING=OFF로 실행 파일 두 개만 컴파일하고 PDB를 생성하지 않습니다. 기본 네이티브/CI 빌드는 전체 테스트와 연구 도구를 유지합니다. 기존 Named Volume은 그대로 사용합니다. 새 볼륨에서는 빠른 시작이 Linear Conflict로 동작합니다. UI만 변경하면 C++ 빌드 레이어 캐시를 재사용합니다(--no-cache 불필요). CPU/RAM 여유가 있으면 `docker compose build --build-arg BUILD_JOBS=4`로 병렬 컴파일 수를 조절할 수 있습니다. 웹 컨테이너와 HTTP API는 `web-modern-smoke.yml`에서 별도 통합 검증합니다. Compose의 LAN 공개 설정은 의도된 것으로 인증 없는 공개 인터넷 서비스로 사용하지 않습니다.
 
 ## 모델 선택 및 풀이 재생
 

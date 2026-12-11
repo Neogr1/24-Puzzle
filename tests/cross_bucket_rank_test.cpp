@@ -18,7 +18,7 @@ int main(){
     };
     for(int i=0;i<100000;++i){
         if(i%997==0){w=1.+(rng()%300)/100.;q.reweight(w);}
-        if(alive.empty()||alive.size()<500&&(rng()%2==0)){uint32_t g=rng()%30;uint16_t h=rng()%30;auto id=next++;alive.emplace(id,std::make_pair(g,h));q.push(id,g,h);}
+        if(alive.empty()||(alive.size()<500&&(rng()%2==0))){uint32_t g=rng()%30;uint16_t h=rng()%30;auto id=next++;alive.emplace(id,std::make_pair(g,h));q.push(id,g,h);}
         else{
             if(q.top()!=reference())throw std::logic_error("ordinary priority mismatch");
             if(i%3){

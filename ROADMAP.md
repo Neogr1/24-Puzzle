@@ -77,3 +77,5 @@
 - 2026-12-12: [RankV2 → Warm2 seed pilot](https://github.com/Neogr1/24-Puzzle/actions/runs/48814313401): 600회, 150/500ms 초기 해 전달, 총 5초. 결과 대기, 기본 추천 유지. 배포 빌드 142.7→46.2초(해당 단계, 서로 다른 Runner); [LAN 스모크 성공](https://github.com/Neogr1/24-Puzzle/actions/runs/48813907770). PDB는 기존 볼륨/필요 시 생성, 전체 테스트는 CI 유지.
 
 - 2026-12-12: Seed150/500 실험 600회 종료, Korf50 extra Warm2/RankV2/Seed150/Seed500 2.08/1.72/2.00/2.04; Own100 103.50/103.14/103.50/103.54. 미채택. [집계](benchmarks/rankv2_warm2_seed_5s_summary.csv). Downhill Chain Ranking 48개 학습: RankV2/Chain3/Chain4 검증 순위 68.05/75.81/77.26%, hard70.65/76.63/79.35%; [연구 문서](docs/research/chain-rank.md), [600회 검증](https://github.com/Neogr1/24-Puzzle/actions/runs/48817193146). 기본 추천 유지.
+
+- Chain3/4 pilot 600회 완료, RankV2 대비 미미한 품질 향상과 처리량 감소. [집계](benchmarks/chain_rank_5s_summary.csv). [Cutoff4 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/48821077806): h 경계 그룹만 연쇄 점수 계산, 학습 계수 유지. 기본 추천 변경 없음. PDB resident 통합 테스트 통과 및 main 병합 ([run48818845345](https://github.com/Neogr1/24-Puzzle/actions/runs/48818845345)); 최초 로딩14.94초, 이후 재사용 약0.2ms 실측.

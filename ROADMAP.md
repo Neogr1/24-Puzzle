@@ -58,7 +58,8 @@
 | 다중 PDB + Warm2 | 600회 완료: Korf50 extra2.04/1.96/2.16/2.44, Direct 전체5/145/0, Multi/Dynamic 악화 | Direct 후순위 조건부 후보, Multi/Dynamic 미채택 |
 | 교차 버킷 학습 순위 | 450회 완료: Korf50 extra2.00/2.08/2.04, Own100 길이103.50/103.64/103.62 | Cross4/16 미채택, 실험 브랜치 미병합, [최종 집계](benchmarks/multi_cross_5s_summary.csv) |
 | 대칭 탐색 다양성 및 경로 결합 | 600회 완료: Korf50 extra2.00/2.04/2.48, 경로결합 개선0/150 | 미채택, [집계](benchmarks/symmetry_portfolio_5s_summary.csv) |
-| 임의 목표 landmark PDB 및 동시 양방향 탐색 | 8-puzzle exact181440/edges483840 위반0; MD14.667→17.152 | [450회 비교](https://github.com/Neogr1/24-Puzzle/actions/runs/48695123220) 진행, [연구 문서](docs/research/target-landmark-bidir.md); 실제24-puzzle 및 solver 통합 검증 대기 |
+| 임의 목표 landmark PDB 및 동시 양방향 탐색 | 450회 완료: Korf50 extra2.08/3.96/3.76, PDB vs LC 전체32/105/13; 실제 exact32245/edges46165 위반0 | 양방향 pilot 미채택, 신규 하한 재사용; [집계](benchmarks/target_landmark_bidir_5s_summary.csv) |
+| 다중 landmark residual cover | 기존6666 한 벌 재사용, 7 landmark/24 그룹/351 조합(독립 geometry 검증) | [실험 브랜치](https://github.com/Neogr1/24-Puzzle/tree/research/landmark-cover-prune), [450회 비교 및 정확성 audit](https://github.com/Neogr1/24-Puzzle/actions/runs/48728593758) 진행; 실제 하한·품질 미측정 |
 | 전역 학습 노드 순위 및 신규 추상화 | 큰 개선 후보 | 기존 저효율 모델 재튜닝보다 신규 방법 우선 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

@@ -1,5 +1,7 @@
 #pragma once
 #include "incremental.hpp"
+#include "landmark_cover.hpp"
+#include <memory>
 #include "branch_stats.hpp"
 #include "search_record.hpp"
 #include "dense_index.hpp"
@@ -59,6 +61,8 @@ template<bool PackedRecords=false,bool WideRecords=false> class AnytimeWorkspace
     // Opt-in: one byte per record, only allocated for deferred dual evaluation.
     int dual_lazy_window=-1;
     unsigned rank_stride=0,rank_model=0;uint64_t rank_ticks=0;
+    std::unique_ptr<LandmarkCover> landmark_cover;
+    unsigned landmark_stride=0;uint64_t landmark_ticks=0;
     RestartBoundCache<Key,Hash>* bound_cache=nullptr;
     unsigned bound_window=0,look_depth=0;uint64_t look_ticks=0;
     std::vector<uint8_t> dual_checked;
@@ -165,6 +169,10 @@ public:
         else best_g.reserve(std::min<size_t>(cap,1000000));
         RootPatternTracker::Packed tracked=tracker?tracker->root():RootPatternTracker::Packed{};
         add(pack(start),NONE,0,std::max(h(start),RootPatternTracker::sum(tracked)),255,uint8_t(blank(start)),tracked);
+    }
+    void enable_landmark_prune(unsigned stride){
+        if(!stride||!PackedRecords||heuristic.pdbs.size()!=1||!heuristic.symmetry||heuristic.dynamic_partitions||heuristic.line_fusion||heuristic.dual_mixed||!heuristic.pdbs[0].zero_mode||heuristic.pdbs[0].groups!=partition("6666"))throw std::invalid_argument("landmark proof requires standard packed symmetric 6666");
+        landmark_cover=std::make_unique<LandmarkCover>(heuristic.pdbs[0]);landmark_stride=stride;
     }
     // Keep every improving live frontier node and its immutable parent chain.
     // Forget only closed/stale nodes not needed by those chains. Forgetting a
@@ -331,6 +339,15 @@ public:
             uint32_t id=open_top();
             Record r=records[id];
             if(r.g()+r.h()>=static_cast<uint32_t>(upper)){open_pop();close(id);continue;}
+            if(landmark_stride&&result.found&&uint64_t(upper)-r.g()-r.h()<=2){
+                ++result.landmark_eligible;
+                if(++landmark_ticks%landmark_stride==0){
+                    ++result.landmark_attempts;
+                    if(landmark_cover->proves(unpack(r.key()),upper-int(r.g()))){
+                        ++result.landmark_prunes;open_pop();close(id);continue;
+                    }
+                }
+            }
             // Only proof of the strict improvement threshold is needed.
             // A failed/unsampled proof changes neither h nor OPEN.
             if(look_depth&&result.found&&uint64_t(upper)-r.g()-r.h()<=2){

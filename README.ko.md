@@ -66,3 +66,5 @@ PDB 준비 및 웹 제약은 [실행 가이드](docs/guide/usage.ko.md)를 참�
 | 현재 연구 우선순위 | [ROADMAP](ROADMAP.md) |
 
 상세 실험 이력은 분야별 문서에 기록합니다.
+
+[주요 알고리즘 상세 기술 문서](docs/algorithms/README.md): 탐색, 휴리스틱, 적응형 제어의 구현 원리.

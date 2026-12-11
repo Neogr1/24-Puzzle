@@ -57,7 +57,8 @@
 | Incumbent corridor | 150개 기존 Warm2 해 × r4/6/8 추가100ms, 총450회 개선0 | 국소 탐색 보류, [소스](tests/corridor_pilot.cpp) 및 [집계](benchmarks/corridor_pilot_summary.csv) 보존 |
 | 다중 PDB + Warm2 | 600회 완료: Korf50 extra2.04/1.96/2.16/2.44, Direct 전체5/145/0, Multi/Dynamic 악화 | Direct 후순위 조건부 후보, Multi/Dynamic 미채택 |
 | 교차 버킷 학습 순위 | 450회 완료: Korf50 extra2.00/2.08/2.04, Own100 길이103.50/103.64/103.62 | Cross4/16 미채택, 실험 브랜치 미병합, [최종 집계](benchmarks/multi_cross_5s_summary.csv) |
-| 대칭 탐색 다양성 및 경로 결합 | 1050개 대칭 경로 replay, 750개 기존 경로 결합 개선0, 평균.275ms | [600회 동일 예산 비교](https://github.com/Neogr1/24-Puzzle/actions/runs/48686800262) 진행: 원본/전치 각5초, 2.49+2.49초 포트폴리오; [연구 기록](docs/research/cross-bucket-rank.md) |
-| 양방향 탐색 및 전역 학습 노드 순위 | 큰 개선을 위한 우선 연구 후보 | 공유 frontier와 admissible 하한 보존, 학습 점수는 순위에만 사용; 단일 CPU 동일 예산 비교 |
+| 대칭 탐색 다양성 및 경로 결합 | 600회 완료: Korf50 extra2.00/2.04/2.48, 경로결합 개선0/150 | 미채택, [집계](benchmarks/symmetry_portfolio_5s_summary.csv) |
+| 임의 목표 landmark PDB 및 동시 양방향 탐색 | 8-puzzle exact181440/edges483840 위반0; MD14.667→17.152 | [450회 비교](https://github.com/Neogr1/24-Puzzle/actions/runs/48695123220) 진행, [연구 문서](docs/research/target-landmark-bidir.md); 실제24-puzzle 및 solver 통합 검증 대기 |
+| 전역 학습 노드 순위 및 신규 추상화 | 큰 개선 후보 | 기존 저효율 모델 재튜닝보다 신규 방법 우선 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

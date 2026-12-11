@@ -13,7 +13,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
       - run: python -m pip install numpy
       - run: node --check web/static/app.js && node --test tests/web_copy_test.cjs tests/web_picker_test.cjs
-      - run: python tests/web_models_test.py
+      - run: python tests/web_models_test.py && python tests/web_resident_test.py
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
       - run: |
           ./build/puzzle24 generate --pdb 444444

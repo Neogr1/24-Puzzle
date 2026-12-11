@@ -12,7 +12,7 @@ cd 24-Puzzle
 docker compose up --build
 ```
 
-Open [http://localhost:8080](http://localhost:8080). The image builds the C++ solver and generates the 55554 PDB. The highest-ranked measured model is selected automatically. Click **PDB preparation** to provision missing groups, or select Quick Start for a ready profile; Docker stores them in the named volume. A 6-tile zero-aware group can require substantial generation memory; allocate at least 8 GB to Docker for larger profiles, or use 55554. First build/generation and PDB loading are separate from search time. Stop with `docker compose down` (keeps the volume).
+Open [http://localhost:8080](http://localhost:8080). The image builds the C++ solver and generates the 55554 PDB. The highest-ranked eligible historical 10 s catalog preset is selected automatically (Grouped OPEN 5M). Click **PDB preparation** to provision missing groups, or select Quick Start for a ready profile; Docker stores them in the named volume. A 6-tile zero-aware group can require substantial generation memory; allocate at least 8 GB to Docker for larger profiles, or use 55554. First build/generation and PDB loading are separate from search time. Stop with `docker compose down` (keeps the volume).
 
 Native alternative: build the C++ binary as below, then `python web/server.py --solver build/puzzle24` (Windows multi-config builds: `python web/server.py --solver build/Release/puzzle24.exe`). Python 3.10+ standard library only. The native UI can generate missing PDBs itself.
 
@@ -83,3 +83,9 @@ Generate the four groups locally (time and memory intensive), or download the fo
 ./build/puzzle24 generate --pdb 6666 --zero-aware --compact-generate
 ./build/puzzle24 verify --pdb 6666 --zero-aware --zero-direct --packed-pdb
 ```
+
+## Research CLI and Docker scope (2026-12-11)
+
+The web API accepts 1,000–8,000,000 records and 0.1–120 seconds. Warm2 32M, packed records, dense index, ranked reclaim and post-incumbent weighting are CLI research configurations, not selectable web profiles. The Docker image builds the current native solver but bundles only the historical catalog CSVs and Korf50/DeepCubeA100 inputs; it does not bundle the full research corpora or 6666 zero-aware files. Use the [current CLI command in README](../../README.md#current-models-2026-12-11) natively after preparing the zero-aware PDB. The component lookup requires `--component-zero --zero-aware --packed-pdb`, not `--zero-direct`. Research-only beam drivers on branches are not part of the web image's executable interface. Preserve the named volume when updating. The image is CPU-only; no CUDA required.
+
+Docker build includes CMake/CTest and generation of 55554; web container startup and HTTP API still require a separate smoke test. The current Compose mapping deliberately permits private-LAN access; it is not an authenticated public service.

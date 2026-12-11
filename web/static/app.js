@@ -3,14 +3,15 @@ const $=id=>document.getElementById(id),goal=Array.from({length:25},(_,i)=>i);
 let board=[...goal],original=[...goal],frames=[],step=0,timer=null,busy=false,profiles=[],cases=[],reference=null,inputName="직접 입력";
 let benchmarks=[],recommended=null;
 let pollToken=0;
+let solutionPath=null,copyGeneration=0;
 const number=x=>Number(x).toLocaleString("ko-KR");
 function neighbor(z,m){let p=z+({L:-1,R:1,U:-5,D:5}[m]);return p>=0&&p<25&&(!"LR".includes(m)||Math.floor(p/5)===Math.floor(z/5))?p:-1}
 function solvable(b){if(b.length!==25||new Set(b).size!==25||b.some(t=>!Number.isInteger(t)||t<0||t>24))return false;let inv=0;for(let i=0;i<25;i++)for(let j=i+1;j<25;j++)if(b[i]!==24&&b[j]!==24&&b[i]>b[j])inv++;return inv%2===0}
 function display(t){return t===24?0:t+1}
 function syncInput(){const b=$("encoding").value==="native"?original:original.map(display);$("scramble").value=Array.from({length:5},(_,i)=>b.slice(i*5,i*5+5).join(" ")).join("\n")}
 function stop(){if(timer!==null)clearInterval(timer);timer=null;$("play").textContent="재생"}
-function render(){const box=$("board");box.replaceChildren();const z=board.indexOf(24);board.forEach((t,i)=>{let el=document.createElement("button");el.className="tile"+(t===24?" blank":t===i?" correct":"");el.textContent=t===24?"":String(t+1);el.setAttribute("aria-label",t===24?"빈칸":"타일 "+(t+1));el.disabled=busy||step>0||t===24||!["L","R","U","D"].some(m=>neighbor(z,m)===i);el.addEventListener("click",()=>{let b=[...board];[b[z],b[i]]=[b[i],b[z]];setBoard(b)});box.append(el)});$("validity").textContent=solvable(original)?"풀이 가능":"풀이 불가능";$("step").textContent=step+" / "+Math.max(0,frames.length-1);$("seek").max=Math.max(0,frames.length-1);$("seek").value=step;for(const id of ["seek","play","back","next","restore"])$(id).disabled=busy||frames.length===0;for(const el of $("path").querySelectorAll(".path-move")){const n=Number(el.dataset.step);el.classList.toggle("done",n<=step);el.classList.toggle("current",n===step);el.disabled=busy||!frames.length}}
-function clearResult(){for(const id of ["length","lower","error","time","expanded","wall"])$(id).textContent="–";$("path").replaceChildren();$("proof").textContent=""}
+function render(){const box=$("board");box.replaceChildren();const z=board.indexOf(24);board.forEach((t,i)=>{let el=document.createElement("button");el.className="tile"+(t===24?" blank":t===i?" correct":"");el.textContent=t===24?"":String(t+1);el.setAttribute("aria-label",t===24?"빈칸":"타일 "+(t+1));el.disabled=busy||step>0||t===24||!["L","R","U","D"].some(m=>neighbor(z,m)===i);el.addEventListener("click",()=>{let b=[...board];[b[z],b[i]]=[b[i],b[z]];setBoard(b)});box.append(el)});$("validity").textContent=solvable(original)?"풀이 가능":"풀이 불가능";$("step").textContent=step+" / "+Math.max(0,frames.length-1);$("seek").max=Math.max(0,frames.length-1);$("seek").value=step;for(const id of ["seek","play","back","next","restore"])$(id).disabled=busy||frames.length===0;$("copy-path").disabled=busy||solutionPath===null;for(const el of $("path").querySelectorAll(".path-move")){const n=Number(el.dataset.step);el.classList.toggle("done",n<=step);el.classList.toggle("current",n===step);el.disabled=busy||!frames.length}}
+function clearResult(){solutionPath=null;++copyGeneration;$("copy-path").disabled=true;$("copy-status").textContent="";$("copy-manual").hidden=true;$("copy-manual").value="";for(const id of ["length","lower","error","time","expanded","wall"])$(id).textContent="–";$("path").replaceChildren();$("proof").textContent=""}
 function setBoard(b,ref=null,name="직접 입력"){stop();if(!solvable(b)){message("잘못된 배열 또는 풀이 불가능한 보드입니다.");return}board=[...b];original=[...b];frames=[];step=0;reference=ref;inputName=name;syncInput();clearResult();$("progress-panel").hidden=true;$("reference").textContent=ref===null?"알려진 최적해 없음":name+" · 기준 최적해 "+ref+"회";render();message("")}
 function message(s){$("status").textContent=s}
 function shuffle(){let b=[...goal];for(let i=24;i>0;i--){let j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}if(!solvable(b)){let i=b.indexOf(0),j=b.indexOf(1);[b[i],b[j]]=[b[j],b[i]]}return b}
@@ -49,6 +50,33 @@ async function refresh(){let d=await api("/api/config");profiles=d.profiles;benc
 function lock(on){busy=on;for(const id of ["reset","random","walk","apply","encoding","scramble","dataset","case","loadcase","profile","strategy","seconds","nodes","preset","bench-suite"])$(id).disabled=on;profileState();renderBench();render()}
 async function loadCases(){const selected=$("dataset").value;const result=await api("/api/cases/"+selected);if(selected!==$("dataset").value)return;cases=result;$("case").replaceChildren();for(const c of cases){const o=document.createElement("option");o.value=c.id;o.textContent="#"+c.id+" ("+c.optimal+"회)";$("case").append(o)}}
 function setStep(n){if(!frames.length)return;step=Math.max(0,Math.min(frames.length-1,n));board=[...frames[step]];render()}
+function formatSolution(path){
+  if(typeof path!=="string"||!/^[LRUD]*$/.test(path))throw Error("잘못된 풀이 경로");
+  return path.length+"-"+(path.match(/.{1,5}/g)||[]).join(" ");
+}
+function legacyCopy(text){
+  const previous=document.activeElement,buffer=document.createElement("textarea");
+  buffer.className="copy-buffer";buffer.value=text;buffer.readOnly=true;buffer.tabIndex=-1;
+  document.body.append(buffer);
+  try{buffer.focus();buffer.select();buffer.setSelectionRange(0,text.length);return typeof document.execCommand==="function"&&document.execCommand("copy")}
+  catch(e){return false}
+  finally{buffer.remove();if(previous&&typeof previous.focus==="function")previous.focus()}
+}
+async function copySolution(){
+  if(busy||solutionPath===null)return;
+  const generation=++copyGeneration,text=formatSolution(solutionPath);
+  $("copy-status").textContent="";$("copy-manual").hidden=true;$("copy-manual").value="";
+  let copied=false;
+  // Clipboard API requires a secure context; private LAN HTTP uses the synchronous fallback.
+  if(navigator.clipboard&&typeof navigator.clipboard.writeText==="function"){
+    try{await navigator.clipboard.writeText(text);copied=true}catch(e){/* fall back */}
+  }
+  if(generation!==copyGeneration)return;
+  if(!copied)copied=legacyCopy(text);
+  if(copied){$("copy-status").textContent="풀이 복사 완료";return}
+  const manual=$("copy-manual");manual.value=text;manual.hidden=false;manual.focus();manual.select();
+  $("copy-status").textContent="자동 복사가 제한되었습니다. 선택된 텍스트를 직접 복사하세요.";
+}
 function showPath(path){
   const box=$("path");box.replaceChildren();
   const arrows={L:"←",R:"→",U:"↑",D:"↓"};
@@ -114,7 +142,7 @@ function startProgress(text){
 }
 function endProgress(token,s){if(token!==pollToken)return;++pollToken;if(s)renderProgress(s)}
 async function failProgress(token){try{const s=await api("/api/status");endProgress(token,s.state==="failed"?s:null)}catch(e){endProgress(token,null)}$("progress-title").textContent="작업 실패";$("progress-bar").hidden=true}
-function buildFrames(path){let b=[...original],z=b.indexOf(24);frames=[[...b]];for(const m of path){let p=neighbor(z,m);if(p<0)throw Error("잘못된 풀이 경로");[b[z],b[p]]=[b[p],b[z]];z=p;frames.push([...b])}if(b.some((t,i)=>t!==i))throw Error("목표 상태 불일치");showPath(path);setStep(0)}
+function buildFrames(path){let b=[...original],z=b.indexOf(24);frames=[[...b]];for(const m of path){let p=neighbor(z,m);if(p<0)throw Error("잘못된 풀이 경로");[b[z],b[p]]=[b[p],b[z]];z=p;frames.push([...b])}if(b.some((t,i)=>t!==i))throw Error("목표 상태 불일치");solutionPath=path;showPath(path);setStep(0)}
 function errorText(r){if(!r.found)return "–";if(reference!==null)return (100*(r.length/reference-1)).toFixed(2)+"% 실제";if(r.optimal)return "0% 증명";if(r.lower>0)return "≤"+(100*(r.length/r.lower-1)).toFixed(2)+"%";return "–"}
 function history(r){let tr=document.createElement("tr");for(const v of [inputName,profiles.find(p=>p.id===r.profile)?.label+" / "+r.strategy,r.found?r.length:"미해결",r.lower,errorText(r),r.seconds.toFixed(3)+"s",number(r.expanded)]){let td=document.createElement("td");td.textContent=v;tr.append(td)}$("history").prepend(tr)}
 $("reset").onclick=()=>setBoard(goal);$("random").onclick=()=>setBoard(shuffle(),null,"완전 무작위");$("walk").onclick=()=>setBoard(walk(80),null,"80회 스크램블");$("encoding").onchange=syncInput;
@@ -122,5 +150,6 @@ $("apply").onclick=()=>{let t=$("scramble").value.trim().split(/[\s,;]+/);if(t.s
 $("dataset").onchange=()=>loadCases().catch(e=>message(e.message));$("loadcase").onclick=()=>{let c=cases.find(c=>String(c.id)===$("case").value);if(c)setBoard(c.board,c.optimal,$("dataset").value+" #"+c.id)};
 $("preset").onchange=()=>applyPreset($("preset").value);$("bench-suite").onchange=renderBench;for(const id of ["profile","strategy","seconds","nodes"])$(id).onchange=()=>{$("preset").value="custom";profileState()};$("prepare").onclick=async()=>{lock(true);message("PDB 준비 중…");const token=startProgress("PDB 구축");try{const r=await api("/api/prepare",{profile:$("profile").value});endProgress(token,r.progress);await refresh();message("PDB 준비 완료")}catch(e){await failProgress(token);message(e.message)}finally{lock(false)}};
 $("solve").onclick=async()=>{stop();frames=[];step=0;board=[...original];clearResult();lock(true);message("솔버 실행 중");const token=startProgress("PDB 로딩");try{let r=await api("/api/solve",{board:original,profile:$("profile").value,strategy:$("strategy").value,seconds:Number($("seconds").value),nodes:Number($("nodes").value)});$("length").textContent=r.found?r.length+"회":"미해결";$("lower").textContent=r.lower+"회";$("error").textContent=errorText(r);$("time").textContent=r.seconds.toFixed(3)+"s";$("wall").textContent=r.wall_seconds.toFixed(3)+"s";$("expanded").textContent=number(r.expanded);$("proof").textContent=r.optimal?"최적성 증명 완료":r.found?"시간 제한 내 최선의 해":"제한 내 해를 찾지 못했습니다.";history(r);if(r.found)buildFrames(r.path);endProgress(token,r.progress);message("탐색 완료")}catch(e){await failProgress(token);message(e.message)}finally{lock(false)}};
+$("copy-path").onclick=copySolution;
 $("seek").oninput=()=>{stop();setStep(Number($("seek").value))};$("back").onclick=()=>{stop();setStep(step-1)};$("next").onclick=()=>{stop();setStep(step+1)};$("restore").onclick=()=>{stop();setStep(0)};$("play").onclick=()=>{if(timer!==null){stop();return}if(step===frames.length-1)setStep(0);$("play").textContent="일시정지";timer=setInterval(()=>{if(step>=frames.length-1){stop();return}setStep(step+1)},180)};$("clear").onclick=()=>$("history").replaceChildren();
 setBoard(walk(30),null,"30회 스크램블");Promise.all([refresh(),loadCases()]).catch(e=>message(e.message));

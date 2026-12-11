@@ -22,6 +22,8 @@ The UI accepts 1–24 with 0 as blank, or the CLI convention. It supports random
 
 The web runner reports native PDB generation layers, completed groups, file loading, runtime index construction, search time budget, expanded nodes, current incumbent and certified lower bound. PDB rank coverage is not a total completion percentage for zero-aware generation. Loading, search and verification times are displayed separately. The five-move path groups can be clicked to seek to a move; Restore returns to the original board without discarding the solution. Progress is opt-in via `--progress` on stderr; the native stdout format is unchanged.
 
+Click **풀이 복사 (Copy solution)** beside the path to copy the complete solution as `16-RULDL LLDDR RRDUU R` (actual move count, hyphen, blank-direction moves grouped in fives). Playback position does not affect the copy. On private-LAN HTTP, the app attempts a legacy clipboard fallback; if blocked, it displays and selects the text for manual copying. New boards and new solves clear the previous copy result.
+
 ### LAN access (Windows, Linux, macOS)
 
 Update and recreate the web container:

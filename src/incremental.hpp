@@ -60,7 +60,9 @@ public:
         for(auto& p:patterns){p.move(0,tile,from,to);if(symmetry)p.move(1,transpose(tile),transpose(from),transpose(to));}
     }
     // A* siblings share the parent cache; compute a child without modifying it.
-    int after(const Board& b,int tile,int from,int to) const {
+    int child_md(int tile,int from,int to) const {return md_sum+md(tile,to)-md(tile,from);}
+    int after(const Board& b,int tile,int from,int to,int* child_lc=nullptr) const {
+        if(child_lc&&fusion&&fusion_winners)throw std::logic_error("child LC feature incompatible with fusion winners");
         if(fusion&&fusion_winners){
             const auto& p=patterns[0];
             if(!winners_ready){
@@ -82,6 +84,7 @@ public:
             v+=delta(0,from/5);if(from/5!=to/5)v+=delta(0,to/5);
             v+=delta(1,from%5);if(from%5!=to%5)v+=delta(1,to%5);
         }
+        if(child_lc)*child_lc=v;
         if(mixed_source)return std::max(v,mixed_source->dual_mixed_bound(b));
         if(fusion){
             const auto& p=patterns[0];std::array<int,8> values{};

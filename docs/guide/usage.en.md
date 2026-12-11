@@ -12,7 +12,7 @@ cd 24-Puzzle
 docker compose up --build
 ```
 
-Open [http://localhost:8080](http://localhost:8080). The image builds the C++ solver and generates the 55554 PDB. Warm2 32M / 5 s is selected automatically. Click **PDB preparation** to provision missing groups, or select Quick Start for a ready profile; Docker stores them in the named volume. A 6-tile zero-aware group can require substantial generation memory; allocate at least 8 GB to Docker for larger profiles, or use 55554. First build/generation and PDB loading are separate from search time. Stop with `docker compose down` (keeps the volume).
+Open [http://localhost:8080](http://localhost:8080). The image builds only the two C++ runtime solvers, without tests or PDB generation. Warm2 32M / 5 s is selected automatically. Click **PDB preparation** to provision missing groups, or select Quick Start for a ready profile; Docker stores them in the named volume. A 6-tile zero-aware group can require substantial generation memory; allocate at least 8 GB to Docker for larger profiles, or use 55554. First PDB generation and PDB loading are separate from search time. Stop with `docker compose down` (keeps the volume).
 
 Native alternative: build the C++ binary as below, then `python web/server.py --solver build/puzzle24` (Windows multi-config builds: `python web/server.py --solver build/Release/puzzle24.exe`). Python 3.10+ standard library only. The native UI can generate missing PDBs itself.
 
@@ -90,7 +90,7 @@ Generate the four groups locally (time and memory intensive), or download the fo
 
 The web API accepts 1,000–32,000,000 records for packed Component Zero modes, at most 8M for legacy modes, and 0 (automatic width) for Beam modes; search time 0.1–120 s (Warm2 >2 s). Both native executables are built and bundled in Docker, with current summary CSVs and benchmark corpora. Use `PDB preparation` for missing 6666 zero-aware files. Component Zero uses `--component-zero --zero-aware --packed-pdb`, not `--zero-direct`. Beam candidates remain experimental; unmerged ID/prefix research is not selectable. Preserve the named volume. CPU only.
 
-Docker build includes CMake/CTest and generation of 55554; web container startup and HTTP API are separately covered by the `web-modern-smoke.yml` workflow. The current Compose mapping deliberately permits private-LAN access; it is not an authenticated public service.
+Deployment builds use BUILD_TESTING=OFF and do not generate any PDB. CTest and all research tools remain enabled by default in native/CI builds. Existing named volumes are unchanged; first-run Quick Start falls back to Linear Conflict. UI-only changes reuse native compilation layers; use ordinary Docker cache (do not pass --no-cache). Optional faster compilation: `docker compose build --build-arg BUILD_JOBS=4` if CPU/RAM permit; web container startup and HTTP API are separately covered by the `web-modern-smoke.yml` workflow. The current Compose mapping deliberately permits private-LAN access; it is not an authenticated public service.
 
 ## Model picker and playback
 

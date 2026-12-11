@@ -6,7 +6,7 @@ from score_quality import read_corpus,load_rows
 root=Path(sys.argv[1]);cases,_=read_corpus(sys.argv[2]);base=load_rows(root,'warm2',cases)
 print('| Mode | W/T/L | Both solved | Seed solved | Seed mean length | Beam improved seeds | Beam exp | Legal/exp | Nonreverse/exp | Enqueued/exp | Dropped | Passes | Layers | Rank evals | Rank truncations | Higher h retained |')
 print('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|')
-for mode in ('rankv2','chain4','cutoff4'):
+for mode in ('rankv2','cutoff4','interval4'):
     other=load_rows(root,mode,cases);wins=ties=losses=both=0
     for i,x in base.items():
         y=other[i];both+=x['found'] and y['found']
@@ -27,7 +27,7 @@ for mode in ('rankv2','chain4','cutoff4'):
             improved+=length<seed
         if seed!=-1 or v['seed_expanded']:raise ValueError('pure beam seed')
         if mode=='beam' and any(v[k] for k in ('rank_evaluations','rank_truncations','rank_higher_kept')):raise ValueError('control rank stats')
-        if mode!='beam' and ((v['rank_evaluations']>v['beam_enqueued'] if mode=='cutoff4' else v['rank_evaluations']!=v['beam_enqueued']) or v['rank_truncations']>v['beam_layers'] or v['rank_higher_kept']>v['beam_enqueued']):raise ValueError('rank stats')
+        if mode!='beam' and ((v['rank_evaluations']>v['beam_enqueued'] if mode in ('cutoff4','interval4') else v['rank_evaluations']!=v['beam_enqueued']) or v['rank_truncations']>v['beam_layers'] or v['rank_higher_kept']>v['beam_enqueued']):raise ValueError('rank stats')
         if v['rank_higher_kept']:raise ValueError('ranktie changed h cutoff')
         for k in fields:totals[k]+=v[k]
     e=max(1,totals['beam_expanded']);mean=f'{statistics.mean(seeds):.3f}' if seeds else '-'

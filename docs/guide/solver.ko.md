@@ -74,4 +74,4 @@ Compact 및 경로 개선 옵션에는 `--adaptive`가 필요합니다. 3bit PDB
 | `--post-weight 1.4 --post-weight-until 2` | Warm2: 첫 해 발견 후 탐색 시작 기준 2초까지 고정 가중치, 이후 적응형 |
 | `--branch-stats` | 완료된 정방향 확장과 상호 배타적 분기 카운터 |
 
-옵션 간 호환성 제약이 있으므로 [5초 연구 기준 명령](../../README.ko.md#현재-모델-2026-12-11)을 그대로 사용합니다. 현재 웹 API에는 노출되지 않습니다. Learned Beam은 순위 결정에만 학습값을 사용하는 실험 드라이버이며 정식 CLI/웹 모드는 아닙니다. [Beam 연구](../research/layer-beam.md), [탐색 실험](../experiments/search.ko.md), [로드맵](../../ROADMAP.md)을 참고합니다.
+옵션 간 호환성 제약이 있으므로 [5초 연구 기준 명령](../../README.ko.md#현재-모델-2026-12-11)을 그대로 사용합니다. 웹 API는 검증된 Packed 프리셋을 통해 해당 옵션을 실행합니다. Learned Beam은 순위 결정 전용 실험 후보로 `puzzle24_beam` 및 웹의 실험 프리셋에서 실행할 수 있습니다. [Beam 연구](../research/layer-beam.md), [탐색 실험](../experiments/search.ko.md), [로드맵](../../ROADMAP.md)을 참고합니다.

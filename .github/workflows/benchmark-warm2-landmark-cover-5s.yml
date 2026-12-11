@@ -1,0 +1,104 @@
+name: Warm2 landmark residual cover pruning
+on:
+  push:
+    branches: ['research/landmark-cover-prune']
+    paths: ['.github/workflows/benchmark-warm2-landmark-cover-5s.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: dpkg -s zlib1g-dev time >/dev/null 2>&1 || sudo apt-get install -y zlib1g-dev time
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          shard=${{ matrix.shard }}
+          bash tools/capture_benchmark_env.sh > "results/environment_$shard.txt"
+          lscpu > "results/cpu_$shard.txt"
+          g++ --version > "results/compiler_$shard.txt"
+          git rev-parse HEAD > "results/commit_$shard.txt"
+          python3 tools/validate_corpora.py
+          python3 tools/make_own_corpus.py
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          test -n "$cpu"
+          if [ "$shard" = 0 ]; then
+            g++ -std=c++20 -O3 -Wall -Wextra -Isrc tests/landmark_cover_audit.cpp -lz -o /tmp/landmark_audit
+            taskset -c "$cpu" /tmp/landmark_audit db benchmarks/korf50.txt benchmarks/own_uniform100.txt > results/landmark_audit.csv
+            cat results/landmark_audit.csv
+          fi
+          common=(--branch-stats --adaptive --compact --portfolio --packed-pdb --zero-aware --fast-state --bucket-lower --fast-lines --grouped-open --post-weight 1.4 --post-weight-until 2)
+          run_suite() {
+            local suite=$1 n=$2 budget=$3 mode=$4 nodes=$5
+            local begin=$((shard*n/10))
+            local count=$(((shard+1)*n/10-begin))
+            test "$count" -gt 0 && test "$((begin+count))" -le "$n"
+            test "$count" -le "$(((n+9)/10))"
+            local out="results/${suite}_${budget}s"
+            mkdir -p "$out"
+            local flags=(--reserve-records --packed-records --packed-index 2 --packed-reclaim-percent 20 --packed-reclaim-single-pass)
+            flags+=(--pdb 6666 --component-zero --lazy-partitions)
+            case "$mode" in
+              component) ;;
+              cover16) flags+=(--landmark-prune-stride 16);;
+              cover64) flags+=(--landmark-prune-stride 64);;
+              *) exit 1;;
+            esac
+            /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "$out/${mode}_$shard.time" taskset -c "$cpu" ./build/puzzle24 bench "${common[@]}" "${flags[@]}" --nodes "$nodes" --seconds "$budget" --corpus "benchmarks/$suite.txt" --offset "$begin" --count "$count" > "$out/${mode}_$shard.csv"
+          }
+          modes=(component cover16 cover64)
+          for ((i=0;i<3;++i)); do
+            mode=${modes[$(((i+shard)%3))]}
+            nodes=32000000
+            run_suite own_uniform100 100 5 "$mode" "$nodes"
+            run_suite korf50 50 5 "$mode" "$nodes"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: warm2-landmark-cover-5s-${{ matrix.shard }}
+          path: results/
+          if-no-files-found: error
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: warm2-landmark-cover-5s-*
+          path: results
+          merge-multiple: true
+      - run: |
+          cat results/landmark_audit.csv > results/summary.md
+          for spec in own_uniform100:5 korf50:5; do
+            suite=${spec%:*}; budget=${spec#*:}; out="results/${suite}_${budget}s"
+            python3 tools/score_quality.py "$out" --corpus "$suite.txt" --budget "$budget" --modes component cover16 cover64 --json "$out/metrics.json" >> results/summary.md
+            case "$suite" in deepcubea496) n=496;; own_uniform100) n=100;; korf50) n=50;; esac
+            python3 tools/check_incumbent_trace.py "$out" --count "$n" --modes component cover16 cover64 > "$out/incumbent.csv"
+            python3 tools/check_incumbent_checkpoints.py "$out" --count "$n" --modes component cover16 cover64 > "$out/checkpoints.csv"
+            python3 tools/score_paired_time.py "$out" --count "$n" --budget "$budget" --baseline component --modes cover16 cover64 > "$out/paired_time.csv"
+            python3 tools/score_landmark_prune.py "$out" --count "$n" >> results/summary.md
+            echo >> results/summary.md
+          done
+          cat results/summary.md | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: warm2-landmark-cover-5s-results
+          path: results/

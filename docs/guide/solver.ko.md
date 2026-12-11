@@ -27,7 +27,7 @@ python tools/train.py train.csv model.txt
 
 얕은 CPU MLP는 타일의 목표 위치 대비 변위를 특징으로 사용합니다. 허용적 휴리스틱은 아니므로 탐색 순서를 결정하는 용도로만 사용합니다. 초기 학습 실험에서는 동일 분포의 검증 데이터에서 MAE 3.57회를 기록했습니다. 이는 완전 무작위 보드에서의 검증 결과가 아닙니다.
 
-학습된 모델은 포함되어 있지 않으며 스크립트로 직접 학습해야 합니다. DeepCubeA 방식의 대규모 가치 신경망과 GPU 배치 추론 기반 탐색은 아직 완성되지 않았습니다.
+학습된 MLP 모델 파일은 포함되어 있지 않으며 스크립트로 직접 학습해야 합니다. 별도로 동결한 경량 선형 residual 순위 모델 계수는 C++ 연구 코드에 포함되어 있습니다. DeepCubeA 방식의 대규모 가치 신경망과 GPU 배치 추론 기반 탐색은 아직 완성되지 않았습니다.
 
 ## 적응형 가중치 제어
 
@@ -62,3 +62,16 @@ Compact 및 경로 개선 옵션에는 `--adaptive`가 필요합니다. 3bit PDB
 증분 평가는 변경된 행·열과 PDB 그룹만 갱신합니다. 전체 재계산은 `--full-heuristic`으로 비교할 수 있습니다.
 
 [이전 벤치마크](../../benchmarks/summary.csv) · [개발 로드맵](../../ROADMAP.md)
+
+## 현재 연구용 CLI (2026-12-11)
+
+| 옵션 | 기능 |
+| --- | --- |
+| `--component-zero` | 정확한 연결요소 Ranking 기반 Zero-Aware 조회, Direct 조회와 상호 배타적 |
+| `--reserve-records --packed-records` | 사전 메모리 예약 및 24바이트 레코드 |
+| `--packed-index 2` | Dense 정확 키 인덱스 |
+| `--packed-reclaim-percent 20 --packed-reclaim-single-pass` | Ranked 메모리 회수 및 단일 패스 재구축 |
+| `--post-weight 1.4 --post-weight-until 2` | Warm2: 첫 해 발견 후 탐색 시작 기준 2초까지 고정 가중치, 이후 적응형 |
+| `--branch-stats` | 완료된 정방향 확장과 상호 배타적 분기 카운터 |
+
+옵션 간 호환성 제약이 있으므로 [5초 연구 기준 명령](../../README.ko.md#현재-모델-2026-12-11)을 그대로 사용합니다. 현재 웹 API에는 노출되지 않습니다. Learned Beam은 순위 결정에만 학습값을 사용하는 실험 드라이버이며 정식 CLI/웹 모드는 아닙니다. [Beam 연구](../research/layer-beam.md), [탐색 실험](../experiments/search.ko.md), [로드맵](../../ROADMAP.md)을 참고합니다.

@@ -68,8 +68,8 @@
 | Beam learned selection | 600회 완료, Korf50 extra Warm2/Pure/RankTie/RankGlobal 2.04/2.36/1.88/1.88, 최대6/8/4/4, Own100 길이103.54/103.90/103.34/103.42 | RankTie 동결 후 공개496 및 독립 seed 검증 우선. RankGlobal higher-h 유지0, 전역 순위 효과 미검증. [집계](benchmarks/beam_learned_selection_5s_summary.csv) |
 | Weighted ID cutoff | 600회 완료: Korf50 extra Warm2/RankTie/Fixed/Adaptive 2.08/1.88/1.88/1.88, Own100 103.48/103.34/103.32/103.40 | RankTie 대비 유의미 개선 없음, [연구 기록](docs/research/inversion-gate.md) |
 | Online adaptive prefix search | 600회 완료, Korf50 extra2.00/1.88/3.08/2.84; Own100 103.40/103.34/104.62/104.44. Adaptive X36352/CUT22173 변경 | 품질 악화로 미채택, [집계](benchmarks/adaptive_prefix_beam_5s_summary.csv) |
-| Beam Rank v2 | 45개 실제 학습, 검증 same-h 66.97→68.05%, MAE2.083→1.965; hard 순위69.13→67.79%, 별도 추론 테이블 | [전체1938회 워크플로](https://github.com/Neogr1/24-Puzzle/blob/research/beam-rank-v2/.github/workflows/benchmark-beam-rank-v2-full-5s.yml), [run48792494048](https://github.com/Neogr1/24-Puzzle/actions/runs/48792494048) 실행 중 |
-| Hard same-h neighbor labels | 실제 데이터 후보4110/1207; 제외키10946, train600/validation250 확정, BFS11478 edges 검증 | [증명 pilot](https://github.com/Neogr1/24-Puzzle/actions/runs/48794960367), 50ms bounded DFS로 d±1 분류; timeout 미레이블, [상세](docs/research/own-exact.ko.md) |
+| Beam Rank v2 | 전체1938회 replay 통과, 공개496 exact Warm2/RankTie/V2=352/306/334, extra0.710/0.911/0.722, worst8/6/4; Korf V2 extra1.72 | [집계](benchmarks/beam_rank_v2_full_5s_summary.csv); 저메모리 웹 후보, Warm2 기본 유지 |
+| Hard same-h neighbor labels | 850 probe 완료, 정확 레이블143 (train82/val61), timeout254 제외. 재학습27개, same-h 검증 V2 66.27→66.57%, 신규 pair57.76→60.34%, MAE 악화 | [run48794960367](https://github.com/Neogr1/24-Puzzle/actions/runs/48794960367), [상세](docs/research/own-exact.ko.md). 후보 미채택, 추가 증명 및 독립 검증 우선 |
 | 전역 학습 노드 순위 및 신규 추상화 | 큰 개선 후보 | 기존 저효율 모델 재튜닝보다 신규 방법 우선 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

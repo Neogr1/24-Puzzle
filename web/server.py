@@ -34,7 +34,7 @@ PROFILES = {
 }
 DATASETS = {"korf50":"korf50.txt", "deepcubea100":"deepcubea100.txt", "deepcubea496":"deepcubea496.txt", "own_uniform100":"own_uniform100.txt"}
 PACKED_STRATEGIES = ("packed32","dense32","reclaim20","single20","warm2")
-BEAM_STRATEGIES = ("beam","ranktie","rankglobal")
+BEAM_STRATEGIES = ("beam","ranktie","rankglobal","rankv2")
 LEGACY_STRATEGIES = ("adaptive","portfolio","stitch","perimeter","hybrid","fast","buckets","fastbuckets","lines","fastall","grouped","optimal","ida")
 MAX_RECORDS = 32000000
 def solve_command(profile,strategy,nodes,seconds,db):

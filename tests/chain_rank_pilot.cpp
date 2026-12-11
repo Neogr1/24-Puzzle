@@ -72,10 +72,31 @@ void audit(){
     for(auto [b,d]:q){(void)d;chain_audit(b);}
     for(int i=0;i<10000;++i){for(int p=N-1;p>0;--p){rng^=rng<<13;rng^=rng>>7;rng^=rng<<17;std::swap(random[p],random[rng%unsigned(p+1)]);}chain_audit(random);}
     std::cout<<"PASS "<<chain_checks<<" chain delta evaluations and reference graph checks\n";
+    // Compare exact top-k sets (including ties by stable id) with interval shortcuts.
+    struct Sample{unsigned lo,hi,exact,id;};
+    std::vector<Sample> samples;unsigned skipped=0,groups=0;
+    for(int i=0;i<10000;++i){
+        for(int p=N-1;p>0;--p){rng^=rng<<13;rng^=rng>>7;rng^=rng<<17;std::swap(random[p],random[rng%unsigned(p+1)]);}
+        int z=blank(random);double base=chain_base(chain_sum(random,5),manhattan(random),line_conflict(random),h(random),z);
+        auto [lo,hi]=chain_rank_interval(base);unsigned exact=rank_v2_quantize(chain_local(random,z,base,5));
+        if(lo>exact||hi<exact)throw std::logic_error("interval containment");
+        samples.push_back({lo,hi,exact,unsigned(i)});
+        if(samples.size()!=100)continue;
+        for(size_t k:{1u,10u,50u,90u,99u}){
+            std::vector<unsigned> ls,hs;std::vector<std::pair<unsigned,unsigned>> exacts,fast;
+            for(auto a:samples){ls.push_back(a.lo);hs.push_back(a.hi);exacts.emplace_back(a.exact,a.id);}
+            std::nth_element(ls.begin(),ls.begin()+k-1,ls.end());std::nth_element(hs.begin(),hs.begin()+k-1,hs.end());
+            for(auto a:samples){unsigned r=a.exact;if(a.hi<ls[k-1]){r=0;++skipped;}else if(a.lo>hs[k-1]){r=32767;++skipped;}fast.emplace_back(r,a.id);}
+            std::sort(exacts.begin(),exacts.end());std::sort(fast.begin(),fast.end());
+            std::vector<unsigned> a,b;for(size_t j=0;j<k;++j){a.push_back(exacts[j].second);b.push_back(fast[j].second);}
+            std::sort(a.begin(),a.end());std::sort(b.begin(),b.end());if(a!=b)throw std::logic_error("interval top-k mismatch");++groups;
+        }samples.clear();
+    }
+    std::cout<<"PASS 10000 interval containments, "<<groups<<" exact top-k groups; skipped "<<skipped<<" / 50000 scores\n";
     size_t checked=0;for(size_t i=0;i<q.size();i+=17){auto [b,d]=q[i];BeamStats st;LayerBeam beam(b,h,st);std::string p;bool found=false;
         beam.pass(512,1,Clock::now()+std::chrono::seconds(2),p,found,h(b));
         if(!found||int(p.size())!=d||!replay(b,p)||st.legal!=st.inverse+st.duplicate+st.bound+st.enqueued)throw std::logic_error("beam exact audit");
-        for(unsigned mode:{1u,2u,3u,4u,5u,6u}){BeamStats ts;LayerBeam ranked(b,h,ts,mode);std::string p2;bool found2=false;ranked.pass(512,1,Clock::now()+std::chrono::seconds(2),p2,found2,h(b));if(!found2||int(p2.size())!=d||!replay(b,p2)||(mode==6?ts.rank_evaluations>ts.enqueued:ts.rank_evaluations!=ts.enqueued)||(mode!=2&&ts.rank_higher_kept))throw std::logic_error("ranked beam audit");}
+        for(unsigned mode:{1u,2u,3u,4u,5u,6u,7u}){BeamStats ts;LayerBeam ranked(b,h,ts,mode);std::string p2;bool found2=false;ranked.pass(512,1,Clock::now()+std::chrono::seconds(2),p2,found2,h(b));if(!found2||int(p2.size())!=d||!replay(b,p2)||(mode>=6?ts.rank_evaluations>ts.enqueued:ts.rank_evaluations!=ts.enqueued)||(mode!=2&&ts.rank_higher_kept))throw std::logic_error("ranked beam audit");}
         ++checked;}
     std::cout<<"PASS "<<checked<<" exact sampled states, BFS "<<q.size()<<'\n';
 }
@@ -88,7 +109,7 @@ void run(const Case& c,const Heuristic& h,const std::string& mode){
         r=solve(c.b,h,o);
     }
     const int seed_length=r.found?int(r.path.size()):-1;const double seed_seconds=r.seconds;const uint64_t seed_exp=r.expanded;
-    LayerBeam beam(c.b,h,st,mode=="ranktie"?1:mode=="rankglobal"?2:mode=="rankv2"?3:mode=="chain3"?4:mode=="chain4"?5:mode=="cutoff4"?6:0);
+    LayerBeam beam(c.b,h,st,mode=="ranktie"?1:mode=="rankglobal"?2:mode=="rankv2"?3:mode=="chain3"?4:mode=="chain4"?5:mode=="cutoff4"?6:mode=="interval4"?7:0);
     const std::array<size_t,4> widths{512,2048,8192,32768};
     for(unsigned i=0;Clock::now()<deadline&&(!r.found||int(r.path.size())>r.lower);++i){
         size_t width=widths[std::min<size_t>(i,widths.size()-1)];
@@ -105,7 +126,7 @@ int main(int argc,char** argv){try{
     if(argc==2&&std::string(argv[1])=="audit"){audit();return 0;}
     if(argc!=6)throw std::invalid_argument("usage: layer_beam DB CORPUS beam|hybrid offset count");
     Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);h.fast_lines=true;h.lazy_partitions=true;
-    std::string mode=argv[3];if(mode!="beam"&&mode!="hybrid"&&mode!="ranktie"&&mode!="rankglobal"&&mode!="rankv2"&&mode!="chain3"&&mode!="chain4"&&mode!="cutoff4")throw std::invalid_argument("mode");
+    std::string mode=argv[3];if(mode!="beam"&&mode!="hybrid"&&mode!="ranktie"&&mode!="rankglobal"&&mode!="rankv2"&&mode!="chain3"&&mode!="chain4"&&mode!="cutoff4"&&mode!="interval4")throw std::invalid_argument("mode");
     auto cases=read(argv[2]);size_t start=std::stoul(argv[4]),n=std::stoul(argv[5]);if(start>cases.size()||n>cases.size()-start)throw std::invalid_argument("range");
     std::cout<<"case,found,optimal,lower,length,expanded,seconds,peak_nodes,path,board,known_optimal,seed_length,seed_seconds,seed_expanded,beam_expanded,beam_legal,beam_inverse,beam_duplicate,beam_bound,beam_enqueued,beam_dropped,beam_passes,beam_layers,beam_improvements,beam_peak_records,rank_evaluations,rank_truncations,rank_higher_kept\n";
     for(size_t i=start;i<start+n;++i)run(cases[i],h,mode);

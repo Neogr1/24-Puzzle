@@ -2,6 +2,7 @@
 #include "incremental.hpp"
 #include "ranked_beam_node.hpp"
 #include "beam_rank_v2.hpp"
+#include "beam_chain_rank.hpp"
 #include <chrono>
 #include <limits>
 #include <numeric>
@@ -27,7 +28,7 @@ class LayerBeam {
         std::reverse(p.begin(),p.end());return p;
     }
 public:
-    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>3||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
+    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>5||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
     bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower){
         if(!width||width>65536)throw std::invalid_argument("beam width");
@@ -50,8 +51,8 @@ public:
                 if((stats.expanded&127)==0&&Clock::now()>=deadline)return improved;
                 auto r=nodes[i];if(depth+int(r.h())>=upper)continue;
                 Board b=unpack(r.key);inc.reset(b);++stats.expanded;
-                double tile_sum=rank_mode==3?rank_v2_sum(b):0.;
-                int misplaced=0;if(rank_mode&&rank_mode!=3)for(int p=0;p<N;++p)misplaced+=b[p]!=BLANK&&b[p]!=p;
+                double tile_sum=rank_mode>=4?chain_sum(b,rank_mode):rank_mode==3?rank_v2_sum(b):0.;
+                int misplaced=0;if(rank_mode&&rank_mode<3)for(int p=0;p<N;++p)misplaced+=b[p]!=BLANK&&b[p]!=p;
                 for(int m=0;m<4;++m){
                     int q=neighbor(int(r.z()),m);if(q<0)continue;++stats.legal;
                     if(r.move()!=255&&unsigned(m)==(r.move()^1)){++stats.inverse;continue;}
@@ -67,7 +68,7 @@ public:
                         if(!replay(start,p)||int(p.size())!=depth+1||int(p.size())<lower)throw std::logic_error("invalid beam solution");
                         best=std::move(p);found=true;upper=int(best.size());++stats.improvements;improved=true;
                     }
-                    unsigned rank=0;if(rank_mode){rank=rank_mode==3?rank_v2_quantize(rank_v2_score(tile_sum+rank_v2_tiles[tile][z]-rank_v2_tiles[tile][q],inc.child_md(tile,q,z),lc,v,q)):beam_rank(inc.child_md(tile,q,z),lc,v,misplaced+int(tile==q)-int(tile==z),q);++stats.rank_evaluations;}
+                    unsigned rank=0;if(rank_mode){if(rank_mode>=4){std::swap(b[z],b[q]);const auto& table=chain_tiles[rank_mode-4];rank=rank_v2_quantize(chain_score(b,q,tile_sum+table[tile][z]-table[tile][q],inc.child_md(tile,q,z),lc,v,rank_mode));std::swap(b[z],b[q]);}else rank=rank_mode==3?rank_v2_quantize(rank_v2_score(tile_sum+rank_v2_tiles[tile][z]-rank_v2_tiles[tile][q],inc.child_md(tile,q,z),lc,v,q)):beam_rank(inc.child_md(tile,q,z),lc,v,misplaced+int(tile==q)-int(tile==z),q);++stats.rank_evaluations;}
                     slots[slot]=uint32_t(candidates.size());candidates.emplace_back(k,uint32_t(i),unsigned(v),unsigned(q),unsigned(m),rank);
                 }
                 stats.peak_records=std::max(stats.peak_records,nodes.size()+candidates.size());
@@ -78,7 +79,7 @@ public:
             auto better=[&](const Node& a,const Node& b){
                 if(rank_mode==2){unsigned ar=256*a.h()+a.rank(),br=256*b.h()+b.rank();if(ar!=br)return ar<br;}
                 if(a.h()!=b.h())return a.h()<b.h();
-                if((rank_mode==1||rank_mode==3)&&a.rank()!=b.rank())return a.rank()<b.rank();
+                if((rank_mode==1||rank_mode>=3)&&a.rank()!=b.rank())return a.rank()<b.rank();
                 auto x=mix(a.key.lo^mix(a.key.hi^salt)),y=mix(b.key.lo^mix(b.key.hi^salt));
                 if(x!=y)return x<y;
                 return a.key.lo!=b.key.lo?a.key.lo<b.key.lo:a.key.hi<b.key.hi;

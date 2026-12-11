@@ -68,3 +68,5 @@ PDB 준비 및 웹 제약은 [실행 가이드](docs/guide/usage.ko.md)를 참�
 상세 실험 이력은 분야별 문서에 기록합니다.
 
 [주요 알고리즘 상세 기술 문서](docs/algorithms/README.md): 탐색, 휴리스틱, 적응형 제어의 구현 원리.
+
+PDB는 첫 풀이에서 RAM에 로딩하고 마지막 PDB 풀이 이후 기본 10분 동안 유지합니다. Warm2와 Rank v2 등 동일 PDB 형식의 모델을 바꿔도 재사용합니다. [메모리 유지 설정](docs/guide/usage.ko.md#pdb-메모리-재사용).

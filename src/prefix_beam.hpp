@@ -3,7 +3,7 @@
 #include <memory>
 #include <cmath>
 namespace p24 {
-struct PrefixStats{uint64_t layers=0,switches=0,weight_updates=0,cut_updates=0,target_updates=0,restarts=0,root_layers=0,prefix_layers=0,prefix_improvements=0;};
+struct PrefixStats{uint64_t layers=0,switches=0,weight_updates=0,cut_updates=0,target_updates=0,restarts=0,root_layers=0,prefix_layers=0,prefix_improvements=0,tight_pruned=0;};
 // A live beam arm keeps its current layer and all immutable parents across scheduling turns.
 // Speculative gates never alter a certified lower bound.
 class PrefixArm{
@@ -66,7 +66,8 @@ public:
                 if(use_gate){++checks;++st.id_gate_checks;if(weight*id.after(b,q,z).value()>100*(limit-g-1)){++rejected;++st.id_gate_pruned;continue;}}
                 int lc=0;std::swap(b[z],b[q]);int v=inc.after(b,tile,q,z,&lc);std::swap(b[z],b[q]);
                 // Separate speculative tighter cap from the actual incumbent bound.
-                if(g+1+v>=upper||g+1+v>limit){++st.bound;continue;}
+                if(g+1+v>=upper){++st.bound;continue;}
+                if(g+1+v>limit){++ps.tight_pruned;continue;}
                 ++st.enqueued;++st.rank_evaluations;layer_min=std::min(layer_min,v);
                 unsigned rank=beam_rank(inc.child_md(tile,q,z),lc,v,misplaced+int(tile==q)-int(tile==z),q);
                 slots[slot]=uint32_t(candidates.size());candidates.emplace_back(k,uint32_t(i),unsigned(v),unsigned(q),unsigned(m),rank);
@@ -121,7 +122,8 @@ inline void prefix_portfolio(const Board& b,const Heuristic& h,bool adaptive,Clo
             double s=adaptive?a.priority(turn):0.;if(s>max_score){idx=j;max_score=s;}}
         if(idx==arms.size())break;
         auto& a=*arms[idx];if(a.finished()){a.reset();++ps.restarts;}
-        if(idx!=last)++ps.switches;last=idx;
+        if(idx!=last)++ps.switches;
+        last=idx;
         a.step(b,deadline,best,found,lower,stats,ps);++turn;
     }
 }

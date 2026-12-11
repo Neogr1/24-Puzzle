@@ -10,7 +10,7 @@ class Models(unittest.TestCase):
         self.assertEqual(len({r["id"] for r in rows}),len(rows))
         self.assertEqual(recommend(rows)["strategy"],"warm2")
         self.assertEqual(recommend(rows)["seconds"],5)
-        self.assertTrue({"packed32","dense32","reclaim20","single20","warm2","beam","ranktie","rankglobal"}<={r["strategy"] for r in rows})
+        self.assertTrue({"packed32","dense32","reclaim20","single20","warm2","beam","ranktie","rankglobal","rankv2"}<={r["strategy"] for r in rows})
         for r in rows:
             server.solve_command(r["profile"],r["strategy"],r["nodes"],r["seconds"],Path("db"))
             if r["suite"]=="own_uniform100":self.assertIsNone(r["exact"])
@@ -32,8 +32,8 @@ class Models(unittest.TestCase):
             board=list(range(25));board[23],board[24]=board[24],board[23]
             reply="found=1 optimal=1 lower=1 length=1 expanded=1 seconds=0.001 peak_nodes=2\nR\n"
             with patch.object(app,"missing",return_value=[]),patch.object(app,"invoke",return_value=reply) as invoke:
-                for strategy in ("warm2","ranktie","reclaim20","single20"):
-                    n=0 if strategy=="ranktie" else 32000000
+                for strategy in ("warm2","ranktie","rankv2","reclaim20","single20"):
+                    n=0 if strategy in ("ranktie","rankv2") else 32000000
                     result=app.solve(dict(board=board,profile="component",strategy=strategy,nodes=n,seconds=5))
                     self.assertEqual(result["path"],"R")
                     self.assertEqual(invoke.call_args.args[3],str(beam.resolve()) if n==0 else None)

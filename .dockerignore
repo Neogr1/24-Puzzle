@@ -1,5 +1,13 @@
-.git
-build
-db
-__pycache__
-*.pyc
+# Only deployment inputs; avoid sending research artifacts, tests or local PDBs.
+**
+!Dockerfile
+!CMakeLists.txt
+!src/
+!src/**
+!web/
+!web/**
+!benchmarks/
+!benchmarks/*.txt
+!benchmarks/*_summary.csv
+**/__pycache__
+**/*.pyc

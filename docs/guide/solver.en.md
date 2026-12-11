@@ -68,3 +68,5 @@ Incremental evaluation updates only affected rows, columns, and PDB groups. Use 
 | `--branch-stats` | Record completed forward expansions and mutually exclusive branching counters |
 
 These flags have compatibility constraints; use the exact [5 s reference command](../../README.md#current-models-2026-12-11). The web API exposes these flags through validated packed presets. Learned Beam remains an ordering-only candidate available through `puzzle24_beam` and the web experimental presets. See [beam research](../research/layer-beam.md), [search experiments](../experiments/search.en.md), and [current roadmap](../../ROADMAP.md).
+
+[Algorithm internals / 알고리즘 상세](../algorithms/README.md)

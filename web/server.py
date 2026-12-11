@@ -14,6 +14,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 from catalog import catalog, recommend
+from resident import ResidentSolver
 
 ROOT = Path(__file__).resolve().parents[1]
 GROUPS = {
@@ -83,7 +84,7 @@ def replay(b,path):
     return b==GOAL
 
 class App:
-    def __init__(self,solver,db,beam_solver=None):
+    def __init__(self,solver,db,beam_solver=None,cache_seconds=600):
         self.solver=str(solver.resolve())
         sibling=solver.with_name("puzzle24_beam"+solver.suffix)
         self.beam_solver=str((beam_solver or sibling).resolve()) if (beam_solver or sibling).is_file() else None
@@ -94,6 +95,7 @@ class App:
         self.started=self.phase_started=self.step_started=time.monotonic()
         self.benchmarks=catalog(beam_available=bool(self.beam_solver))
         self.recommended=recommend(self.benchmarks)
+        self.worker=ResidentSolver(self.solver,ROOT,cache_seconds,self.read_progress)
     def start_status(self,state,phase,detail,total=0):
         now=time.monotonic()
         with self.status_lock:
@@ -116,6 +118,8 @@ class App:
             if phase in ("searching","finalizing"):s["detail"]=""
             if metrics:s["metrics"].update(metrics)
             if phase=="loading" and step=="group_done":s["groups_done"]+=1
+            if phase=="loading" and step=="cache_hit":
+                s["groups_done"]=s["groups_total"];s["pdb_cache_hit"]=True
     def complete_group(self):
         with self.status_lock:self.status["groups_done"]+=1
     def finish_status(self,success):
@@ -137,6 +141,7 @@ class App:
                 s["elapsed"]=now-self.started;s["phase_elapsed"]=now-self.phase_started
                 s["step_elapsed"]=now-self.step_started
                 s["timings"][s["phase"]]=s["timings"].get(s["phase"],0)+s["phase_elapsed"]
+            s["pdb_cache"]=self.worker.snapshot()
             return s
     def missing(self,profile):
         _,parts,flags=PROFILES[profile]
@@ -150,6 +155,19 @@ class App:
         return absent
     def config(self):
         return {"profiles":[{"id":p,"label":v[0],"ready":not self.missing(p),"missing":len(self.missing(p))} for p,v in PROFILES.items()],"status":self.snapshot(),"benchmarks":self.benchmarks,"recommended":self.recommended,"beam_available":bool(self.beam_solver),"max_records":MAX_RECORDS}
+    def read_progress(self,line):
+        try:
+            _,phase,step,detail,*values=line.rstrip("\r\n").split("\t")
+            metrics={k:int(v) for k,v in (item.split("=",1) for item in values)}
+            self.update_status(phase,step,detail,metrics)
+        except (ValueError,TypeError):
+            pass
+    def release_cache(self):
+        if not self.busy.acquire(blocking=False):raise BlockingIOError("Solver is busy")
+        try:
+            self.worker.close()
+            return {"pdb_cache":self.worker.snapshot()}
+        finally:self.busy.release()
     def invoke(self,args,timeout,input=None,executable=None):
         # stdout is the stable CLI result protocol; stderr carries live progress.
         errors=deque(maxlen=20)
@@ -183,6 +201,7 @@ class App:
         success=False
         try:
             missing=self.missing(profile)
+            if missing:self.worker.close()  # generation can change on-disk PDBs
             self.start_status("preparing","preparing",PROFILES[profile][0],len(missing))
             for i,(p,g,zero) in enumerate(missing,1):
                 self.update_status("preparing","starting",f"{p} / {GROUPS[p][g]}")
@@ -217,7 +236,12 @@ class App:
             _,parts,flags=PROFILES[profile]
             self.start_status("solving","loading",PROFILES[profile][0],sum(len(GROUPS[p]) for p in parts))
             begin=time.monotonic()
-            raw=self.invoke(args,seconds+180," ".join(map(str,b))+"\n",self.beam_solver if strategy in BEAM_STRATEGIES else None)
+            board_input=" ".join(map(str,b))+"\n"
+            if self.worker.ttl>0 and parts:
+                worker_args=["beam",*args] if strategy in BEAM_STRATEGIES else args
+                raw=self.worker.run(worker_args,board_input,profile,seconds+180)
+            else:
+                raw=self.invoke(args,seconds+180,board_input,self.beam_solver if strategy in BEAM_STRATEGIES else None)
             wall=time.monotonic()-begin
             lines=raw.splitlines()
             if not lines:raise RuntimeError("Empty solver output")
@@ -228,8 +252,10 @@ class App:
             success=True
             self.finish_status(True)
             result["progress"]=self.snapshot()
+            result["pdb_cache_hit"]=result["progress"].get("pdb_cache_hit",False)
             return result
         finally:
+            if not success:self.worker.close()
             self.finish_status(success);self.busy.release()
 
 class Handler(BaseHTTPRequestHandler):
@@ -286,6 +312,7 @@ class Handler(BaseHTTPRequestHandler):
                 p=data.get("profile")
                 if not isinstance(p,str) or p not in PROFILES:raise ValueError("Unknown profile")
                 result=self.server.app.prepare(p)
+            elif self.path=="/api/cache/release":result=self.server.app.release_cache()
             else:return self.json(404,{"error":"Not found"})
             self.json(200,result)
         except (ValueError,KeyError,TypeError) as e:self.json(400,{"error":str(e)})
@@ -300,11 +327,14 @@ def main():
     p.add_argument("--solver",type=Path,default=ROOT/"build"/("puzzle24.exe" if os.name=="nt" else "puzzle24"))
     p.add_argument("--db",type=Path,default=ROOT/"db")
     p.add_argument("--beam-solver",type=Path,default=None)
+    p.add_argument("--pdb-cache-seconds",type=int,default=os.environ.get("PDB_CACHE_SECONDS","600"),help="Idle lifetime of one loaded PDB profile (0 disables)")
     a=p.parse_args()
+    if not 0<=a.pdb_cache_seconds<=86400:p.error("PDB cache lifetime must be 0..86400 seconds")
     if not a.solver.is_file():p.error("Build the solver or pass --solver PATH")
-    server=ThreadingHTTPServer((a.host,a.port),Handler);server.app=App(a.solver,a.db,a.beam_solver)
+    server=ThreadingHTTPServer((a.host,a.port),Handler);server.app=App(a.solver,a.db,a.beam_solver,a.pdb_cache_seconds)
     print(f"Puzzle24: http://localhost:{a.port}",flush=True)
     try:server.serve_forever()
     except KeyboardInterrupt:pass
-    finally:server.server_close()
+    finally:
+        server.server_close();server.app.worker.close()
 if __name__=="__main__":main()

@@ -61,7 +61,8 @@
 | 임의 목표 landmark PDB 및 동시 양방향 탐색 | 450회 완료: Korf50 extra2.08/3.96/3.76, PDB vs LC 전체32/105/13; 실제 exact32245/edges46165 위반0 | 양방향 pilot 미채택, 신규 하한 재사용; [집계](benchmarks/target_landmark_bidir_5s_summary.csv) |
 | 다중 landmark residual cover | 복구 완료450회: Korf50 extra2.00/2.16/2.04 | 미채택, [집계](benchmarks/landmark_cover_5s_summary.csv) |
 | Fast maximal landmark cover | 450회 완료: Korf50 extra2.04/2.08/2.08, 실제 판정1.95~4.00x, 하한 평균 증가0.2수 내외 | 미채택, 추가 stride 조정 보류, [연구 기록](docs/research/target-landmark-bidir.md) |
-| Layer Beam / Warm2 seed hybrid | 폭512/2048/8192/32768, 깊이별 정확키 중복 제거, 증분6666, incumbent 유지 | [450회 비교](https://github.com/Neogr1/24-Puzzle/actions/runs/48759450648), [연구 문서](docs/research/layer-beam.md); CI 및 해 품질 검증 대기 |
+| Layer Beam / Warm2 seed hybrid | 450회 완료: Korf50 extra2.00/2.40/2.48, Beam 처리량 +50.1%, RSS -21.0% | 해 품질 미채택, [집계](benchmarks/layer_beam_5s_summary.csv) |
+| Beam Expanded TT / Wide | 정확 키 2^20 캐시, 200만 로컬 검증 통과, 기존 폭 vs 넓은 시작 폭 | [600회 비교](https://github.com/Neogr1/24-Puzzle/actions/runs/48776898135), [연구 기록](docs/research/layer-beam.md); 실제 품질 검증 대기 |
 | 전역 학습 노드 순위 및 신규 추상화 | 큰 개선 후보 | 기존 저효율 모델 재튜닝보다 신규 방법 우선 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

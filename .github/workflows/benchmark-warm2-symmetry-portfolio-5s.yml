@@ -1,0 +1,90 @@
+name: Quality-first symmetry-diverse Warm2 portfolio
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/benchmark-warm2-symmetry-portfolio-5s.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: dpkg -s zlib1g-dev time >/dev/null 2>&1 || sudo apt-get install -y zlib1g-dev time
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          shard=${{ matrix.shard }}
+          bash tools/capture_benchmark_env.sh > "results/environment_$shard.txt"
+          lscpu > "results/cpu_$shard.txt"
+          g++ --version > "results/compiler_$shard.txt"
+          git rev-parse HEAD > "results/commit_$shard.txt"
+          python3 tools/validate_corpora.py
+          python3 tools/make_own_corpus.py
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          test -n "$cpu"
+          python3 tools/symmetry_portfolio.py test
+          common=(--pdb 6666 --branch-stats --adaptive --compact --portfolio --packed-pdb --zero-aware --component-zero --lazy-partitions --fast-state --bucket-lower --fast-lines --grouped-open --post-weight 1.4 --reserve-records --packed-records --packed-index 2 --packed-reclaim-percent 20 --packed-reclaim-single-pass --nodes 32000000)
+          for suite in own_uniform100 korf50; do
+            case "$suite" in own_uniform100) n=100;; korf50) n=50;; esac
+            begin=$((shard*n/10))
+            count=$(((shard+1)*n/10-begin))
+            out="results/${suite}_5s"
+            mkdir -p "$out"
+            src="benchmarks/$suite.txt"
+            trans="$RUNNER_TEMP/${suite}_trans.txt"
+            python3 tools/symmetry_portfolio.py transpose "$src" "$trans"
+            modes=(orig5 trans5 orig_half trans_half)
+            for ((i=0;i<4;++i)); do
+              mode=${modes[$(((i+shard)%4))]}
+              input="$src"; budget=5; warm=2
+              case "$mode" in trans*) input="$trans";; esac
+              case "$mode" in *_half) budget=2.49; warm=1;; esac
+              /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "$out/${mode}_$shard.time" taskset -c "$cpu" ./build/puzzle24 bench "${common[@]}" --post-weight-until "$warm" --seconds "$budget" --corpus "$input" --offset "$begin" --count "$count" > "$out/${mode}_$shard.csv"
+            done
+            taskset -c "$cpu" python3 tools/symmetry_portfolio.py score "$out" "$src" "$out/portfolio_$shard.csv" --offset "$begin" --count "$count" > "$out/portfolio_$shard.md"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: warm2-symmetry-portfolio-5s-${{ matrix.shard }}
+          path: results/
+          if-no-files-found: error
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: warm2-symmetry-portfolio-5s-*
+          path: results
+          merge-multiple: true
+      - run: |
+          set -euo pipefail
+          : > results/summary.md
+          for suite in own_uniform100 korf50; do
+            echo "### $suite" >> results/summary.md
+            python3 tools/symmetry_portfolio.py summary "results/${suite}_5s" "benchmarks/$suite.txt" >> results/summary.md
+            echo >> results/summary.md
+          done
+          cat results/summary.md | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: warm2-symmetry-portfolio-5s-results
+          path: results/

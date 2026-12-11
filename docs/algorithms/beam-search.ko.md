@@ -126,3 +126,7 @@ Expanded TT 연구는 이전 레이어에서 확장된 exact key와 최소 g를 
 - expanded는 실제 확장 수, legal은 합법적 이동 수, nonreverse는 역이동을 제외한 수, enqueued는 중복 및 하한 가지치기를 통과한 자식 수이다. enqueued/expanded와 실제 보존 폭은 다르다.
 - PDB 포함 전체 프로세스 RSS와 레코드 메모리를 혼동하지 않는다.
 - 해 품질 비교에서는 known optimum이 없는 OwnUniform100의 평균 길이만 비교하고 exact/오차율은 계산하지 않는다.
+
+## 8. Rank v2 연구 후보
+
+기존 cheap5에 목표 행 불일치, 목표 열 불일치, 행·열 동시 불일치, MD≥3, MD≥5, MD=1인 타일 수를 추가한다. 11-feature 선형 잔차 모델이며 손실은 residual MSE + L2 + 동일 h 형제 노드의 pairwise logistic loss이다. 학습6420 상태/931 pairs, 검증1923/277 pairs로 실제 45개 후보를 적합하고 검증에서 선택했다. 양자화된 순위 정확도66.97→68.05%, MAE2.083→1.965수, 어려운 검증 subset 순위는69.13→67.79%로 하락했다. 검증 데이터에서 선택한 결과이며 독립 test 성능이 아니다. 타일별 misplaced 및 신규 6개 특징의 선형 결합을 25×25 double 상수 테이블로 미리 계산한다. 부모의 타일별 합 S를 구하고 자식은 S+w(tile,to)-w(tile,from)으로 갱신한다. 기존 24B 레코드의 rank15비트 표현과 h 동률 해소 정책을 유지한다. 별도의 PDB 조회는 추가하지 않는다. [연구 코드](https://github.com/Neogr1/24-Puzzle/blob/research/beam-rank-v2/src/beam_rank_v2.hpp), [훈련 및 실험 기록](../research/layer-beam.md). 실제 전체 솔버 성능 검증 전까지 웹 프리셋이나 기존 추천을 변경하지 않는다.

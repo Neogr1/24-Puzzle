@@ -42,11 +42,16 @@ inline constexpr auto chain_tiles=[]{
 inline double chain_sum(const Board& b,unsigned mode){
     double s=0;for(int p=0;p<N;++p)s+=chain_tiles[mode-4][b[p]][p];return s;
 }
-inline double chain_score(const Board& b,int z,double sum,int md0,int lc,int h,unsigned mode){
+inline double chain_base(double sum,int md0,int lc,int h,int z){
     const auto& w=rank_v2_weights;
-    double s=w[0]+w[1]*md0+w[2]*lc+w[3]*h+w[5]*md(z,BLANK)+sum;
+    return w[0]+w[1]*md0+w[2]*lc+w[3]*h+w[5]*md(z,BLANK)+sum;
+}
+inline double chain_local(const Board& b,int z,double s,unsigned mode){
     if(mode==4)s+=0.3215694423077339-0.22030419751472027*downhill_degree(b,z)-0.011193449045242576*direct_chain(b,z);
     else s+=0.49426770838632905-0.0730330678907805*downhill_degree(b,z)+0.0004227221284849833*direct_chain(b,z)-0.10601872597489809*downhill_path(b,z,1u<<z,4);
     return std::max(0.,s);
+}
+inline double chain_score(const Board& b,int z,double sum,int md0,int lc,int h,unsigned mode){
+    return chain_local(b,z,chain_base(sum,md0,lc,h,z),mode);
 }
 }

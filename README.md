@@ -12,7 +12,7 @@ cd 24-Puzzle
 docker compose up --build
 ```
 
-Open [http://localhost:8080](http://localhost:8080). Docker builds the solver and prepares a smaller PDB; the UI defaults to the verified Warm2 preset and can generate missing PDBs. Use Quick Start if the recommended PDB is not ready. Allocate at least 8 GB to Docker for large PDB generation. The named volume retains generated data; do not run `docker compose down -v` if you want to keep it. Native execution, LAN access and troubleshooting: [usage guide](docs/guide/usage.en.md).
+Open [http://localhost:8080](http://localhost:8080). Docker builds only the two runtime solvers; PDBs are generated on demand in the persistent volume; the UI defaults to the verified Warm2 preset and can generate missing PDBs. Use Quick Start (Linear Conflict if no PDB is ready) or prepare a PDB in the UI. Allocate at least 8 GB to Docker for large PDB generation. The named volume retains generated data; do not run `docker compose down -v` if you want to keep it. Native execution, LAN access and troubleshooting: [usage guide](docs/guide/usage.en.md).
 
 ## Native build
 

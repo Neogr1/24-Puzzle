@@ -58,11 +58,14 @@ def main():
     assert b"24 Puzzle" in get("/") and b"buildFrames" in get("/app.js")
     assert len(json.loads(get("/api/cases/korf50")))==50
     assert len(json.loads(get("/api/cases/deepcubea100")))==100
-    assert any(p["id"]=="balanced" and p["ready"] for p in config["profiles"])
+    assert any(p["id"]=="light" and p["ready"] for p in config["profiles"])
     assert len(config["benchmarks"])>=21
-    best=min((r for r in config["benchmarks"] if r["suite"]=="korf50" and r["solved"]==r["cases"]),key=lambda r:(r["mean"],r["p95"],r["time"],-r["run"]))
-    assert config["recommended"]==best and best["profile"]=="zero" and best["strategy"]=="grouped" and best["nodes"]==5000000
-    assert b"benchmark-models" in get("/") and b"applyPreset" in get("/app.js")
+    best=config["recommended"]
+    assert best["profile"]=="component" and best["strategy"]=="warm2" and best["nodes"]==32000000 and best["seconds"]==5
+    assert b'id="model-dialog"' in get("/") and b"collectModels" in get("/app.js") and b'id="benchmark-models"' not in get("/")
+    # Fresh images intentionally ship no generated PDB. Generate once in the volume.
+    prepared=post("/api/prepare",dict(profile="balanced"));assert prepared["ready"] and prepared["progress"]["state"]=="done"
+    assert next(p for p in json.loads(get("/api/config"))["profiles"] if p["id"]=="balanced")["ready"]
     b=list(range(25));b[-2],b[-1]=b[-1],b[-2]
     for profile,strategy in [("light","adaptive"),("balanced","portfolio"),("balanced","hybrid"),("balanced","stitch"),("balanced","perimeter"),("balanced","fast"),("balanced","buckets"),("balanced","fastbuckets"),("balanced","lines"),("balanced","fastall"),("balanced","grouped"),("balanced","optimal"),("balanced","ida")]:
         r=post("/api/solve",dict(board=b,profile=profile,strategy=strategy,seconds=2,nodes=300000))

@@ -12,7 +12,7 @@ cd 24-Puzzle
 docker compose up --build
 ```
 
-[http://localhost:8080](http://localhost:8080)에 접속합니다. Docker가 솔버와 작은 PDB를 준비하며, UI에서 실측 추천 모델을 선택하고 누락된 PDB를 생성할 수 있습니다. 추천 PDB가 준비되지 않았으면 빠른 시작을 사용하세요. 대형 PDB 생성에는 Docker 메모리 8GB 이상을 권장합니다. 데이터 보존을 위해 `docker compose down -v`는 피하세요. 네이티브 실행 및 LAN 접속은 [실행 가이드](docs/guide/usage.ko.md)를 참고하세요.
+[http://localhost:8080](http://localhost:8080)에 접속합니다. Docker가 솔버와 작은 PDB를 준비하며, UI에서 기존 카탈로그의 실측 추천 프리셋을 선택하고 누락된 PDB를 생성할 수 있습니다. 추천 PDB가 준비되지 않았으면 빠른 시작을 사용하세요. 대형 PDB 생성에는 Docker 메모리 8GB 이상을 권장합니다. 데이터 보존을 위해 `docker compose down -v`는 피하세요. 네이티브 실행 및 LAN 접속은 [실행 가이드](docs/guide/usage.ko.md)를 참고하세요.
 
 ## 네이티브 빌드
 
@@ -30,24 +30,30 @@ CLI는 0~23을 타일, 24를 빈칸으로 사용합니다. 이동 방향은 빈�
 echo '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 24 23' | ./build/puzzle24 solve --seconds 1
 ```
 
-## 현재 추천 모델
+## 현재 모델 (2026-12-11)
 
-단일 6666 Zero-Aware PDB, 전치 대칭, Grouped OPEN, Compact Portfolio, Fast State/Lines, 하한 Bucket, Lazy Direct Lookup. [기존 PDB 다운로드](https://github.com/Neogr1/24-Puzzle/actions/runs/47648344624) 또는 [실행 가이드](docs/guide/usage.ko.md)에 따라 생성합니다.
+웹 앱과 연구용 CLI의 추천 정책은 구분합니다. 웹 앱은 번들 카탈로그의 기존 Grouped OPEN 5M / 10초 모델을 자동 선택합니다. Warm2 32M은 현재 검증된 **5초 연구 최고 기준**이며 웹 프리셋은 아닙니다. Rank-Tie Beam은 개발 코퍼스에서 개선을 확인한 잠정 후보이며 공개 전체 코퍼스 검증은 아직 진행하지 않았습니다.
+
+| 구성 | 코퍼스 / 제한 | 최적 길이 일치 | 평균 초과 | 최대 초과 | 평균 탐색 | 최대 RSS |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 웹 Grouped 5M | Korf50 / 10초 | 16/50 | 1.96 | 6 | 9.864초 | — |
+| Warm2 32M | DeepCubeA496 / 5초 | 360/496 (72.58%) | 0.6734 | 8 | 4.528초 | 830 MiB |
+| Dense32M + Reclaim20 (30초 연구 추천) | DeepCubeA496 / 30초 | 436/496 (87.90%) | 0.2581 | 6 | 22.667초 | 1375 MiB |
+| Warm2 32M (30초 실험 결과) | DeepCubeA496 / 30초 | 440/496 (88.71%) | 0.2379 | 4 | 22.355초 | 1379 MiB |
+
+모든 행에서 전 문제 해결에 성공했습니다. Warm2의 30초 공개 코퍼스 결과는 더 좋지만 Korf50 악화로 30초 연구 추천을 변경하지 않았습니다. 서로 다른 코퍼스나 제한 시간을 직접 paired 비교로 해석하지 않습니다. [웹 카탈로그 결과](benchmarks/grouped_open_summary.csv) · [5초 결과](benchmarks/warm2_full_5s_summary.csv) · [30초 추천](benchmarks/reclaim_full_30s_summary.csv) · [30초 Warm2 실험](benchmarks/warm2_full_stall_30s_summary.csv).
+
+현재 5초 연구 최고 모델을 재현하려면 [6666 Zero-Aware PDB](https://github.com/Neogr1/24-Puzzle/actions/runs/47648344624)를 준비한 후 실행합니다.
 
 ```sh
-./build/puzzle24 bench --pdb 6666 --seconds 10 --nodes 5000000 --adaptive --compact --portfolio --packed-pdb --zero-aware --zero-direct --lazy-partitions --fast-state --bucket-lower --fast-lines --grouped-open --corpus benchmarks/korf50.txt --count 50
+./build/puzzle24 bench --pdb 6666 --seconds 5 --nodes 32000000 --adaptive --compact --portfolio --packed-pdb --zero-aware --component-zero --lazy-partitions --fast-state --bucket-lower --fast-lines --grouped-open --post-weight 1.4 --post-weight-until 2 --reserve-records --packed-records --packed-index 2 --packed-reclaim-percent 20 --packed-reclaim-single-pass --branch-stats --corpus benchmarks/deepcubea496.txt --count 496
 ```
 
-| 실측 코퍼스 | 해결 | 최적 길이 | 평균 오차 / 초과 이동 | 평균 탐색 |
-| --- | ---: | ---: | ---: | ---: |
-| Korf50 최신 paired 기준선(10초) | 50/50 | 18/50 | 1.8353% (P95 4.3478%) | 9.859초 |
-| DeepCubeA496 고정 기준선(10초) | 496/496 | 345/496 | +0.754회 | 8.762초 |
-
-[최신 paired 기준선](benchmarks/root_live_summary.csv) · [고정 기준선](benchmarks/quality_v2_baseline.csv). 동일 추천 모델을 재측정한 값이며 알고리즘 개선은 아닙니다. 서로 다른 실험과 코퍼스이며 동일 하드웨어 직접 비교는 아닙니다. 목표: 최적 길이 ≥99%, 평균 초과 ≤0.02회, 최대 ≤2회, 평균 탐색 ≤5초, 해결률 100%. [평가 프로토콜](benchmarks/PROTOCOL_V2.md).
+PDB 준비 및 웹 제약은 [실행 가이드](docs/guide/usage.ko.md)를 참고합니다. 최종 목표: 최적 길이 ≥99%, 평균 초과 ≤0.02회, 최대 ≤2회, 평균 탐색 ≤5초, 해결률 100%. [평가 프로토콜](benchmarks/PROTOCOL_V2.md). 아직 목표 미달입니다.
 
 ## 벤치마크 실행 환경
 
-고정 기준선: GitHub-hosted Ubuntu Linux x86_64, 4 vCPU 중 솔버는 논리 CPU 하나에 고정, GCC 15.2.0, C++20 Release -O3, GPU 미사용. 20개 샤드에 AMD EPYC/Intel Xeon 6종이 혼재합니다. 정방향 500만 레코드 제한, DeepCubeA496 프로세스 최대 실측 RSS 967.18MiB. 탐색 시간은 PDB 로딩/시작 시간 제외. 정확한 OS 이미지, CPU 클럭, 할당 RAM은 미기록입니다. [상세 실행 환경](docs/experiments/environment.ko.md), [환경 기록 스크립트](tools/capture_benchmark_env.sh), [평가 프로토콜](benchmarks/PROTOCOL_V2.md)을 참고하세요.
+과거 Quality-v2 고정 기준선: GitHub-hosted Ubuntu Linux x86_64, 4 vCPU 중 솔버는 논리 CPU 하나에 고정, GCC 15.2.0, C++20 Release -O3, GPU 미사용. 20개 샤드에 AMD EPYC/Intel Xeon 6종이 혼재합니다. 정방향 500만 레코드 제한, DeepCubeA496 프로세스 최대 실측 RSS 967.18MiB. 탐색 시간은 PDB 로딩/시작 시간 제외. 정확한 OS 이미지, CPU 클럭, 할당 RAM은 미기록입니다. [상세 실행 환경](docs/experiments/environment.ko.md), [환경 기록 스크립트](tools/capture_benchmark_env.sh), [평가 프로토콜](benchmarks/PROTOCOL_V2.md)을 참고하세요.
 
 ## 문서
 

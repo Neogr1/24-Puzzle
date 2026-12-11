@@ -12,7 +12,7 @@ cd 24-Puzzle
 docker compose up --build
 ```
 
-Open [http://localhost:8080](http://localhost:8080). Docker builds the solver and prepares a smaller PDB; the UI recommends the best eligible historical catalog preset and can generate missing PDBs. Use Quick Start if the recommended PDB is not ready. Allocate at least 8 GB to Docker for large PDB generation. The named volume retains generated data; do not run `docker compose down -v` if you want to keep it. Native execution, LAN access and troubleshooting: [usage guide](docs/guide/usage.en.md).
+Open [http://localhost:8080](http://localhost:8080). Docker builds the solver and prepares a smaller PDB; the UI defaults to the verified Warm2 preset and can generate missing PDBs. Use Quick Start if the recommended PDB is not ready. Allocate at least 8 GB to Docker for large PDB generation. The named volume retains generated data; do not run `docker compose down -v` if you want to keep it. Native execution, LAN access and troubleshooting: [usage guide](docs/guide/usage.en.md).
 
 ## Native build
 
@@ -32,7 +32,7 @@ echo '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 24 23' | ./buil
 
 ## Current models (2026-12-11)
 
-The web app now defaults to **Warm2 32M / 5 s**, the verified public496 research reference. Packed32, Dense32, Reclaim20, Single20, Warm2, Pure Beam, Rank-Tie and Rank-Global are selectable; historical presets remain available. Rank-Tie is a provisional candidate, not the full-corpus champion. Prepare the 6666 zero-aware PDB or use Quick Start. Benchmark filters separate corpus and 5/10/30 s budgets. Docker rebuild required; retain the named PDB volume.
+The web app now defaults to **Warm2 32M / 5 s**, the verified public496 research reference. Packed32, Dense32, Reclaim20, Single20, Warm2, Pure Beam, Rank-Tie and Rank-Global are selectable; historical presets remain available. Rank-Tie is a provisional candidate, not the full-corpus champion. Prepare the 6666 zero-aware PDB or use Quick Start. The model picker groups duplicate configurations, compares only the selected corpus and 5/10/30 s budget, and labels missing measurements. No separate model benchmark panel. Docker rebuild required; retain the named PDB volume.
 
 | Configuration | Corpus / budget | Exact length | Mean extra | Worst extra | Mean search | Peak RSS |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |

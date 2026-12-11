@@ -13,6 +13,9 @@ class TargetLandmarkPdb {
     Board target_pos{},coord{},label{},tile_for_label{};
     std::array<std::array<int,4>,2> target_value{};
     int shift_distance=0;
+    std::array<std::array<uint8_t,N>,2> mapped{};
+    std::array<std::array<std::array<uint8_t,N>,N>,2> mapped_md{};
+    std::array<std::array<uint8_t,6>,8> real_tiles{};
     Board positions(const Board& b,int s)const{
         Board p{};
         for(int i=0;i<N;++i){
@@ -45,6 +48,9 @@ public:
         if(loop){for(int m:loop==1?std::array<int,4>{0,2,1,3}:std::array<int,4>{2,0,3,1})advance(m);shift_distance+=4;}
         for(int i=0;i<N;++i){label[landmark[i]]=i;tile_for_label[i]=landmark[i];}
         for(int s=0;s<2;++s){
+            for(int i=0;i<N;++i){mapped[s][i]=s?transpose(coord[i]):coord[i];}
+            for(int tile=0;tile<N;++tile)for(int i=0;i<N;++i)mapped_md[s][tile][i]=md(s?transpose(label[tile]):label[tile],mapped[s][i]);
+            for(size_t g=0;g<4;++g)for(size_t j=0;j<6;++j){int x=pdb.groups[g][j];real_tiles[4*s+g][j]=tile_for_label[s?transpose(x):x];}
             auto ps=positions(target,s);int sum=0;
             for(size_t g=0;g<4;++g){target_value[s][g]=value(ps,g);sum+=target_value[s][g];}
             if(sum>shift_distance||(!loop&&sum!=shift_distance))throw std::logic_error("landmark distance mismatch");
@@ -62,6 +68,16 @@ public:
             int m=0;for(int x:pdb.groups[g]){int tile=tile_for_label[s?transpose(x):x];m+=md(current[tile],target_pos[tile]);}
             out[4*s+g]=std::max(0,std::abs(value(ps,g)-target_value[s][g])-m);
         }}return out;
+    }
+    // Precomputed transform; caller shares inverse positions and true-target MD.
+    std::array<int,8> residuals_fast(const Board& pos,const std::array<int,N>& true_md)const{
+        std::array<int,8> out{};
+        for(int s=0;s<2;++s)for(size_t g=0;g<4;++g){
+            U64 id=0;int d=0,m=0;
+            for(int tile:real_tiles[4*s+g]){int i=pos[tile];id=(id<<5)|mapped[s][i];d+=mapped_md[s][tile][i];m+=true_md[tile];}
+            out[4*s+g]=std::max(0,std::abs(pdb.lookup(g,id,d,mapped[s][pos[BLANK]])-target_value[s][g])-m);
+        }
+        return out;
     }
     // Target-specific Manhattan + LIS line conflict (not the landmark goal).
     int lc(const Board& b)const{

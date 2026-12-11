@@ -2,14 +2,15 @@
 const $=id=>document.getElementById(id),goal=Array.from({length:25},(_,i)=>i);
 let board=[...goal],original=[...goal],frames=[],step=0,timer=null,busy=false,profiles=[],cases=[],reference=null,inputName="직접 입력";
 let benchmarks=[],recommended=null,beamAvailable=false,modelChoices=[],selectedModel=null,comparisonSuite="deepcubea496";
-const beamStrategies=["beam","ranktie","rankglobal"],packedStrategies=["packed32","dense32","reclaim20","single20","warm2"];
+const beamStrategies=["beam","ranktie","rankglobal","rankv2"],packedStrategies=["packed32","dense32","reclaim20","single20","warm2"];
 const modelSource=r=>r.run?"https://github.com/Neogr1/24-Puzzle/actions/runs/"+r.run:"https://github.com/Neogr1/24-Puzzle/blob/main/benchmarks/"+r.source;
 // A model is an executable configuration, not a historical benchmark row.
 const configKey=r=>[r.profile,r.strategy,r.nodes].join("|");
 const suiteNames={deepcubea496:"DeepCubeA496 (496문제)",korf50:"Korf50 (50문제)",deepcubea100:"DeepCubeA100 (100문제)",own_uniform100:"OwnUniform100 (100문제, 최적해 미확인)"};
 const strategyInfo={
   warm2:["Warm2","현재 기본 추천. 첫 해를 찾은 뒤 짧은 해를 집중 탐색합니다."],
-  ranktie:["Rank-Tie Beam","학습 점수로 같은 하한의 후보를 선별하는 연구 후보입니다."],
+  rankv2:["Rank v2 Beam","11개 특징으로 후보 순위를 판단합니다. 기존 Rank-Tie보다 짧은 해를 찾고 메모리 사용량이 적은 대안입니다."],
+  ranktie:["Rank-Tie Beam","5개 특징을 사용하는 이전 학습 기반 비교 모델입니다."],
   beam:["Pure Beam","깊이마다 유망한 후보만 유지하는 가벼운 탐색입니다."],
   rankglobal:["Rank-Global Beam","학습 점수와 하한을 결합하는 비교 실험입니다."],
   single20:["Single20","탐색 기록을 한 번의 순회로 회수하는 A* 계열입니다."],
@@ -18,8 +19,8 @@ const strategyInfo={
   packed32:["Packed","압축된 탐색 기록을 사용하는 모델입니다."],
   grouped:["Grouped OPEN","같은 탐색 점수의 상태를 묶어 관리합니다."]
 };
-const modernOrder=["warm2","ranktie","beam","single20","reclaim20","dense32","packed32","rankglobal"];
-const groupLabel=m=>m.key===configKey(recommended||{})?"기본 추천":m.strategy==="ranktie"?"연구 후보":m.modern?"실험·비교용":"이전 비교용";
+const modernOrder=["warm2","rankv2","ranktie","beam","single20","reclaim20","dense32","packed32","rankglobal"];
+const groupLabel=m=>m.key===configKey(recommended||{})?"기본 추천":m.strategy==="rankv2"?"저메모리 후보":m.modern?"실험·비교용":"이전 비교용";
 const kindRank=m=>m.key===configKey(recommended||{})?-1:modernOrder.includes(m.strategy)?modernOrder.indexOf(m.strategy):100;
 function collectModels(rows){
   const groups=new Map();

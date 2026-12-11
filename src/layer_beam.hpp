@@ -28,7 +28,7 @@ class LayerBeam {
         std::reverse(p.begin(),p.end());return p;
     }
 public:
-    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>6||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
+    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>7||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
     bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower){
         if(!width||width>65536)throw std::invalid_argument("beam width");
@@ -38,8 +38,9 @@ public:
         if(start==goal()){best.clear();found=true;return true;}
         std::vector<Node> nodes,candidates;
         nodes.reserve(width*32+1);candidates.reserve(width*4);
-        const bool deferred=rank_mode==6;const unsigned chain_mode=deferred?5:rank_mode;
+        const bool deferred=rank_mode>=6;const unsigned chain_mode=deferred?5:rank_mode;
         std::vector<double> raw_scores;if(deferred)raw_scores.reserve(width*4);
+        std::vector<unsigned> lows,highs; if(rank_mode==7){lows.reserve(width*4);highs.reserve(width*4);}
         size_t size=1;while(size<width*8)size*=2;
         std::vector<uint32_t> slots(size,NONE);
         nodes.emplace_back(pack(start),NONE,unsigned(h(start)),unsigned(blank(start)),255);
@@ -91,9 +92,27 @@ public:
                     if(deferred){if(raw_scores.size()!=candidates.size())throw std::logic_error("deferred scores");
                         // Lower-h nodes are retained unconditionally, higher-h nodes discarded.
                         // Only a partially retained cutoff group needs the expensive graph score.
-                        if(sum>width)for(size_t j=0;j<candidates.size();++j){auto& n=candidates[j];if(n.h()!=cutoff)continue;
-                            const unsigned rank=rank_v2_quantize(chain_local(unpack(n.key),int(n.z()),raw_scores[j],5));
-                            n.meta=(n.meta&((1u<<17)-1))|(rank<<17);++stats.rank_evaluations;
+                        if(sum>width){
+                            unsigned low_cut=0,high_cut=32767;
+                            if(rank_mode==7){
+                                lows.clear();highs.clear();
+                                for(size_t j=0;j<candidates.size();++j)if(candidates[j].h()==cutoff){
+                                    auto [lo,hi]=chain_rank_interval(raw_scores[j]);lows.push_back(lo);highs.push_back(hi);
+                                }
+                                const size_t k=width-(sum-counts[cutoff]);
+                                if(!k||k>=lows.size())throw std::logic_error("interval cutoff");
+                                std::nth_element(lows.begin(),lows.begin()+k-1,lows.end());
+                                std::nth_element(highs.begin(),highs.begin()+k-1,highs.end());
+                                low_cut=lows[k-1];high_cut=highs[k-1];
+                            }
+                            for(size_t j=0;j<candidates.size();++j){auto& n=candidates[j];if(n.h()!=cutoff)continue;
+                                unsigned rank;
+                                const auto [lo,hi]=rank_mode==7?chain_rank_interval(raw_scores[j]):std::pair<unsigned,unsigned>{0,32767};
+                                if(rank_mode==7&&hi<low_cut)rank=0;
+                                else if(rank_mode==7&&lo>high_cut)rank=32767;
+                                else {rank=rank_v2_quantize(chain_local(unpack(n.key),int(n.z()),raw_scores[j],5));++stats.rank_evaluations;}
+                                n.meta=(n.meta&((1u<<17)-1))|(rank<<17);
+                            }
                         }
                     }
                 }

@@ -1,5 +1,7 @@
 #pragma once
 #include "incremental.hpp"
+#include "beam_expanded_tt.hpp"
+#include <optional>
 #include <chrono>
 #include <limits>
 #include <numeric>
@@ -8,6 +10,8 @@ namespace p24 {
 struct BeamStats {
     uint64_t expanded=0,legal=0,inverse=0,duplicate=0,bound=0,enqueued=0,dropped=0,passes=0,layers=0,improvements=0;
     size_t peak_records=0;
+    uint64_t tt_hits=0,tt_stores=0,tt_replacements=0;
+    size_t tt_bytes=0;
 };
 class LayerBeam {
     struct Node{Key key;uint32_t parent;uint16_t h;uint8_t z,move;};
@@ -16,6 +20,7 @@ class LayerBeam {
     const Heuristic& h;
     IncrementalHeuristic inc;
     BeamStats& stats;
+    std::optional<BeamExpandedTT<Key,Hash>> tt;
     using Clock=std::chrono::steady_clock;
     static uint64_t mix(uint64_t x){x^=x>>30;x*=0xbf58476d1ce4e5b9ULL;x^=x>>27;x*=0x94d049bb133111ebULL;return x^(x>>31);}
     static std::string path(const std::vector<Node>& nodes,uint32_t id){
@@ -23,11 +28,12 @@ class LayerBeam {
         std::reverse(p.begin(),p.end());return p;
     }
 public:
-    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s):start(b),h(heuristic),inc(h),stats(s){}
+    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned tt_bits=0):start(b),h(heuristic),inc(h),stats(s){if(tt_bits){tt.emplace(tt_bits);stats.tt_bytes=tt->bytes();}}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
     bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower){
         if(!width||width>65536)throw std::invalid_argument("beam width");
         ++stats.passes;
+        if(tt)tt->begin_pass();
         int upper=found?int(best.size()):std::numeric_limits<int>::max();
         if(upper==lower)return false;
         if(start==goal()){best.clear();found=true;return true;}
@@ -46,10 +52,12 @@ public:
                 if((stats.expanded&127)==0&&Clock::now()>=deadline)return improved;
                 auto r=nodes[i];if(depth+int(r.h)>=upper)continue;
                 Board b=unpack(r.key);inc.reset(b);++stats.expanded;
+                if(tt){++stats.tt_stores;stats.tt_replacements+=tt->remember(r.key,unsigned(depth));}
                 for(int m=0;m<4;++m){
                     int q=neighbor(r.z,m);if(q<0)continue;++stats.legal;
                     if(r.move!=255&&m==(r.move^1)){++stats.inverse;continue;}
                     int tile=b[q];Key k=moved_key(r.key,r.z,q,tile);
+                    if(tt&&tt->contains(k,unsigned(depth+1))){++stats.duplicate;++stats.tt_hits;continue;}
                     size_t slot=Hash{}(k)&(size-1);
                     while(slots[slot]!=NONE&&candidates[slots[slot]].key!=k)slot=(slot+1)&(size-1);
                     if(slots[slot]!=NONE){++stats.duplicate;continue;}

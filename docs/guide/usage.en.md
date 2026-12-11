@@ -99,3 +99,9 @@ Open **모델 변경 (Change model)** in the solver panel. Each row represents a
 Board input is collapsible; choose 30/80/160 scramble moves. During playback use the speed selector, step buttons, or Left/Right outside form controls. The complete solution copy format is unchanged.
 
 Rank v2 is selectable as a lower-memory candidate after the full public496 evaluation; Warm2 remains the default. [Paired results](../../benchmarks/beam_rank_v2_full_5s_summary.csv). No external hosted service is provisioned; use the existing local Docker/LAN setup.
+
+## Resident PDB cache
+
+The first web solve using a PDB starts one native resident process. Only decoded immutable PDB distance tables and indexes are retained; search nodes, OPEN/CLOSED, incumbent and per-request options are fresh. Compatible Component Zero A*/Beam models share one cache. Solving with a different PDB profile replaces it; Linear Conflict solves run separately and do not extend the cache lifetime. The default idle lifetime is 600 seconds from the last PDB solve, refreshed after every PDB solve. The timer cannot expire during that solve. The UI shows remaining idle time and a manual release button. Generation, failures/timeouts, and shutdown clean up the process; disk PDB files remain intact. Linux/glibc malloc_trim releases available unused allocations after requests, but actual RSS varies.
+
+Set `PDB_CACHE_SECONDS=1800` in the Compose project .env for 30 minutes, or 0 to disable (maximum 86400). Apply with `docker compose up -d`. Native server launch supports `--pdb-cache-seconds 600`. Search budget is unchanged; only repeated PDB loading is avoided.

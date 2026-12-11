@@ -153,7 +153,7 @@ public:
         if constexpr(PackedRecords){if(cap>PackedIndex::max_cap||(WideRecords&&packed_index!=2)||tracker||dual_lazy_window>=0||!compact||!fast_state||!bucket_lower||!grouped_open||fingerprint_index)throw std::invalid_argument("packed records require standard compact grouped forward workspace");}
         if(bound_cache&&((!window&&!look_depth)||!compact||!fast_state||!bucket_lower||!grouped_open||tracker||reverse||tail||lazy_window>=0||ranking_stride))throw std::invalid_argument("invalid restart-bound workspace");
         if(look_depth&&(!bound_cache||window||(look_depth!=2&&look_depth!=4)))throw std::invalid_argument("invalid threshold lookahead workspace");
-        if(rank_model&&(!PackedRecords||!rank_stride||rank_model>2||h.line_fusion||h.pdbs.size()!=1||!h.pdbs[0].packed_mode))throw std::invalid_argument("hard ranking requires packed regular 6666 workspace");
+        if(rank_model&&(!PackedRecords||!rank_stride||rank_model>3||h.line_fusion||h.pdbs.size()!=1||!h.pdbs[0].packed_mode))throw std::invalid_argument("hard ranking requires packed regular 6666 workspace");
         if(rank_stride&&(!grouped_open||!bucket_lower||!compact||!fast_state||tracker||reverse_frontier||perimeter||lazy_window>=0||h.pdbs.size()!=1||!h.symmetry||!h.pdbs[0].zero_mode||h.dual_mixed||h.dynamic_partitions||h.pdbs[0].groups!=partition("6666")))throw std::invalid_argument("invalid residual ranking workspace");
         if(dual_lazy_window>=0&&(!compact||!bucket_lower||!grouped_open||!fast_state||tracker||h.dual_mixed||h.dual_partitions.size()!=1))throw std::invalid_argument("invalid lazy dual workspace configuration");
         if(dual_lazy_window>=0)dual_checked.reserve(std::min<size_t>(cap,1000000));
@@ -317,15 +317,19 @@ public:
             if(lower(upper)>=upper && result.found)return Stop::exhausted;
             clean_weighted();
             if(open_empty())return Stop::exhausted;
-            // Evaluate at most four live records, every stride-th candidate,
-            // after first solution. Swap only inside the same (g,h) bucket.
+            // A bounded order-only sample after the first incumbent.
+            // Model 3 crosses (g,h) buckets: base weighted priority plus
+            // weighted learned residual. Proof bounds/pruning remain exact.
             if(rank_stride&&result.found&&++rank_ticks%rank_stride==0){
                 ++result.rank_attempts;
-                bool changed=grouped.prefer(4,[&](uint32_t candidate){
+                auto residual=[&](uint32_t candidate,unsigned model){
                     const auto& a=records[candidate];
                     if(!live(candidate)||uint64_t(a.g())+a.h()>=uint64_t(upper))return std::numeric_limits<double>::infinity();
-                    ++result.rank_evaluated;return residual_order_score(heuristic.pdbs[0],unpack(a.key()),a.h(),rank_model);
-                });
+                    ++result.rank_evaluated;return residual_order_score(heuristic.pdbs[0],unpack(a.key()),a.h(),model);
+                };
+                bool changed=rank_model==3?grouped.prefer_across(8,[&](uint32_t candidate,double priority){
+                    return priority+weight*residual(candidate,2);
+                }):grouped.prefer(4,[&](uint32_t candidate){return residual(candidate,rank_model);});
                 result.rank_changed+=changed;
             }
             uint32_t id=open_top();

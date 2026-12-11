@@ -14,9 +14,9 @@
 - 5초 연구 최고 기준: Warm2 32M, DeepCubeA496 exact360/496(72.58%), mean extra0.673387, mean error0.704371%, worst8, mean4.527656s, RSS829.648MiB. [동일 예산 비교](benchmarks/warm2_full_5s_summary.csv).
 - 연구 보고: 매회 최신 최고와 신규 후보의 동일 코퍼스/예산 비교, 평균/최악 오차, exact, 시간, RSS, 분기율, W/T/L, 목표 격차를 기록. 실행 Job은 한국 시간 종료 예상 시각을 구분해 보고하고, 미측정 후보는 추정 성능을 사실로 제시하지 않는다. 미세 최적화보다 큰 개선 가능성이 있는 탐색 구조/휴리스틱을 우선한다.
 
-- 웹 추천: Grouped OPEN 6666 Zero-Aware Direct+Lazy, 500만 레코드, 10초, 웹 카탈로그 Korf50 평균 1.9102%, P95 4.3478%, exact16/50. 별도 동일 모델 재측정 1.8353%는 카탈로그 미반영. 웹 API 최대800만 레코드이며 32M 연구 프리셋 미지원.
+- 웹 기본 선택: Warm2 32M/5초, 이전 Grouped 5M 및 최신 Packed/Dense/Reclaim/Single20/Beam 계열 선택 가능. 코퍼스/5·10·30초 분리, 최신 CSV 및 코퍼스 Docker 포함. API/옵션 단위 테스트 및 CMake/CTest 통과, Docker HTTP 통합 검증 진행 중.
 - 30초 공개 코퍼스 관측 최고: Warm2 exact440/496(88.71%), extra0.237903, worst4, mean22.355s, RSS1378.973MiB; Korf50 회귀로 30초 연구 추천 미변경. [집계](benchmarks/warm2_full_stall_30s_summary.csv).
-- 문서/배포 동기화 과제: README 한·영문 최신화, 연구/웹 프리셋 분리. Warm2 웹 지원은 API/UI/카탈로그/이미지 통합 검증 후 별도 도입. Docker Compose LAN 및 볼륨 유지.
+- 배포 동기화: README/실행 가이드, 카탈로그/API/UI/Docker 갱신. LAN 및 PDB Named Volume 유지. ID/prefix 연구 브랜치 미병합.
 - 30초 연구 추천: Grouped OPEN 6666 Dense32M+Reclaim20, DeepCubeA496 exact436/496(87.90%), certified186, mean extra0.258065, worst6, mean22.667s, peak RSS1375.387MiB. 동일 paired packed32M exact430, extra0.302419, restarts252→107, OPEN/exp1.58545→1.54758, W/T/L10/486/0. 1938회 전체 replay/branch accounting 통과. [집계](benchmarks/reclaim_full_30s_summary.csv). 이전 [packed32M 결과](benchmarks/packed32_full_30s_summary.csv), 실행 기본값 및 단시간 추천 보존. Strict 30s 초과310/496, 최대98.499ms, +250ms 초과0. 품질 목표 미달.
 - 신규 30초 실험 기준: Dense32M+Single20. 반복 전체 paired 평가에서 DeepCubeA496 exact436/496, mean extra0.258065, certified184, mean22.76453s, max RSS1377.848MiB, paired two-pass exact434, extra.266129, 회수428.284→327.003s. 독립 seed80에서 용량 확대와 해 길이 전부 동률. 기존 최고 기록 및 실행 기본값 보존. [집계](benchmarks/wide_full_fresh_30s_summary.csv).
 - 12+12/8+8+8 및 7665 base는 전체 품질 또는 자원 대비 이득 부족으로 미채택. 기존 7타일 파일 보존.
@@ -66,7 +66,8 @@
 | Layer Beam / Warm2 seed hybrid | 450회 완료: Korf50 extra2.00/2.40/2.48, Beam 처리량 +50.1%, RSS -21.0% | 해 품질 미채택, [집계](benchmarks/layer_beam_5s_summary.csv) |
 | Beam Expanded TT / Wide | 600회 완료: Korf50 extra2.04/2.40/2.40/2.48, TT 처리량 -23.23%, 중복 제거율 약1% | 미채택, [집계](benchmarks/beam_expanded_tt_5s_summary.csv) |
 | Beam learned selection | 600회 완료, Korf50 extra Warm2/Pure/RankTie/RankGlobal 2.04/2.36/1.88/1.88, 최대6/8/4/4, Own100 길이103.54/103.90/103.34/103.42 | RankTie 동결 후 공개496 및 독립 seed 검증 우선. RankGlobal higher-h 유지0, 전역 순위 효과 미검증. [집계](benchmarks/beam_learned_selection_5s_summary.csv) |
-| Weighted ID cutoff | 사용자 과거 설정24개, 96회 로컬 비교: tuned12/24, fixed2/24, MD/ID1 각0/24; 증분 ID 검증173046 edges 통과 | [고정/적응 gate 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/48785495803), [연구 문서](docs/research/inversion-gate.md); 품질 검증 대기, 원본은 공개 저장소 미업로드 |
+| Weighted ID cutoff | 600회 완료: Korf50 extra Warm2/RankTie/Fixed/Adaptive 2.08/1.88/1.88/1.88, Own100 103.48/103.34/103.32/103.40 | RankTie 대비 유의미 개선 없음, [연구 기록](docs/research/inversion-gate.md) |
+| Online adaptive prefix search | 사용자 역사 보드 62회, 0.5 CPU초 root5/31, prefix3/31; 재시작 비용 문제. 지속 frontier, X/CUT/목표 동적 제어 구현 | [600회 비교](https://github.com/Neogr1/24-Puzzle/actions/runs/48788311694), [연구 문서](docs/research/adaptive-prefix-beam.md); 검증 대기 |
 | 전역 학습 노드 순위 및 신규 추상화 | 큰 개선 후보 | 기존 저효율 모델 재튜닝보다 신규 방법 우선 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

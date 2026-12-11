@@ -1,8 +1,8 @@
 name: Modern web model integration
 on:
   push:
-    branches: [main]
-    paths: ['.github/workflows/web-modern-smoke.yml','web/**','src/beam_main.cpp','Dockerfile','CMakeLists.txt']
+    branches: [main, 'perf/resident-pdb']
+    paths: ['.github/workflows/web-modern-smoke.yml','web/**','src/beam_main.cpp','src/beam_command.hpp','src/resident_pdb.hpp','src/main.cpp','Dockerfile','CMakeLists.txt']
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,11 +23,11 @@ jobs:
       - run: |
           set -euo pipefail
           docker build -t puzzle24-web-test .
-          docker run -d --name p24-web-smoke -p 127.0.0.1:8080:8080 -v "$PWD/db/6666:/app/db/6666:ro" puzzle24-web-test
+          docker run -d -e PDB_CACHE_SECONDS=3 --name p24-web-smoke -p 127.0.0.1:8080:8080 -v "$PWD/db/6666:/app/db/6666:ro" puzzle24-web-test
           trap 'docker logs p24-web-smoke; docker rm -f p24-web-smoke' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/api/config > /tmp/config.json && break; sleep 1; done
           python3 - <<'PY'
-          import json,urllib.request
+          import json,urllib.request,time
           base="http://127.0.0.1:8080"
           def get(path):
               with urllib.request.urlopen(base+path,timeout=30) as r:return json.load(r)
@@ -38,14 +38,36 @@ jobs:
           assert len(get("/api/cases/deepcubea496"))==496 and len(get("/api/cases/own_uniform100"))==100
           assert get("/api/cases/own_uniform100")[0]["optimal"] is None
           board=get("/api/cases/korf50")[0]["board"]
-          for mode in ("packed32","dense32","reclaim20","single20","warm2","beam","ranktie","rankglobal","rankv2"):
-              data=dict(board=board,profile="component",strategy=mode,seconds=5,nodes=0 if mode in ("beam","ranktie","rankglobal","rankv2") else 32000000)
+          def solve(data):
               req=urllib.request.Request(base+"/api/solve",data=json.dumps(data).encode(),headers={"Content-Type":"application/json"})
-              with urllib.request.urlopen(req,timeout=240) as r:result=json.load(r)
+              with urllib.request.urlopen(req,timeout=240) as r:return json.load(r)
+          for i,mode in enumerate(("packed32","dense32","reclaim20","single20","warm2","beam","ranktie","rankglobal","rankv2")):
+              data=dict(board=board,profile="component",strategy=mode,seconds=5,nodes=0 if mode in ("beam","ranktie","rankglobal","rankv2") else 32000000)
+              result=solve(data)
+              assert result["pdb_cache_hit"]==(i>0),result
+              assert result["progress"]["groups_done"]==result["progress"]["groups_total"]
+              assert result["progress"]["pdb_cache"]["profile"]=="component"
               assert result["found"] and result["strategy"]==mode and len(result["path"])==result["length"],result
               b=board[:];z=b.index(24)
               for m in result["path"]:
                   q=z+{"L":-1,"R":1,"U":-5,"D":5}[m];assert 0<=q<25 and (m not in "LR" or z//5==q//5);b[q],b[z]=b[z],b[q];z=q
               assert b==list(range(25))
-              print(mode,result["length"],result["seconds"],flush=True)
+              print(mode,result["length"],"search",result["seconds"],"wall",result["wall_seconds"],"loading",result["progress"]["timings"].get("loading"),"cache_hit",result["pdb_cache_hit"],flush=True)
+          assert get("/api/status")["pdb_cache"]["state"]=="idle"
+          time.sleep(3.5)
+          assert get("/api/status")["pdb_cache"]["state"]=="empty"
+          b=list(range(25));b[23],b[24]=b[24],b[23]
+          data=dict(board=b,profile="component",strategy="rankv2",seconds=1,nodes=0)
+          assert not solve(data)["pdb_cache_hit"]
+          assert solve(data)["pdb_cache_hit"]
+          req=urllib.request.Request(base+"/api/cache/release",data=b"{}",headers={"Content-Type":"application/json"})
+          with urllib.request.urlopen(req,timeout=30) as r:assert json.load(r)["pdb_cache"]["state"]=="empty"
+          assert not solve(data)["pdb_cache_hit"]
+          # Switch PDB representations; neither is incorrectly reused.
+          data.update(profile="six",strategy="adaptive",nodes=1000)
+          assert not solve(data)["pdb_cache_hit"]
+          assert solve(data)["pdb_cache_hit"]
+          data.update(profile="component",strategy="rankv2",nodes=0)
+          assert not solve(data)["pdb_cache_hit"]
+          print("PASS: shared PDB cache, idle expiry, manual release, profile switching",flush=True)
           PY

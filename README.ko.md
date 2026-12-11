@@ -12,7 +12,7 @@ cd 24-Puzzle
 docker compose up --build
 ```
 
-[http://localhost:8080](http://localhost:8080)에 접속합니다. Docker가 솔버와 작은 PDB를 준비하며, UI에서 기존 카탈로그의 실측 추천 프리셋을 선택하고 누락된 PDB를 생성할 수 있습니다. 추천 PDB가 준비되지 않았으면 빠른 시작을 사용하세요. 대형 PDB 생성에는 Docker 메모리 8GB 이상을 권장합니다. 데이터 보존을 위해 `docker compose down -v`는 피하세요. 네이티브 실행 및 LAN 접속은 [실행 가이드](docs/guide/usage.ko.md)를 참고하세요.
+[http://localhost:8080](http://localhost:8080)에 접속합니다. Docker가 솔버와 작은 PDB를 준비하며, UI에서 검증된 Warm2 기본 프리셋을 선택하고 누락된 PDB를 생성할 수 있습니다. 추천 PDB가 준비되지 않았으면 빠른 시작을 사용하세요. 대형 PDB 생성에는 Docker 메모리 8GB 이상을 권장합니다. 데이터 보존을 위해 `docker compose down -v`는 피하세요. 네이티브 실행 및 LAN 접속은 [실행 가이드](docs/guide/usage.ko.md)를 참고하세요.
 
 ## 네이티브 빌드
 
@@ -32,7 +32,7 @@ echo '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 24 23' | ./buil
 
 ## 현재 모델 (2026-12-11)
 
-웹 앱은 공개496에서 검증한 **Warm2 32M / 5초**를 기본 선택합니다. Packed32, Dense32, Reclaim20, Single20, Warm2, Pure Beam, Rank-Tie, Rank-Global을 선택·실행할 수 있으며 기존 모델도 유지합니다. Rank-Tie는 잠정 연구 후보입니다. 6666 Zero-Aware PDB를 준비하거나 빠른 시작을 선택합니다. 벤치마크는 코퍼스 및 5/10/30초 제한별로 구분합니다. Docker 재빌드 시 기존 PDB 볼륨은 유지합니다.
+웹 앱은 공개496에서 검증한 **Warm2 32M / 5초**를 기본 선택합니다. Packed32, Dense32, Reclaim20, Single20, Warm2, Pure Beam, Rank-Tie, Rank-Global을 선택·실행할 수 있으며 기존 모델도 유지합니다. Rank-Tie는 잠정 연구 후보입니다. 6666 Zero-Aware PDB를 준비하거나 빠른 시작을 선택합니다. 모델 선택 창에서 중복 설정을 묶고 코퍼스 및 5/10/30초 제한별로 비교하며 미측정 지표를 구분합니다. 별도 모델 벤치마크 영역은 없습니다. Docker 재빌드 시 기존 PDB 볼륨은 유지합니다.
 
 | 구성 | 코퍼스 / 제한 | 최적 길이 일치 | 평균 초과 | 최대 초과 | 평균 탐색 | 최대 RSS |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |

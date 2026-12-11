@@ -45,7 +45,7 @@ struct Result{std::string path;bool found=false;double seconds=0;uint64_t meetin
 void run_case(const Case& c,const Heuristic& h,bool landmark){
     auto begin=Clock::now();auto end=begin+std::chrono::seconds(5);
     TargetLandmarkPdb target(h.pdbs.at(0),c.b);IncrementalHeuristic evaluator(h);
-    constexpr size_t cap=2000000; // per direction, immutable records
+    constexpr size_t cap=4000000; // per direction, immutable records
     Side f,b;
     for(auto* s:{&f,&b}){s->nodes.reserve(100000);s->index.reserve(100000);s->open.reweight(2.2);}
     auto reverse_h=[&](const Board& x){return landmark?target(x):target.lc(x);};

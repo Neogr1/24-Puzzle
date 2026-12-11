@@ -32,11 +32,11 @@ echo '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 24 23' | ./buil
 
 ## Current models (2026-12-11)
 
-The web app and research CLI have different preset policies. The web app still selects the historical Grouped OPEN 5M / 10 s preset from its bundled catalog. Warm2 32M is the current verified **5 s research reference**, not a web preset. Rank-Tie Beam is a provisional candidate with better paired development results; it has not yet been evaluated on the full public reference corpus.
+The web app now defaults to **Warm2 32M / 5 s**, the verified public496 research reference. Packed32, Dense32, Reclaim20, Single20, Warm2, Pure Beam, Rank-Tie and Rank-Global are selectable; historical presets remain available. Rank-Tie is a provisional candidate, not the full-corpus champion. Prepare the 6666 zero-aware PDB or use Quick Start. Benchmark filters separate corpus and 5/10/30 s budgets. Docker rebuild required; retain the named PDB volume.
 
 | Configuration | Corpus / budget | Exact length | Mean extra | Worst extra | Mean search | Peak RSS |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Web Grouped 5M | Korf50 / 10 s | 16/50 | 1.96 | 6 | 9.864 s | — |
+| Historical Grouped 5M | Korf50 / 10 s | 16/50 | 1.96 | 6 | 9.864 s | — |
 | Warm2 32M | DeepCubeA496 / 5 s | 360/496 (72.58%) | 0.6734 | 8 | 4.528 s | 830 MiB |
 | Dense32M + Reclaim20 (30 s research recommendation) | DeepCubeA496 / 30 s | 436/496 (87.90%) | 0.2581 | 6 | 22.667 s | 1375 MiB |
 | Warm2 32M (30 s experimental result) | DeepCubeA496 / 30 s | 440/496 (88.71%) | 0.2379 | 4 | 22.355 s | 1379 MiB |

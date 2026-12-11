@@ -67,4 +67,4 @@ Incremental evaluation updates only affected rows, columns, and PDB groups. Use 
 | `--post-weight 1.4 --post-weight-until 2` | Warm2: fixed post-incumbent weight until two seconds from search start, then adaptive |
 | `--branch-stats` | Record completed forward expansions and mutually exclusive branching counters |
 
-These flags have compatibility constraints; use the exact [5 s reference command](../../README.md#current-models-2026-12-11). The current web API does not expose them. Learned Beam is an experimental ordering-only driver, not a CLI/web production mode. See [beam research](../research/layer-beam.md), [search experiments](../experiments/search.en.md), and [current roadmap](../../ROADMAP.md).
+These flags have compatibility constraints; use the exact [5 s reference command](../../README.md#current-models-2026-12-11). The web API exposes these flags through validated packed presets. Learned Beam remains an ordering-only candidate available through `puzzle24_beam` and the web experimental presets. See [beam research](../research/layer-beam.md), [search experiments](../experiments/search.en.md), and [current roadmap](../../ROADMAP.md).

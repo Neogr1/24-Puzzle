@@ -18,3 +18,10 @@
 .path-move.done{background:var(--tile);color:var(--muted)}.path-move.current{background:var(--accent);color:var(--on-accent)}
 @media(min-width:1280px){.layout{grid-template-columns:minmax(400px,.85fr) minmax(0,1.15fr);gap:22px}.panel{padding:26px}.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:480px){.path-group{padding:4px;gap:2px}.path-move{font-size:17px;padding:5px;min-width:25px}.solution-path{gap:7px}}
+
+/* Copy the complete validated path, including on plain-HTTP LAN clients. */
+.path-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#copy-path{padding:5px 10px;font-size:12px}
+.copy-status{margin:6px 0 0}.copy-status:empty{display:none}
+.copy-manual{width:100%;margin-top:8px;font:13px/1.45 ui-monospace,monospace}
+.copy-buffer{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;padding:0;border:0;pointer-events:none}

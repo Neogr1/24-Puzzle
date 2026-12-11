@@ -12,7 +12,7 @@ cd 24-Puzzle
 docker compose up --build
 ```
 
-Open [http://localhost:8080](http://localhost:8080). Docker builds the solver and prepares a smaller PDB; the UI recommends the best recorded model and can generate missing PDBs. Use Quick Start if the recommended PDB is not ready. Allocate at least 8 GB to Docker for large PDB generation. The named volume retains generated data; do not run `docker compose down -v` if you want to keep it. Native execution, LAN access and troubleshooting: [usage guide](docs/guide/usage.en.md).
+Open [http://localhost:8080](http://localhost:8080). Docker builds the solver and prepares a smaller PDB; the UI recommends the best eligible historical catalog preset and can generate missing PDBs. Use Quick Start if the recommended PDB is not ready. Allocate at least 8 GB to Docker for large PDB generation. The named volume retains generated data; do not run `docker compose down -v` if you want to keep it. Native execution, LAN access and troubleshooting: [usage guide](docs/guide/usage.en.md).
 
 ## Native build
 
@@ -30,24 +30,30 @@ CLI board uses tiles 0–23 and blank 24; moves are blank directions.
 echo '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 24 23' | ./build/puzzle24 solve --seconds 1
 ```
 
-## Current recommended model
+## Current models (2026-12-11)
 
-Grouped OPEN with single 6666 zero-aware PDB, transpose symmetry, compact portfolio, fast state/lines, lower buckets and lazy direct lookup. [Download existing PDB groups](https://github.com/Neogr1/24-Puzzle/actions/runs/47648344624) or generate locally using the [guide](docs/guide/usage.en.md).
+The web app and research CLI have different preset policies. The web app still selects the historical Grouped OPEN 5M / 10 s preset from its bundled catalog. Warm2 32M is the current verified **5 s research reference**, not a web preset. Rank-Tie Beam is a provisional candidate with better paired development results; it has not yet been evaluated on the full public reference corpus.
+
+| Configuration | Corpus / budget | Exact length | Mean extra | Worst extra | Mean search | Peak RSS |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Web Grouped 5M | Korf50 / 10 s | 16/50 | 1.96 | 6 | 9.864 s | — |
+| Warm2 32M | DeepCubeA496 / 5 s | 360/496 (72.58%) | 0.6734 | 8 | 4.528 s | 830 MiB |
+| Dense32M + Reclaim20 (30 s research recommendation) | DeepCubeA496 / 30 s | 436/496 (87.90%) | 0.2581 | 6 | 22.667 s | 1375 MiB |
+| Warm2 32M (30 s experimental result) | DeepCubeA496 / 30 s | 440/496 (88.71%) | 0.2379 | 4 | 22.355 s | 1379 MiB |
+
+All rows solved all boards. The 30 s Warm2 result is better on the public reference but was not promoted because of its Korf50 regression. Do not compare different corpora or budgets as paired tests. [Web catalog result](benchmarks/grouped_open_summary.csv) · [5 s paired result](benchmarks/warm2_full_5s_summary.csv) · [30 s recommendation](benchmarks/reclaim_full_30s_summary.csv) · [30 s Warm2 experiment](benchmarks/warm2_full_stall_30s_summary.csv).
+
+For the current 5 s research reference, prepare the [6666 zero-aware PDB](https://github.com/Neogr1/24-Puzzle/actions/runs/47648344624), then run:
 
 ```sh
-./build/puzzle24 bench --pdb 6666 --seconds 10 --nodes 5000000 --adaptive --compact --portfolio --packed-pdb --zero-aware --zero-direct --lazy-partitions --fast-state --bucket-lower --fast-lines --grouped-open --corpus benchmarks/korf50.txt --count 50
+./build/puzzle24 bench --pdb 6666 --seconds 5 --nodes 32000000 --adaptive --compact --portfolio --packed-pdb --zero-aware --component-zero --lazy-partitions --fast-state --bucket-lower --fast-lines --grouped-open --post-weight 1.4 --post-weight-until 2 --reserve-records --packed-records --packed-index 2 --packed-reclaim-percent 20 --packed-reclaim-single-pass --branch-stats --corpus benchmarks/deepcubea496.txt --count 496
 ```
 
-| Measured corpus | Solved | Exact length | Mean error / extra moves | Mean search |
-| --- | ---: | ---: | ---: | ---: |
-| Korf50 latest paired baseline (10 s) | 50/50 | 18/50 | 1.8353% (P95 4.3478%) | 9.859 s |
-| DeepCubeA496 frozen baseline (10 s) | 496/496 | 345/496 | +0.754 moves | 8.762 s |
-
-[Latest paired baseline](benchmarks/root_live_summary.csv) · [Frozen baseline](benchmarks/quality_v2_baseline.csv). Same recommended configuration; Korf50 is a fresh measurement, not a new algorithm. These are different runs and corpora, not a controlled head-to-head comparison. Target: ≥99% exact lengths, ≤0.02 mean extra moves, ≤2 maximum extra, ≤5 s mean, 100% solved. See [protocol](benchmarks/PROTOCOL_V2.md).
+See [usage](docs/guide/usage.en.md) for PDB preparation and web limitations. Target: ≥99% exact lengths, ≤0.02 mean extra moves, ≤2 maximum extra, ≤5 s mean, 100% solved. [Evaluation protocol](benchmarks/PROTOCOL_V2.md). The target is not yet met.
 
 ## Benchmark environment
 
-Frozen baseline: GitHub-hosted Ubuntu Linux x86_64, 4 visible vCPU, solver pinned to one logical CPU, GCC 15.2.0, C++20 Release -O3, no GPU. Six AMD EPYC/Intel Xeon CPU models across 20 shards. Five million forward records, 967.18 MiB measured maximum process RSS on DeepCubeA496. Search time excludes PDB loading/startup. Exact OS image, CPU frequency and allocated RAM were not recorded. For reproducibility see [full environment record](docs/experiments/environment.en.md), [capture script](tools/capture_benchmark_env.sh) and [evaluation protocol](benchmarks/PROTOCOL_V2.md).
+Historical Quality-v2 frozen baseline: GitHub-hosted Ubuntu Linux x86_64, 4 visible vCPU, solver pinned to one logical CPU, GCC 15.2.0, C++20 Release -O3, no GPU. Six AMD EPYC/Intel Xeon CPU models across 20 shards. Five million forward records, 967.18 MiB measured maximum process RSS on DeepCubeA496. Search time excludes PDB loading/startup. Exact OS image, CPU frequency and allocated RAM were not recorded. For reproducibility see [full environment record](docs/experiments/environment.en.md), [capture script](tools/capture_benchmark_env.sh) and [evaluation protocol](benchmarks/PROTOCOL_V2.md).
 
 ## Documentation
 

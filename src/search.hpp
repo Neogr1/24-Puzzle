@@ -270,12 +270,12 @@ template<bool PackedRecords=false,bool WideRecords=false> inline Result solve_im
  r.seconds=std::chrono::duration<double>(Clock::now()-t).count();return r;
 }
 inline Result solve(const Board& b,const Heuristic& h,const Options& o){
- if(o.residual_rank_model&&(!o.packed_records||!o.residual_rank_stride||o.residual_rank_model>2||o.grouped_potential_mode||!o.portfolio))throw std::invalid_argument("hard rank model requires packed portfolio and rank stride");
+ if(o.residual_rank_model&&(!o.packed_records||!o.residual_rank_stride||o.residual_rank_model>3||o.grouped_potential_mode||!o.portfolio))throw std::invalid_argument("hard rank model requires packed portfolio and rank stride");
  if(o.grouped_potential_mode&&(!o.packed_records||o.grouped_potential_mode>2||o.potential_mode||o.packed_reclaim_percent||!o.portfolio))throw std::invalid_argument("grouped potential requires packed portfolio without reclaim");
  if(o.retired_g_bits&&(!o.packed_records||!o.packed_reclaim_percent||o.residual_rank_stride||(o.retired_g_bits!=20&&o.retired_g_bits!=22)))throw std::invalid_argument("retired cache requires plain packed ranked reclaim and 20 or 22 bits");
  if(!valid_warm_stall(o.post_weight_stall,o.post_weight_until,o.post_weight))throw std::invalid_argument("stall window requires positive fixed weight and cutoff greater than stall");
  if(!valid_post_window(o.post_weight,o.post_weight_until,o.seconds))throw std::invalid_argument("post weight window must be positive, below total budget and paired with post weight");
- if(!valid_post_weight(o.post_weight)||(o.post_weight>0&&(!o.packed_records||!o.portfolio||!o.packed_reclaim_single_pass||!o.packed_reclaim_percent||o.grouped_potential_mode||o.reclaim_reweight||o.residual_rank_stride||o.retired_g_bits)))throw std::invalid_argument("post weight requires plain packed single-pass portfolio, weight 1..4");
+ if(!valid_post_weight(o.post_weight)||(o.post_weight>0&&(!o.packed_records||!o.portfolio||!o.packed_reclaim_single_pass||!o.packed_reclaim_percent||o.grouped_potential_mode||o.reclaim_reweight||(o.residual_rank_stride&&o.residual_rank_model!=3)||o.retired_g_bits)))throw std::invalid_argument("post weight requires plain packed single-pass portfolio, weight 1..4");
  if(o.wide_records&&(!o.packed_records||o.packed_index!=2||!o.packed_reclaim_single_pass||!o.packed_reclaim_percent||o.retired_g_bits||o.residual_rank_stride||o.grouped_potential_mode||o.reclaim_reweight))throw std::invalid_argument("wide records require plain dense single-pass ranked reclaim");
  if(o.reclaim_reweight&&(!o.portfolio||!o.packed_records||!o.packed_reclaim_percent||!o.packed_reclaim_single_pass||o.retired_g_bits||o.residual_rank_stride))throw std::invalid_argument("reclaim reweight requires plain single-pass packed portfolio");
  if(o.packed_reclaim_single_pass&&(!o.packed_records||!o.packed_reclaim_percent))throw std::invalid_argument("single-pass rebuild requires ranked reclaim");

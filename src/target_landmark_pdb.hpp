@@ -27,10 +27,11 @@ class TargetLandmarkPdb {
         return pdb.lookup(g,id,distance,pos[BLANK]);
     }
 public:
-    TargetLandmarkPdb(const Pdb& p,const Board& target,bool vertical_first=false):pdb(p){
+    TargetLandmarkPdb(const Pdb& p,const Board& target,bool vertical_first=false,int corner=-1,int loop=0):pdb(p){
         if(!valid(target)||!p.zero_mode||p.groups!=partition("6666"))
             throw std::invalid_argument("target landmark requires exact zero-aware 6666");
-        int z=blank(target);bool flip_r=z/5<2,flip_c=z%5<2;
+        if(corner < -1 || corner > 3 || loop < 0 || loop > 2)throw std::invalid_argument("invalid landmark choice");
+        int z=blank(target);bool flip_r=corner<0?z/5<2:(corner&2)==0,flip_c=corner<0?z%5<2:(corner&1)==0;
         Board landmark{};
         for(int i=0;i<N;++i){
             int j=5*(flip_r?4-i/5:i/5)+(flip_c?4-i%5:i%5);
@@ -40,15 +41,28 @@ public:
         auto advance=[&](int m){int q=neighbor(z,m);if(q<0)throw std::logic_error("bad landmark step");std::swap(landmark[z],landmark[q]);z=q;};
         if(vertical_first){while(z/5<4)advance(3);while(z%5<4)advance(1);}
         else{while(z%5<4)advance(1);while(z/5<4)advance(3);}
-        if(z!=BLANK||shift_distance>4)throw std::logic_error("bad landmark");
+        if(z!=BLANK||shift_distance>8)throw std::logic_error("bad landmark");
+        if(loop){for(int m:loop==1?std::array<int,4>{0,2,1,3}:std::array<int,4>{2,0,3,1})advance(m);shift_distance+=4;}
         for(int i=0;i<N;++i){label[landmark[i]]=i;tile_for_label[i]=landmark[i];}
         for(int s=0;s<2;++s){
             auto ps=positions(target,s);int sum=0;
             for(size_t g=0;g<4;++g){target_value[s][g]=value(ps,g);sum+=target_value[s][g];}
-            if(sum!=shift_distance)throw std::logic_error("landmark distance mismatch");
+            if(sum>shift_distance||(!loop&&sum!=shift_distance))throw std::logic_error("landmark distance mismatch");
         }
     }
     int shift()const{return shift_distance;}
+    uint32_t group_mask(int s,size_t g)const{
+        uint32_t mask=0;for(int x:pdb.groups[g])mask|=1u<<tile_for_label[s?transpose(x):x];return mask;
+    }
+    // Individual residuals above true-target MD, aligned with group_mask.
+    // Every residual is a lower bound on that group's extra move cost.
+    std::array<int,8> residuals(const Board& b)const{
+        std::array<int,8> out{};Board current{};for(int i=0;i<N;++i)current[b[i]]=i;
+        for(int s=0;s<2;++s){auto ps=positions(b,s);for(size_t g=0;g<4;++g){
+            int m=0;for(int x:pdb.groups[g]){int tile=tile_for_label[s?transpose(x):x];m+=md(current[tile],target_pos[tile]);}
+            out[4*s+g]=std::max(0,std::abs(value(ps,g)-target_value[s][g])-m);
+        }}return out;
+    }
     // Target-specific Manhattan + LIS line conflict (not the landmark goal).
     int lc(const Board& b)const{
         int h=0;for(int i=0;i<N;++i)if(b[i]!=BLANK)h+=md(i,target_pos[b[i]]);

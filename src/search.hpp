@@ -79,10 +79,15 @@ inline Result ida(const Board& start,const Heuristic& h,const Options& o){
  }
  r.seconds=std::chrono::duration<double>(Clock::now()-t).count();return r;
 }
-template<bool PackedRecords=false,bool WideRecords=false> inline Result solve_impl(const Board& b,const Heuristic& h,const Options& o){
+template<bool PackedRecords=false,bool WideRecords=false> inline Result solve_impl(const Board& b,const Heuristic& h,const Options& o,const std::string* seed=nullptr){
  if(!solvable(b))throw std::invalid_argument("unsolvable board or invalid permutation");
  if(!std::isfinite(o.seconds)||o.seconds<=0||o.nodes<5||o.nodes>=UINT32_MAX||!std::isfinite(o.weight)||(o.weight!=0&&o.weight<1))throw std::invalid_argument("positive timeout and node limit >= 5 required");
  Result r;r.branch_profile=o.branch_stats;auto t=Clock::now();r.lower=h(b);if(b==goal()){r.found=r.optimal=true;if(o.packed_records)r.incumbent.observe(0,0);return r;}
+ if(seed){
+  if(!o.adaptive||!o.anytime||o.weight!=0||o.focal||!o.packed_records||!replay(b,*seed)||int(seed->size())<r.lower)throw std::invalid_argument("invalid seeded packed search");
+  r.path=*seed;r.found=true;r.incumbent.observe(int(r.path.size()),0.);
+  if(int(r.path.size())==r.lower){r.optimal=true;r.seconds=std::chrono::duration<double>(Clock::now()-t).count();return r;}
+ }
  auto end=t+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(o.seconds));
  std::vector<double> weights=o.weight>0?std::vector<double>{o.weight}:std::vector<double>{4.,2.5,1.7,1.3,1.1,1.};if(!o.anytime)weights.resize(1);
  if(o.adaptive && o.anytime && o.weight==0 && !o.focal){
@@ -269,7 +274,8 @@ template<bool PackedRecords=false,bool WideRecords=false> inline Result solve_im
  }
  r.seconds=std::chrono::duration<double>(Clock::now()-t).count();return r;
 }
-inline Result solve(const Board& b,const Heuristic& h,const Options& o){
+inline Result solve(const Board& b,const Heuristic& h,const Options& o,const std::string* seed=nullptr){
+ if(seed&&(!o.packed_records||o.wide_records||!o.adaptive||!o.portfolio||!o.anytime||o.weight!=0||o.focal||!replay(b,*seed)))throw std::invalid_argument("seed requires valid path and packed adaptive portfolio");
  if(o.residual_rank_model&&(!o.packed_records||!o.residual_rank_stride||o.residual_rank_model>2||o.grouped_potential_mode||!o.portfolio))throw std::invalid_argument("hard rank model requires packed portfolio and rank stride");
  if(o.grouped_potential_mode&&(!o.packed_records||o.grouped_potential_mode>2||o.potential_mode||o.packed_reclaim_percent||!o.portfolio))throw std::invalid_argument("grouped potential requires packed portfolio without reclaim");
  if(o.retired_g_bits&&(!o.packed_records||!o.packed_reclaim_percent||o.residual_rank_stride||(o.retired_g_bits!=20&&o.retired_g_bits!=22)))throw std::invalid_argument("retired cache requires plain packed ranked reclaim and 20 or 22 bits");
@@ -285,7 +291,7 @@ inline Result solve(const Board& b,const Heuristic& h,const Options& o){
   if(!o.adaptive||!o.anytime||o.weight!=0||o.focal||!o.compact||!o.fast_state||!o.bucket_lower||!o.grouped_open||!o.reserve_records||o.nodes>(o.wide_records?48000000u:32000000u)||o.root_pattern_percent||o.fingerprint_index||o.dual_lazy_window>=0||o.reclaim_open||o.reverse_percent||o.perimeter_depth||o.potential_mode||(o.residual_rank_stride&&!o.residual_rank_model)||o.restart_bound_window||o.threshold_look_depth||o.refine||o.opportunistic||o.polish_percent||o.stitch||o.stall_restart||o.portfolio_epoch_ms)
    throw std::invalid_argument("packed records require reserved standard compact grouped forward search within capacity");
   if(o.wide_records)return solve_impl<true,true>(b,h,o);
-  return solve_impl<true>(b,h,o);
+  return solve_impl<true>(b,h,o,seed);
  }
  return solve_impl<false>(b,h,o);
 }

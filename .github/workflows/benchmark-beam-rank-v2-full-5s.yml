@@ -1,4 +1,4 @@
-name: Frozen Rank-Tie and learned rank v2 full 5s
+name: Full 5s paired Rank-Tie and Rank-v2 evaluation
 on:
   push:
     branches: ['research/beam-rank-v2']

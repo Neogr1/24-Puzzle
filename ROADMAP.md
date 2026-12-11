@@ -66,6 +66,7 @@
 | Layer Beam / Warm2 seed hybrid | 450회 완료: Korf50 extra2.00/2.40/2.48, Beam 처리량 +50.1%, RSS -21.0% | 해 품질 미채택, [집계](benchmarks/layer_beam_5s_summary.csv) |
 | Beam Expanded TT / Wide | 600회 완료: Korf50 extra2.04/2.40/2.40/2.48, TT 처리량 -23.23%, 중복 제거율 약1% | 미채택, [집계](benchmarks/beam_expanded_tt_5s_summary.csv) |
 | Beam learned selection | 600회 완료, Korf50 extra Warm2/Pure/RankTie/RankGlobal 2.04/2.36/1.88/1.88, 최대6/8/4/4, Own100 길이103.54/103.90/103.34/103.42 | RankTie 동결 후 공개496 및 독립 seed 검증 우선. RankGlobal higher-h 유지0, 전역 순위 효과 미검증. [집계](benchmarks/beam_learned_selection_5s_summary.csv) |
+| Weighted ID cutoff | 사용자 과거 설정24개, 96회 로컬 비교: tuned12/24, fixed2/24, MD/ID1 각0/24; 증분 ID 검증173046 edges 통과 | [고정/적응 gate 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/48785495803), [연구 문서](docs/research/inversion-gate.md); 품질 검증 대기, 원본은 공개 저장소 미업로드 |
 | 전역 학습 노드 순위 및 신규 추상화 | 큰 개선 후보 | 기존 저효율 모델 재튜닝보다 신규 방법 우선 |
 
 새 후보는 동일 입력/예산의 paired 측정과 검증 후 채택합니다. 실험 상태 및 결과는 [분야별 문서](docs/README.md)에 기록합니다. 과거 로드맵은 [초기 이력](docs/history/early-roadmap.ko.md), [경쟁 목표 전환 이후](docs/history/competitive-roadmap.ko.md)에 보존했습니다.

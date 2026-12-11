@@ -1,7 +1,12 @@
 "use strict";
 const $=id=>document.getElementById(id),goal=Array.from({length:25},(_,i)=>i);
 let board=[...goal],original=[...goal],frames=[],step=0,timer=null,busy=false,profiles=[],cases=[],reference=null,inputName="직접 입력";
-let benchmarks=[],recommended=null;
+let benchmarks=[],recommended=null,beamAvailable=false;
+const beamStrategies=["beam","ranktie","rankglobal"],packedStrategies=["packed32","dense32","reclaim20","single20","warm2"];
+const metric=(n,digits=2,suffix="")=>n==null?"–":Number(n).toFixed(digits)+suffix;
+const modelSource=r=>r.run?"https://github.com/Neogr1/24-Puzzle/actions/runs/"+r.run:"https://github.com/Neogr1/24-Puzzle/blob/main/benchmarks/"+r.source;
+const modelMetric=r=>r.mean!=null?metric(r.mean,2,"%"):r.extra!=null?metric(r.extra,3,"수 초과"):metric(r.mean_length,2,"수");
+const modelKind=r=>({recommended:"5초 검증 추천",candidate:"연구 후보",experimental:"실험",research:"연구",historical:"기존"}[r.kind]||"");
 let pollToken=0;
 let solutionPath=null,copyGeneration=0;
 const number=x=>Number(x).toLocaleString("ko-KR");
@@ -21,34 +26,45 @@ function applyPreset(id){
   const r=benchmarks.find(b=>b.id===id);
   if(r){$("profile").value=r.profile;$("strategy").value=r.strategy;$("nodes").value=String(r.nodes);$("seconds").value=String(r.seconds)}
   else if(id==="quick"){$("profile").value=profiles.find(p=>p.id==="balanced"&&p.ready)?"balanced":"light";$("strategy").value="adaptive";$("nodes").value="1000000";$("seconds").value="10"}
+  if(r){$("bench-suite").value=r.suite;$("bench-budget").value=String(r.seconds);renderBench()}
   $("preset").value=id;profileState();
 }
 function showModel(){
   const r=benchmarks.find(b=>b.id===$("preset").value),el=$("model-detail");el.replaceChildren();
   if(!r){el.textContent=$("preset").value==="quick"?"준비된 소형 PDB 또는 Linear Conflict로 바로 실행합니다. 비교 가능한 전체 벤치마크 없음.":"사용자 지정 설정 · 저장된 벤치마크와 직접 대응하지 않습니다.";return}
   const title=document.createElement("strong");title.textContent=(r.id===recommended.id?"추천 · ":"")+r.label;
-  const desc=document.createElement("div");desc.textContent=r.suite+" · 평균 "+r.mean.toFixed(2)+"% · P95 "+r.p95.toFixed(2)+"% · "+r.time.toFixed(2)+"초";
-  const a=document.createElement("a");a.href="https://github.com/Neogr1/24-Puzzle/actions/runs/"+r.run;a.textContent="실측 출처 #"+r.run;a.target="_blank";a.rel="noopener";
+  const desc=document.createElement("div");desc.textContent=r.suite+" · "+r.seconds+"초 제한 · "+modelKind(r)+" · "+modelMetric(r)+" · 평균 "+metric(r.time,3,"초")+" · RSS "+metric(r.rss,0," MiB");
+  const a=document.createElement("a");a.href=modelSource(r);a.textContent=r.run?"실측 출처 #"+r.run:"실측 CSV";a.target="_blank";a.rel="noopener";
   el.append(title,desc,a);
 }
 function renderBench(){
   const table=$("benchmark-models");table.replaceChildren();
-  const rows=benchmarks.filter(r=>r.suite===$("bench-suite").value).sort((a,b)=>a.mean-b.mean||a.p95-b.p95||b.run-a.run);
+  const rows=benchmarks.filter(r=>r.suite===$("bench-suite").value&&r.seconds===Number($("bench-budget").value)).sort((a,b)=>(a.extra??a.mean??a.mean_length??Infinity)-(b.extra??b.mean??b.mean_length??Infinity)||a.time-b.time);
   for(const r of rows){const tr=document.createElement("tr");if(r.id===recommended.id)tr.className="recommended";
-    const label=document.createElement("td"),a=document.createElement("a"),small=document.createElement("small");label.textContent=r.label+(r.id===recommended.id?" · 추천":"");a.href="https://github.com/Neogr1/24-Puzzle/actions/runs/"+r.run;a.textContent="#"+r.run;a.target="_blank";a.rel="noopener";small.append(a);label.append(small);tr.append(label);
-    for(const v of [r.mean.toFixed(2)+"%",r.p95.toFixed(2)+"%",r.exact+"/"+r.cases,r.time.toFixed(2)+"s",number(r.nodes)]){const td=document.createElement("td");td.textContent=v;tr.append(td)}
+    const label=document.createElement("td"),a=document.createElement("a"),small=document.createElement("small");label.textContent=r.label+" · "+modelKind(r);a.href=modelSource(r);a.textContent=r.run?"#"+r.run:"CSV";a.target="_blank";a.rel="noopener";small.append(a);label.append(small);tr.append(label);
+    for(const v of [metric(r.mean,2,"%"),metric(r.extra,3),metric(r.worst,0),metric(r.mean_length,2),r.exact==null?"–":r.exact+"/"+r.cases,metric(r.time,3,"s"),metric(r.rss,0," MiB"),r.nodes?number(r.nodes):"자동 폭"]){const td=document.createElement("td");td.textContent=v;tr.append(td)}
     const td=document.createElement("td"),btn=document.createElement("button");btn.textContent="선택";btn.disabled=busy;btn.onclick=()=>{applyPreset(r.id);$("preset").focus();$("preset").scrollIntoView({block:"center",behavior:"smooth"})};td.append(btn);tr.append(td);table.append(tr)
   }
 }
-function profileState(){let p=profiles.find(p=>p.id===$("profile").value);$("ready").textContent=p?.ready?"준비됨":p?"미생성 그룹 "+p.missing+"개":"";$("prepare").disabled=busy||!p||p.ready;$("solve").disabled=busy||!p?.ready;$("prepare-note").hidden=!!p?.ready;showModel()}
-async function refresh(){let d=await api("/api/config");profiles=d.profiles;benchmarks=d.benchmarks;recommended=d.recommended;
+function profileState(){
+  const p=profiles.find(p=>p.id===$("profile").value),strategy=$("strategy").value;
+  const beam=beamStrategies.includes(strategy),packed=packedStrategies.includes(strategy);
+  for(const o of $("strategy").options)if(beamStrategies.includes(o.value))o.disabled=!beamAvailable;
+  for(const o of $("nodes").options)o.disabled=beam?o.value!=="0":o.value==="0"||(!packed&&Number(o.value)>8000000);
+  if(beam)$("nodes").value="0";else if(!$("nodes").value||Number($("nodes").value)===0||(!packed&&Number($("nodes").value)>8000000))$("nodes").value=packed?"32000000":"5000000";
+  $("nodes").disabled=busy||beam;
+  const invalid=(beam||packed)&&p?.id!=="component"?"Component Zero 프로필을 선택하세요":beam&&!beamAvailable?"Beam 실행 파일 빌드 필요":strategy==="warm2"&&Number($("seconds").value)<=2?"Warm2는 2초 초과 필요":"";
+  $("ready").textContent=invalid||(p?.ready?"준비됨":p?"미생성 그룹 "+p.missing+"개":"");
+  $("prepare").disabled=busy||!p||p.ready;$("solve").disabled=busy||!p?.ready||!!invalid;$("prepare-note").hidden=!!p?.ready;showModel()
+}
+async function refresh(){let d=await api("/api/config");profiles=d.profiles;benchmarks=d.benchmarks;recommended=d.recommended;beamAvailable=!!d.beam_available;
  if($("profile").options.length===0){for(const p of profiles){let o=document.createElement("option");o.value=p.id;o.textContent=p.label;$("profile").append(o)}
- const choices=[{id:recommended.id,label:"추천 · "+recommended.label+" ("+recommended.mean.toFixed(2)+"%)"},{id:"quick",label:"빠른 시작 · 소형 PDB"},{id:"custom",label:"직접 설정"},...benchmarks.filter(r=>r.id!==recommended.id).sort((a,b)=>a.suite.localeCompare(b.suite)||a.mean-b.mean).map(r=>({id:r.id,label:r.label+" · "+r.suite+" · "+r.mean.toFixed(2)+"% #"+r.run}))];
+ const choices=[{id:recommended.id,label:"추천 · "+recommended.label+" · "+recommended.seconds+"초 · "+modelMetric(recommended)},{id:"quick",label:"빠른 시작 · 소형 PDB"},{id:"custom",label:"직접 설정"},...benchmarks.filter(r=>r.id!==recommended.id).sort((a,b)=>(b.kind!=="historical")-(a.kind!=="historical")||b.seconds-a.seconds||a.suite.localeCompare(b.suite)||a.label.localeCompare(b.label)).map(r=>({id:r.id,label:modelKind(r)+" · "+r.label+" · "+r.seconds+"초 · "+r.suite+" · "+modelMetric(r)}))];
  for(const c of choices){let o=document.createElement("option");o.value=c.id;o.textContent=c.label;$("preset").append(o)}applyPreset(recommended.id)
  }
  profileState();renderBench()}
-function lock(on){busy=on;for(const id of ["reset","random","walk","apply","encoding","scramble","dataset","case","loadcase","profile","strategy","seconds","nodes","preset","bench-suite"])$(id).disabled=on;profileState();renderBench();render()}
-async function loadCases(){const selected=$("dataset").value;const result=await api("/api/cases/"+selected);if(selected!==$("dataset").value)return;cases=result;$("case").replaceChildren();for(const c of cases){const o=document.createElement("option");o.value=c.id;o.textContent="#"+c.id+" ("+c.optimal+"회)";$("case").append(o)}}
+function lock(on){busy=on;for(const id of ["reset","random","walk","apply","encoding","scramble","dataset","case","loadcase","profile","strategy","seconds","nodes","preset","bench-suite","bench-budget"])$(id).disabled=on;profileState();renderBench();render()}
+async function loadCases(){const selected=$("dataset").value;const result=await api("/api/cases/"+selected);if(selected!==$("dataset").value)return;cases=result;$("case").replaceChildren();for(const c of cases){const o=document.createElement("option");o.value=c.id;o.textContent="#"+c.id+(c.optimal==null?" (최적해 미확인)":" ("+c.optimal+"회)");$("case").append(o)}}
 function setStep(n){if(!frames.length)return;step=Math.max(0,Math.min(frames.length-1,n));board=[...frames[step]];render()}
 function formatSolution(path){
   if(typeof path!=="string"||!/^[LRUD]*$/.test(path))throw Error("잘못된 풀이 경로");
@@ -148,7 +164,7 @@ function history(r){let tr=document.createElement("tr");for(const v of [inputNam
 $("reset").onclick=()=>setBoard(goal);$("random").onclick=()=>setBoard(shuffle(),null,"완전 무작위");$("walk").onclick=()=>setBoard(walk(80),null,"80회 스크램블");$("encoding").onchange=syncInput;
 $("apply").onclick=()=>{let t=$("scramble").value.trim().split(/[\s,;]+/);if(t.some(x=>!/^\d+$/.test(x))){message("숫자 25개를 입력하세요.");return}let b=t.map(Number);if(b.length!==25||b.some(x=>!Number.isInteger(x)||x<0||x>24)){message("0~24의 숫자 25개를 중복 없이 입력하세요.");return}if($("encoding").value==="display")b=b.map(x=>x===0?24:x-1);setBoard(b)};
 $("dataset").onchange=()=>loadCases().catch(e=>message(e.message));$("loadcase").onclick=()=>{let c=cases.find(c=>String(c.id)===$("case").value);if(c)setBoard(c.board,c.optimal,$("dataset").value+" #"+c.id)};
-$("preset").onchange=()=>applyPreset($("preset").value);$("bench-suite").onchange=renderBench;for(const id of ["profile","strategy","seconds","nodes"])$(id).onchange=()=>{$("preset").value="custom";profileState()};$("prepare").onclick=async()=>{lock(true);message("PDB 준비 중…");const token=startProgress("PDB 구축");try{const r=await api("/api/prepare",{profile:$("profile").value});endProgress(token,r.progress);await refresh();message("PDB 준비 완료")}catch(e){await failProgress(token);message(e.message)}finally{lock(false)}};
+$("preset").onchange=()=>applyPreset($("preset").value);$("bench-suite").onchange=renderBench;$("bench-budget").onchange=renderBench;for(const id of ["profile","strategy","seconds","nodes"])$(id).onchange=()=>{$("preset").value="custom";profileState()};$("prepare").onclick=async()=>{lock(true);message("PDB 준비 중…");const token=startProgress("PDB 구축");try{const r=await api("/api/prepare",{profile:$("profile").value});endProgress(token,r.progress);await refresh();message("PDB 준비 완료")}catch(e){await failProgress(token);message(e.message)}finally{lock(false)}};
 $("solve").onclick=async()=>{stop();frames=[];step=0;board=[...original];clearResult();lock(true);message("솔버 실행 중");const token=startProgress("PDB 로딩");try{let r=await api("/api/solve",{board:original,profile:$("profile").value,strategy:$("strategy").value,seconds:Number($("seconds").value),nodes:Number($("nodes").value)});$("length").textContent=r.found?r.length+"회":"미해결";$("lower").textContent=r.lower+"회";$("error").textContent=errorText(r);$("time").textContent=r.seconds.toFixed(3)+"s";$("wall").textContent=r.wall_seconds.toFixed(3)+"s";$("expanded").textContent=number(r.expanded);$("proof").textContent=r.optimal?"최적성 증명 완료":r.found?"시간 제한 내 최선의 해":"제한 내 해를 찾지 못했습니다.";history(r);if(r.found)buildFrames(r.path);endProgress(token,r.progress);message("탐색 완료")}catch(e){await failProgress(token);message(e.message)}finally{lock(false)}};
 $("copy-path").onclick=copySolution;
 $("seek").oninput=()=>{stop();setStep(Number($("seek").value))};$("back").onclick=()=>{stop();setStep(step-1)};$("next").onclick=()=>{stop();setStep(step+1)};$("restore").onclick=()=>{stop();setStep(0)};$("play").onclick=()=>{if(timer!==null){stop();return}if(step===frames.length-1)setStep(0);$("play").textContent="일시정지";timer=setInterval(()=>{if(step>=frames.length-1){stop();return}setStep(step+1)},180)};$("clear").onclick=()=>$("history").replaceChildren();

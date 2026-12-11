@@ -32,7 +32,7 @@ echo '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 24 23' | ./buil
 
 ## Current models (2026-12-11)
 
-The web app now defaults to **Warm2 32M / 5 s**, the verified public496 research reference. Packed32, Dense32, Reclaim20, Single20, Warm2, Pure Beam, Rank-Tie and Rank-Global are selectable; historical presets remain available. Rank-Tie is a provisional candidate, not the full-corpus champion. Prepare the 6666 zero-aware PDB or use Quick Start. The model picker groups duplicate configurations, compares only the selected corpus and 5/10/30 s budget, and labels missing measurements. No separate model benchmark panel. Docker rebuild required; retain the named PDB volume.
+The web app now defaults to **Warm2 32M / 5 s**, the verified public496 research reference. Packed32, Dense32, Reclaim20, Single20, Warm2, Pure Beam, Rank-Tie, Rank-Global and Rank v2 are selectable; historical presets remain available. Rank v2 is the preferred lower-memory Beam candidate, not the overall default (DeepCubeA496 / 5 s: 334/496 exact, 0.722 mean extra, worst 4, 616 MiB). Prepare the 6666 zero-aware PDB or use Quick Start. The model picker groups duplicate configurations, compares only the selected corpus and 5/10/30 s budget, and labels missing measurements. No separate model benchmark panel. Docker rebuild required; retain the named PDB volume.
 
 | Configuration | Corpus / budget | Exact length | Mean extra | Worst extra | Mean search | Peak RSS |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |

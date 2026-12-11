@@ -54,4 +54,11 @@ inline double chain_local(const Board& b,int z,double s,unsigned mode){
 inline double chain_score(const Board& b,int z,double sum,int md0,int lc,int h,unsigned mode){
     return chain_local(b,z,chain_base(sum,md0,lc,h,z),mode);
 }
+ // Bounds on the quantized Chain4 ordering score, NOT puzzle distance.
+ // D<=4, C<=24, P4<=4; margin covers FP arithmetic/quantization.
+ inline std::pair<unsigned,unsigned> chain_rank_interval(double base){
+    auto bound=[](double x){return unsigned(std::clamp(std::floor(std::max(0.,x)*256+.5),0.,32767.));};
+    unsigned lo=bound(base-.223),hi=bound(base+.506);
+    return {lo?lo-1:0,std::min(32767u,hi+1)};
+ }
 }

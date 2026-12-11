@@ -20,10 +20,14 @@
 - Constructive upper bounds and reusable lookahead: [English](research/constructive-lookahead.en.md) | [한국어](research/constructive-lookahead.ko.md).
 - Own exact-distance labels: [English](research/own-exact.en.md) | [한국어](research/own-exact.ko.md).
 
+- Cross-bucket ranking and symmetry portfolio: [Research record](research/cross-bucket-rank.md).
+- Arbitrary-target landmark PDB and residual covers: [Research record](research/target-landmark-bidir.md).
+- Layer Beam, expanded TT, learned selection: [Research record](research/layer-beam.md).
+
 - [Evaluation protocol](../benchmarks/PROTOCOL_V2.md), [corpus provenance](../benchmarks/CORPORA.md), [machine-readable results](../benchmarks/).
 - [Early development log](history/early-roadmap.ko.md), [competitive research log](history/competitive-roadmap.ko.md). Historical status statements are snapshots, not current status.
 - [Current roadmap](../ROADMAP.md) contains active priorities only.
 
 ## Maintenance
 
-Keep README short: setup, recommended model, current measured baseline, environment and navigation. Update result CSVs and the relevant experiment document when runs finish; include run/commit, corpus, flags, time/record budget, hardware, validity checks and decision. Record new experimental work in the corresponding topic document, not README. Update roadmap status and next actions, not a running log. Preserve previous results and PDB artifacts. Keep English and Korean documents aligned.
+Keep README short: setup, recommended model, current measured baseline, environment and navigation. Update result CSVs, the relevant experiment document and ROADMAP when runs finish; update both README model tables when a reference or recommendation changes. Keep web presets, research candidates, and public-corpus champions distinct. Verify Docker COPY inputs against web/catalog.py and the API's supported flags. Do not label an unmerged research driver as a web model; include run/commit, corpus, flags, time/record budget, hardware, validity checks and decision. Record new experimental work in the corresponding topic document, not README. Update roadmap status and next actions, not a running log. Preserve previous results and PDB artifacts. Keep English and Korean documents aligned.

@@ -12,6 +12,10 @@
 | Heuristic and PDB | [Heuristics](experiments/heuristics.en.md) | [휴리스틱](experiments/heuristics.ko.md) |
 | Large-pattern tracking | [Root tracking](experiments/root.en.md) | [그룹 거리 추적](experiments/root.ko.md) |
 
+## Algorithm internals / 알고리즘 상세
+
+[주요 알고리즘 상세 기술 문서 (한국어)](algorithms/README.md): 수식, 실제 제어식, 의사코드, 데이터 구조, 증명 조건, 소스 링크.
+
 ## Data and research
 
 - Component-ranked PDB compression: [English](research/component-rank.en.md) | [한국어](research/component-rank.ko.md).
@@ -32,4 +36,4 @@
 
 ## Maintenance
 
-Keep README short: setup, recommended model, current measured baseline, environment and navigation. Update result CSVs, the relevant experiment document and ROADMAP when runs finish; update both README model tables when a reference or recommendation changes. Keep web presets, research candidates, and public-corpus champions distinct. Verify Docker COPY inputs against web/catalog.py and the API's supported flags. Do not label an unmerged research driver as a web model; include run/commit, corpus, flags, time/record budget, hardware, validity checks and decision. Record new experimental work in the corresponding topic document, not README. Update roadmap status and next actions, not a running log. Preserve previous results and PDB artifacts. Keep English and Korean documents aligned.
+Keep README short: setup, recommended model, current measured baseline, environment and navigation. Update result CSVs, the relevant experiment document and ROADMAP when runs finish; update both README model tables when a reference or recommendation changes. Keep web presets, research candidates, and public-corpus champions distinct. Verify Docker COPY inputs against web/catalog.py and the API's supported flags. Do not label an unmerged research driver as a web model; include run/commit, corpus, flags, time/record budget, hardware, validity checks and decision. Record new experimental work in the corresponding topic document, not README. Update roadmap status and next actions, not a running log. Preserve previous results and PDB artifacts. Keep English and Korean guides aligned. Update the corresponding algorithm internals document when the implementation or its parameters change.

@@ -38,8 +38,8 @@ jobs:
           assert len(get("/api/cases/deepcubea496"))==496 and len(get("/api/cases/own_uniform100"))==100
           assert get("/api/cases/own_uniform100")[0]["optimal"] is None
           board=get("/api/cases/korf50")[0]["board"]
-          for mode in ("packed32","dense32","reclaim20","single20","warm2","beam","ranktie","rankglobal"):
-              data=dict(board=board,profile="component",strategy=mode,seconds=5,nodes=0 if mode in ("beam","ranktie","rankglobal") else 32000000)
+          for mode in ("packed32","dense32","reclaim20","single20","warm2","beam","ranktie","rankglobal","rankv2"):
+              data=dict(board=board,profile="component",strategy=mode,seconds=5,nodes=0 if mode in ("beam","ranktie","rankglobal","rankv2") else 32000000)
               req=urllib.request.Request(base+"/api/solve",data=json.dumps(data).encode(),headers={"Content-Type":"application/json"})
               with urllib.request.urlopen(req,timeout=240) as r:result=json.load(r)
               assert result["found"] and result["strategy"]==mode and len(result["path"])==result["length"],result

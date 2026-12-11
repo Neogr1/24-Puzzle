@@ -68,3 +68,5 @@ Historical Quality-v2 frozen baseline: GitHub-hosted Ubuntu Linux x86_64, 4 visi
 Development history is maintained in topic-specific documentation, not appended to this README.
 
 [Detailed algorithm internals (Korean)](docs/algorithms/README.md): implemented search, heuristic and adaptive policy explanations.
+
+PDBs stay in RAM for 10 minutes after the last PDB solve by default and are shared across compatible A*/Beam models. [Cache settings](docs/guide/usage.en.md#resident-pdb-cache).

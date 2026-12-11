@@ -46,7 +46,7 @@ SOURCES=(
         "hybriddual3":("fastdual","hybrid",3000000,"Hybrid Dual · 3M"),
     }),
 )
-def catalog():
+def catalog(beam_available=True):
     rows=[]
     for filename,run,modes in SOURCES:
         with (ROOT/"benchmarks"/filename).open(newline="",encoding="utf-8") as f:
@@ -54,11 +54,39 @@ def catalog():
                 profile,strategy,nodes,label=modes[r["mode"]]
                 suite=r.get("suite","korf50")
                 rows.append(dict(id=f"{run}-{suite}-{r['mode']}",suite=suite,run=run,label=label,profile=profile,
-                    strategy=strategy,nodes=nodes,seconds=10,cases=int(r.get("cases",50 if suite=="korf50" else 100)),
+                    strategy=strategy,nodes=nodes,seconds=10,kind="historical",cases=int(r.get("cases",50 if suite=="korf50" else 100)),
                     solved=int(r["solved"]),exact=int(r["exact_length"]),mean=float(r["mean_error_pct"]),
                     p95=float(r["p95_error_pct"]),time=float(r["mean_seconds"]),expanded=int(float(r["mean_expanded"]))))
+    # Exact measured configurations; no comparison between different budgets.
+    recent=(
+        ("warm2_full_5s_summary.csv",48675613849,5,{"baseline":("single20","Single20 32M","research"),"warm2":("warm2","Warm2 32M","recommended")}),
+        ("warm2_full_stall_30s_summary.csv",48475357825,30,{"baseline":("single20","Single20 32M","research"),"warm2":("warm2","Warm2 32M","research")}),
+        ("reclaim_full_30s_summary.csv",0,30,{"packed32m":("packed32","Packed 32M","research"),"dense32m":("dense32","Dense 32M","research"),"reclaim20":("reclaim20","Dense32M + Reclaim20","research")}),
+        ("beam_learned_selection_5s_summary.csv",48780284119,5,{"warm2":("warm2","Warm2 32M","research"),"beam":("beam","Pure Beam","experimental"),"ranktie":("ranktie","Rank-Tie Beam","candidate"),"rankglobal":("rankglobal","Rank-Global Beam","experimental")}),
+    )
+    def optional(r,*keys):
+        for k in keys:
+            if r.get(k) not in (None,""):return float(r[k])
+        return None
+    for filename,run,budget,modes in recent:
+        with (ROOT/"benchmarks"/filename).open(newline="",encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                if run and r.get("run") and int(r["run"])!=run:continue
+                if r["mode"] not in modes:continue
+                strategy,label,kind=modes[r["mode"]]
+                if strategy in ("beam","ranktie","rankglobal") and not beam_available:continue
+                suite=r["suite"];n=int(r["n"])
+                rows.append(dict(id=f"{filename}-{suite}-{r['mode']}",suite=suite,run=run or None,
+                    source=filename,label=label,kind=kind,profile="component",strategy=strategy,
+                    nodes=0 if strategy in ("beam","ranktie","rankglobal") else 32000000,seconds=budget,cases=n,
+                    solved=int(r.get("solved") or n),exact=int(r["exact"]) if r.get("exact") else None,
+                    mean=optional(r,"mean_error_pct"),p95=None,extra=optional(r,"mean_extra"),
+                    mean_length=optional(r,"mean_length"),worst=optional(r,"worst_extra","worst"),
+                    rss=optional(r,"peak_rss_mib"),time=float(r["mean_seconds"]),expanded=None))
     return rows
 
 def recommend(rows,suite="korf50"):
+    preferred=next((r for r in rows if r.get("kind")=="recommended" and r["suite"]=="deepcubea496" and r["seconds"]==5 and r["solved"]==r["cases"]),None)
+    if preferred:return preferred
     eligible=[r for r in rows if r["suite"]==suite and r["solved"]==r["cases"] and r["seconds"]==10]
     return min(eligible,key=lambda r:(r["mean"],r["p95"],r["time"],-r["run"]))

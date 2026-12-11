@@ -3,7 +3,6 @@ const $=id=>document.getElementById(id),goal=Array.from({length:25},(_,i)=>i);
 let board=[...goal],original=[...goal],frames=[],step=0,timer=null,busy=false,profiles=[],cases=[],reference=null,inputName="직접 입력";
 let benchmarks=[],recommended=null,beamAvailable=false,modelChoices=[],selectedModel=null,comparisonSuite="deepcubea496";
 const beamStrategies=["beam","ranktie","rankglobal"],packedStrategies=["packed32","dense32","reclaim20","single20","warm2"];
-const metric=(n,digits=2,suffix="")=>n==null?"–":Number(n).toFixed(digits)+suffix;
 const modelSource=r=>r.run?"https://github.com/Neogr1/24-Puzzle/actions/runs/"+r.run:"https://github.com/Neogr1/24-Puzzle/blob/main/benchmarks/"+r.source;
 // A model is an executable configuration, not a historical benchmark row.
 const configKey=r=>[r.profile,r.strategy,r.nodes].join("|");
@@ -69,22 +68,23 @@ function selectModel(key,budget,suite){
   }
   profileState();
 }
+function quickConfig(){return ["light","balanced"].includes($("profile").value)&&$("strategy").value==="adaptive"&&Number($("nodes").value)===1000000}
 function currentModel(){return modelChoices.find(m=>m.key===configKey({profile:$("profile").value,strategy:$("strategy").value,nodes:Number($("nodes").value)}))||null}
 function showModel(){
   const el=$("model-detail");el.replaceChildren();
   const m=currentModel();selectedModel=m;
   const budget=Number($("seconds").value),r=measured(m,comparisonSuite,budget);
   const head=element("div","selected-model-title");
-  head.append(element("strong","",m?modelTitle(m):"직접 설정"));
+  head.append(element("strong","",m?modelTitle(m):quickConfig()?"빠른 시작":"직접 설정"));
   if(m)head.append(element("span","model-kind",groupLabel(m)));
-  el.append(head,element("p","model-description",m?m.description:"고급 설정에서 휴리스틱과 탐색 전략을 직접 구성한 설정입니다."));
+  el.append(head,element("p","model-description",m?m.description:quickConfig()?"준비된 소형 PDB 또는 Linear Conflict로 바로 실행할 수 있습니다.":"고급 설정에서 휴리스틱과 탐색 전략을 직접 구성한 설정입니다."));
   el.append(element("div","selected-config",profileLabel($("profile").value)+" · "+budget+"초 제한"));
   if(!m||!r){el.append(element("p","measurement-note",m?(suiteNames[comparisonSuite]||comparisonSuite)+" · 이 시간 제한의 실측 기록 없음":"이 설정의 실측 비교 기록이 없습니다."));return}
   const context=element("div","measurement-context",(suiteNames[comparisonSuite]||comparisonSuite)+" · "+r.seconds+"초 제한 실측");
   const link=element("a","","출처");link.href=modelSource(r);link.target="_blank";link.rel="noopener noreferrer";context.append(link);el.append(context);
   const grid=element("div","model-metrics");
   const metrics=knownSuite(comparisonSuite)?
-    [["최적해 일치율",valueText(exactRate(r),1,"%")],["평균 초과 이동",valueText(r.extra,2,"수")],["평균 오차율",valueText(r.mean,2,"%")]]:
+    [["최적해 일치율",valueText(exactRate(r),1,"%")],["평균 초과 이동",valueText(r.extra,2,"수")],["평균 오차율",valueText(r.mean,2,"%")],["최대 초과 이동",valueText(r.worst,0,"수")]]:
     [["평균 해 길이",valueText(r.mean_length,2,"수")],["해결률",valueText(r.cases?100*r.solved/r.cases:null,1,"%")]];
   metrics.push(["평균 탐색 시간",valueText(r.time,2,"초")],["최대 메모리",valueText(r.rss,0," MiB")]);
   for(const [label,value] of metrics){const cell=element("div","");cell.append(element("span","",label),element("strong","",value));grid.append(cell)}
@@ -94,7 +94,7 @@ function renderModelPicker(){
   const suite=$("model-suite").value,budget=Number($("model-budget").value),sort=$("model-sort").value;
   const known=knownSuite(suite);
   const models=modelChoices.filter(m=>$("show-legacy").checked||m.modern||m.key===configKey(recommended||{})).sort((a,b)=>compareModels(a,b,suite,budget,sort));
-  $("model-count").textContent=models.length+"개 모델";
+  $("model-count").textContent=models.length+"개 모델 · 실측 "+models.filter(m=>measured(m,suite,budget)).length+"개";
   $("comparison-note").textContent=known?"정답 길이를 아는 문제 세트입니다. 최적해 일치율은 높을수록, 초과 이동과 오차율은 낮을수록 좋습니다. 다른 시간·문제 세트의 수치는 표시하지 않습니다.":"최적해 미확인 문제 세트입니다. 평균 해 길이는 같은 입력끼리만 비교합니다. 최적해 일치율과 오차율은 계산하지 않습니다.";
   const headings=known?["모델","최적해 일치율 ↑","평균 초과 이동 ↓","평균 오차율 ↓","평균 탐색 시간","최대 메모리","선택"]:["모델","평균 해 길이 ↓","해결률 ↑","평균 탐색 시간","최대 메모리","선택"];
   const header=element("tr");for(const name of headings){const th=element("th","",name);th.scope="col";header.append(th)}$("model-columns").replaceChildren(header);
@@ -107,8 +107,8 @@ function renderModelPicker(){
     tr.append(td);
     const cells=known?[valueText(exactRate(r),1,"%"),valueText(r?.extra,2,"수"),valueText(r?.mean,2,"%")]:[valueText(r?.mean_length,2,"수"),valueText(r&&r.cases?100*r.solved/r.cases:null,1,"%")];
     cells.push(valueText(r?.time,2,"초"),valueText(r?.rss,0," MiB"));
-    for(const v of cells)tr.append(element("td","numeric "+(v==="미측정"?"unmeasured":""),v));
-    const action=element("td"),selected=m.key===currentModel()?.key&&Number($("seconds").value)===budget;
+    for(const [i,v] of cells.entries()){const cell=element("td","numeric "+(v==="미측정"?"unmeasured":""),v);cell.dataset.label=headings[i+1].replace(/ [↑↓]$/,"");tr.append(cell)}
+    const action=element("td","model-action"),selected=m.key===currentModel()?.key&&Number($("seconds").value)===budget;
     const btn=element("button",selected?"selected-choice":"",""+(selected?"선택됨":"선택"));btn.type="button";btn.disabled=busy;btn.setAttribute("aria-label",modelTitle(m)+" "+budget+"초 선택");btn.onclick=()=>{selectModel(m.key,budget,suite);$("model-dialog").close()};action.append(btn);tr.append(action);table.append(tr)
   }
 }

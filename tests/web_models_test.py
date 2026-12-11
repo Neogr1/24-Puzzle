@@ -28,7 +28,7 @@ class Models(unittest.TestCase):
     def test_api_dispatch(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);native=root/"puzzle24";beam=root/"puzzle24_beam";native.touch();beam.touch()
-            app=server.App(native,root)
+            app=server.App(native,root,cache_seconds=0)
             board=list(range(25));board[23],board[24]=board[24],board[23]
             reply="found=1 optimal=1 lower=1 length=1 expanded=1 seconds=0.001 peak_nodes=2\nR\n"
             with patch.object(app,"missing",return_value=[]),patch.object(app,"invoke",return_value=reply) as invoke:

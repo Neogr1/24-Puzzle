@@ -20,7 +20,7 @@
 python tools/train.py train.csv model.txt
 ./build/puzzle24 bench --pdb 55554 --focal 16 --model model.txt --weight 1.2 --count 3 --steps 40
 ```
-The dataset labels only paths certified optimal; each suffix is also optimal. The shallow CPU MLP uses tile displacement features, is not admissible and only changes search ordering. An exploratory local training run obtained 3.57 moves MAE on a same-distribution validation split; not a test of uniform boards. No trained model is bundled; retrain using the script. A DeepCubeA-style large-scale value network and true batched learned search are not finished.
+The dataset labels only paths certified optimal; each suffix is also optimal. The shallow CPU MLP uses tile displacement features, is not admissible and only changes search ordering. An exploratory local training run obtained 3.57 moves MAE on a same-distribution validation split; not a test of uniform boards. No trained MLP model file is bundled; retrain using the script. Frozen small linear residual-ordering coefficients are included separately in the C++ research code. A DeepCubeA-style large-scale value network and true batched learned search are not finished.
 
 ## Adaptive weight controller
 
@@ -55,3 +55,16 @@ The independent BFS validator checks admissibility, incremental updates and exac
 Incremental evaluation updates only affected rows, columns, and PDB groups. Use `--full-heuristic` to compare against full recomputation.
 
 [Earlier benchmarks](../../benchmarks/summary.csv) · [Development roadmap](../../ROADMAP.md)
+
+## Current research CLI (2026-12-11)
+
+| Option | Purpose |
+| --- | --- |
+| `--component-zero` | Exact component-ranked zero-aware lookup; mutually exclusive with direct lookup |
+| `--reserve-records --packed-records` | Reserve storage and use 24-byte records |
+| `--packed-index 2` | Dense exact-key index |
+| `--packed-reclaim-percent 20 --packed-reclaim-single-pass` | Ranked reclamation, single-pass rebuild |
+| `--post-weight 1.4 --post-weight-until 2` | Warm2: fixed post-incumbent weight until two seconds from search start, then adaptive |
+| `--branch-stats` | Record completed forward expansions and mutually exclusive branching counters |
+
+These flags have compatibility constraints; use the exact [5 s reference command](../../README.md#current-models-2026-12-11). The current web API does not expose them. Learned Beam is an experimental ordering-only driver, not a CLI/web production mode. See [beam research](../research/layer-beam.md), [search experiments](../experiments/search.en.md), and [current roadmap](../../ROADMAP.md).

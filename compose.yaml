@@ -5,6 +5,8 @@ services:
       - "0.0.0.0:8080:8080"
     volumes:
       - pdb-data:/app/db
+    environment:
+      PDB_CACHE_SECONDS: "${PDB_CACHE_SECONDS:-600}"
     init: true
 volumes:
   pdb-data:

@@ -2,6 +2,9 @@
 
 [문서 목차](../README.md) | [English](solver.en.md)
 
+
+[주요 알고리즘 상세 기술 문서](../algorithms/README.md)에서 구현 수식, 의사코드와 파라미터를 확인할 수 있습니다.
+
 ## 탐색 알고리즘
 
 - Manhattan Distance 및 LIS 기반 Linear Conflict, Additive PDB, 여러 분할 및 대각선 대칭 휴리스틱의 최댓값을 활용합니다.

@@ -4,7 +4,7 @@ from pathlib import Path
 p=argparse.ArgumentParser();p.add_argument("root",type=Path);p.add_argument("--count",type=int,required=True);a=p.parse_args()
 print("| Mode | Eligible | Attempts | Prunes | Prune / attempt |")
 print("|---|---:|---:|---:|---:|")
-for mode,stride in [('component',0),('cover16',16),('cover64',64)]:
+for mode,stride in [('component',0),('fast4',4),('fast16',16)]:
     seen=set();tot=[0,0,0]
     for f in sorted(a.root.glob("*.csv")):
         if not re.fullmatch(mode+r'_\d+\.csv',f.name):continue

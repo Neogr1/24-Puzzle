@@ -12,7 +12,7 @@ cd 24-Puzzle
 docker compose up --build
 ```
 
-[http://localhost:8080](http://localhost:8080)에 접속합니다. Docker가 솔버와 작은 PDB를 준비하며, UI에서 검증된 Warm2 기본 프리셋을 선택하고 누락된 PDB를 생성할 수 있습니다. 추천 PDB가 준비되지 않았으면 빠른 시작을 사용하세요. 대형 PDB 생성에는 Docker 메모리 8GB 이상을 권장합니다. 데이터 보존을 위해 `docker compose down -v`는 피하세요. 네이티브 실행 및 LAN 접속은 [실행 가이드](docs/guide/usage.ko.md)를 참고하세요.
+[http://localhost:8080](http://localhost:8080)에 접속합니다. Docker는 실행용 솔버 두 개만 빌드하며 PDB는 필요할 때 볼륨에 생성합니다. UI에서 검증된 Warm2 기본 프리셋을 선택하고 누락된 PDB를 생성할 수 있습니다. 추천 PDB가 준비되지 않았으면 빠른 시작(준비된 PDB가 없으면 Linear Conflict) 또는 PDB 준비를 사용하세요. 대형 PDB 생성에는 Docker 메모리 8GB 이상을 권장합니다. 데이터 보존을 위해 `docker compose down -v`는 피하세요. 네이티브 실행 및 LAN 접속은 [실행 가이드](docs/guide/usage.ko.md)를 참고하세요.
 
 ## 네이티브 빌드
 

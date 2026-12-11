@@ -63,6 +63,7 @@ public:
                     }
                     slots[slot]=uint32_t(candidates.size());candidates.push_back({k,uint32_t(i),uint16_t(v),uint8_t(q),uint8_t(m)});
                 }
+                stats.peak_records=std::max(stats.peak_records,nodes.size()+candidates.size());
                 if(improved)return true; // finish accounting for the expanded parent
             }
             stats.peak_records=std::max(stats.peak_records,nodes.size()+candidates.size());

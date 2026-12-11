@@ -25,13 +25,47 @@ PROFILES = {
     "light": ("Linear Conflict", [], []),
     "balanced": ("55554 PDB", ["55554"], ["--packed-pdb"]),
     "six": ("6666 PDB", ["6666"], ["--packed-pdb"]),
+    "component": ("6666 Component Zero + Lazy", ["6666"], ["--packed-pdb","--zero-aware","--component-zero","--lazy-partitions"]),
     "zero": ("6666 Zero-Aware Direct + Lazy", ["6666"], ["--packed-pdb","--zero-aware","--zero-direct","--lazy-partitions"]),
     "dual": ("6666 + 6666b Zero-Aware Block", ["6666","6666b"], ["--packed-pdb","--zero-aware"]),
     "directdual": ("6666 + 6666b Zero-Aware Direct", ["6666","6666b"], ["--packed-pdb","--zero-aware","--zero-direct"]),
     "lazydual": ("6666 + 6666b Zero-Aware Lazy", ["6666","6666b"], ["--packed-pdb","--zero-aware","--lazy-partitions"]),
     "fastdual": ("6666 + 6666b Direct + Lazy", ["6666","6666b"], ["--packed-pdb","--zero-aware","--zero-direct","--lazy-partitions"]),
 }
-DATASETS = {"korf50":"korf50.txt", "deepcubea100":"deepcubea100.txt"}
+DATASETS = {"korf50":"korf50.txt", "deepcubea100":"deepcubea100.txt", "deepcubea496":"deepcubea496.txt", "own_uniform100":"own_uniform100.txt"}
+PACKED_STRATEGIES = ("packed32","dense32","reclaim20","single20","warm2")
+BEAM_STRATEGIES = ("beam","ranktie","rankglobal")
+LEGACY_STRATEGIES = ("adaptive","portfolio","stitch","perimeter","hybrid","fast","buckets","fastbuckets","lines","fastall","grouped","optimal","ida")
+MAX_RECORDS = 32000000
+def solve_command(profile,strategy,nodes,seconds,db):
+    _,parts,flags=PROFILES[profile]
+    if strategy in BEAM_STRATEGIES:
+        if profile!="component" or nodes!=0:raise ValueError("Beam requires Component Zero and automatic width")
+        return ["--root",str(db),"--seconds",str(seconds),"--mode",strategy]
+    if strategy in PACKED_STRATEGIES:
+        if profile!="component":raise ValueError("Packed research modes require Component Zero")
+        if strategy=="warm2" and seconds<=2:raise ValueError("Warm2 requires search time greater than 2 seconds")
+    elif nodes>8000000:raise ValueError("Legacy modes support at most 8M records")
+    args=["solve","--root",str(db),"--seconds",str(seconds),"--nodes",str(nodes),*flags]
+    if parts:args+=["--pdb",",".join(parts)]
+    if strategy in PACKED_STRATEGIES:
+        args+=["--adaptive","--compact","--portfolio","--fast-state","--bucket-lower","--fast-lines","--grouped-open","--reserve-records","--packed-records","--branch-stats"]
+        if strategy!="packed32":args+=["--packed-index","2"]
+        if strategy in ("reclaim20","single20","warm2"):args+=["--packed-reclaim-percent","20"]
+        if strategy in ("single20","warm2"):args.append("--packed-reclaim-single-pass")
+        if strategy=="warm2":args+=["--post-weight","1.4","--post-weight-until","2"]
+    elif strategy not in ("optimal","ida"):
+        args+=["--adaptive","--compact"]
+        if strategy!="adaptive":args.append("--portfolio")
+        if strategy in ("stitch","hybrid"):args.append("--stitch")
+        if strategy in ("perimeter","hybrid"):args+=["--perimeter","10"]
+        if strategy in ("fast","fastbuckets","fastall","grouped"):args.append("--fast-state")
+        if strategy in ("buckets","fastbuckets","fastall","grouped"):args.append("--bucket-lower")
+        if strategy in ("lines","fastall","grouped"):args.append("--fast-lines")
+        if strategy=="grouped":args.append("--grouped-open")
+    elif strategy=="optimal":args+=["--weight","1"]
+    else:args+=["--ida","--weight","1"]
+    return args
 GOAL = list(range(25))
 LAN_NETWORKS = tuple(IPv4Network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 
@@ -49,14 +83,16 @@ def replay(b,path):
     return b==GOAL
 
 class App:
-    def __init__(self,solver,db):
+    def __init__(self,solver,db,beam_solver=None):
         self.solver=str(solver.resolve())
+        sibling=solver.with_name("puzzle24_beam"+solver.suffix)
+        self.beam_solver=str((beam_solver or sibling).resolve()) if (beam_solver or sibling).is_file() else None
         self.db=db.resolve()
         self.busy=threading.Lock()
         self.status={"state":"idle","phase":"idle","step":"","detail":"","metrics":{},"timings":{}}
         self.status_lock=threading.Lock()
         self.started=self.phase_started=self.step_started=time.monotonic()
-        self.benchmarks=catalog()
+        self.benchmarks=catalog(beam_available=bool(self.beam_solver))
         self.recommended=recommend(self.benchmarks)
     def start_status(self,state,phase,detail,total=0):
         now=time.monotonic()
@@ -113,12 +149,12 @@ class App:
                     absent.append((p,i,zero))
         return absent
     def config(self):
-        return {"profiles":[{"id":p,"label":v[0],"ready":not self.missing(p),"missing":len(self.missing(p))} for p,v in PROFILES.items()],"status":self.snapshot(),"benchmarks":self.benchmarks,"recommended":self.recommended}
-    def invoke(self,args,timeout,input=None):
+        return {"profiles":[{"id":p,"label":v[0],"ready":not self.missing(p),"missing":len(self.missing(p))} for p,v in PROFILES.items()],"status":self.snapshot(),"benchmarks":self.benchmarks,"recommended":self.recommended,"beam_available":bool(self.beam_solver),"max_records":MAX_RECORDS}
+    def invoke(self,args,timeout,input=None,executable=None):
         # stdout is the stable CLI result protocol; stderr carries live progress.
         errors=deque(maxlen=20)
         with tempfile.TemporaryFile(mode="w+t",encoding="utf-8") as output:
-            with subprocess.Popen([self.solver,*args,"--progress"],cwd=ROOT,
+            with subprocess.Popen([executable or self.solver,*args,"--progress"],cwd=ROOT,
                     stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,
                     stdout=output,stderr=subprocess.PIPE,text=True,encoding="utf-8",errors="replace") as p:
                 def read_progress():
@@ -151,7 +187,7 @@ class App:
             for i,(p,g,zero) in enumerate(missing,1):
                 self.update_status("preparing","starting",f"{p} / {GROUPS[p][g]}")
                 args=["generate","--root",str(self.db),"--pdb",p,"--group",str(g)]
-                if zero:args.append("--zero-aware")
+                if zero:args+=["--zero-aware","--compact-generate"]
                 self.invoke(args,1800)
                 self.complete_group()
             if self.missing(profile):raise RuntimeError("PDB generation incomplete")
@@ -165,32 +201,23 @@ class App:
         if not valid_board(b):raise ValueError("Board must be a solvable permutation of 0..24 (24 = blank)")
         profile=data.get("profile",self.recommended["profile"])
         if not isinstance(profile,str) or profile not in PROFILES:raise ValueError("Unknown profile")
-        seconds=data.get("seconds",10);nodes=data.get("nodes",self.recommended["nodes"] if "profile" not in data else 3000000)
+        seconds=data.get("seconds",self.recommended["seconds"] if "profile" not in data else 10);nodes=data.get("nodes",self.recommended["nodes"] if "profile" not in data else 3000000)
         if type(seconds) not in (int,float) or not math.isfinite(seconds) or not 0.1<=seconds<=120:raise ValueError("Search time must be 0.1–120 seconds")
-        if type(nodes) is not int or not 1000<=nodes<=8000000:raise ValueError("Node limit must be 1,000–8,000,000")
         strategy=data.get("strategy",self.recommended["strategy"] if "profile" not in data else "adaptive")
-        if strategy not in ("adaptive","portfolio","stitch","perimeter","hybrid","fast","buckets","fastbuckets","lines","fastall","grouped","optimal","ida"):raise ValueError("Unknown search strategy")
+        if strategy not in LEGACY_STRATEGIES+PACKED_STRATEGIES+BEAM_STRATEGIES:raise ValueError("Unknown search strategy")
+        if strategy in BEAM_STRATEGIES:
+            if not self.beam_solver:raise ValueError("Build puzzle24_beam first")
+            if type(nodes) is not int or nodes!=0:raise ValueError("Beam uses automatic width (nodes=0)")
+        elif type(nodes) is not int or not 1000<=nodes<=MAX_RECORDS:raise ValueError("Node limit must be 1,000–32,000,000")
+        args=solve_command(profile,strategy,nodes,seconds,self.db)
         if not self.busy.acquire(blocking=False):raise BlockingIOError("Solver is busy")
         success=False
         try:
             if self.missing(profile):raise ValueError("Generate the selected PDBs first")
             _,parts,flags=PROFILES[profile]
             self.start_status("solving","loading",PROFILES[profile][0],sum(len(GROUPS[p]) for p in parts))
-            args=["solve","--root",str(self.db),"--seconds",str(seconds),"--nodes",str(nodes),*flags]
-            if parts:args+=["--pdb",",".join(parts)]
-            if strategy not in ("optimal","ida"):
-                args+=["--adaptive","--compact"]
-                if strategy!="adaptive":args.append("--portfolio")
-                if strategy in ("stitch","hybrid"):args.append("--stitch")
-                if strategy in ("perimeter","hybrid"):args+=["--perimeter","10"]
-                if strategy in ("fast","fastbuckets","fastall","grouped"):args.append("--fast-state")
-                if strategy in ("buckets","fastbuckets","fastall","grouped"):args.append("--bucket-lower")
-                if strategy in ("lines","fastall","grouped"):args.append("--fast-lines")
-                if strategy=="grouped":args.append("--grouped-open")
-            elif strategy=="optimal":args+=["--weight","1"]
-            else:args+=["--ida","--weight","1"]
             begin=time.monotonic()
-            raw=self.invoke(args,seconds+180," ".join(map(str,b))+"\n")
+            raw=self.invoke(args,seconds+180," ".join(map(str,b))+"\n",self.beam_solver if strategy in BEAM_STRATEGIES else None)
             wall=time.monotonic()-begin
             lines=raw.splitlines()
             if not lines:raise RuntimeError("Empty solver output")
@@ -239,7 +266,7 @@ class Handler(BaseHTTPRequestHandler):
             cases=[]
             for line in (ROOT/"benchmarks"/DATASETS[name]).read_text().splitlines():
                 if not line or line.startswith("#"):continue
-                i,d,*b=map(int,line.split());cases.append({"id":i,"optimal":d,"board":b})
+                i,d,*b=map(int,line.split());cases.append({"id":i,"optimal":d if d>=0 else None,"board":b})
             return self.json(200,cases)
         files={"/":("index.html","text/html"),"/app.js":("app.js","text/javascript"),"/style.css":("style.css","text/css")}
         if path not in files:return self.json(404,{"error":"Not found"})
@@ -272,9 +299,10 @@ def main():
     p.add_argument("--port",type=int,default=8080)
     p.add_argument("--solver",type=Path,default=ROOT/"build"/("puzzle24.exe" if os.name=="nt" else "puzzle24"))
     p.add_argument("--db",type=Path,default=ROOT/"db")
+    p.add_argument("--beam-solver",type=Path,default=None)
     a=p.parse_args()
     if not a.solver.is_file():p.error("Build the solver or pass --solver PATH")
-    server=ThreadingHTTPServer((a.host,a.port),Handler);server.app=App(a.solver,a.db)
+    server=ThreadingHTTPServer((a.host,a.port),Handler);server.app=App(a.solver,a.db,a.beam_solver)
     print(f"Puzzle24: http://localhost:{a.port}",flush=True)
     try:server.serve_forever()
     except KeyboardInterrupt:pass

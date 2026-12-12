@@ -82,10 +82,10 @@ void audit(){
         if(memo.lookup(k,x,y)!=(valid[slot]&&keys[slot]==k))throw std::logic_error("cache key audit");
         memo.store(k,h(b),line_conflict(b));
         keys[slot]=k;valid[slot]=true;
-        if(!memo.lookup(k,x,y)||x!=h(b)||y!=manhattan(b)+line_conflict(b))throw std::logic_error("cache store audit");
+        if(!memo.lookup(k,x,y)||x!=h(b)||y!=line_conflict(b))throw std::logic_error("cache store audit");
         ++cache_checks;
     }
-    std::cout<<"PASS "<<cache_checks<<" full-key cache collision checks\\n";
+    std::cout<<"PASS "<<cache_checks<<" full-key cache collision checks\n";
     size_t checked=0;for(size_t i=0;i<q.size();i+=17){auto [b,d]=q[i];BeamStats st;LayerBeam beam(b,h,st);std::string p;bool found=false;
         beam.pass(512,1,Clock::now()+std::chrono::seconds(2),p,found,h(b));
         if(!found||int(p.size())!=d||!replay(b,p)||st.legal!=st.inverse+st.duplicate+st.bound+st.enqueued)throw std::logic_error("beam exact audit");

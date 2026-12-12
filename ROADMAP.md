@@ -83,3 +83,5 @@
 - Cutoff4 600회 완료: Chain4와 150개 전체 해 길이 동일, RankV2 대비3/146/1, 그래프 평가 약49.5%, Korf 처리량 +5.98%. [CSV](benchmarks/chain_cutoff_5s_summary.csv). Interval4는 순위 점수 구간으로 확정 선택/제외 후보의 그래프 평가 생략. [공개496 포함 2584회](https://github.com/Neogr1/24-Puzzle/actions/runs/48825799508) 등록, 검증 대기. Warm2 기본 유지.
 
 - Interval4 전체2584회 완료: 공개496 Warm2/V2/Cutoff4/Interval4 exact353/334/340/340, extra.722/.722/.694/.694, worst8/4/4/4. Interval4 정밀 평가21.21%, Cutoff4 대비 처리량 -0.90%, 전체646 길이 동일. Cutoff4 저메모리 연구 후보, 웹 노출 미반영. [CSV](benchmarks/chain_interval_full_5s_summary.csv). Detour/long/cycle 보정48개 실제 학습, 검증 순위 최고75.99%로 Chain4 77.26% 미달, 미채택. [Stage24/48 750회](https://github.com/Neogr1/24-Puzzle/actions/runs/48910807472) 실행, frontier 최소 h 기반 선택적 Chain4 적용. 기본 추천 유지.
+
+- Stage24/48 750회 완료, Korf extra2.08/1.72/1.68/1.72/1.68, Own lengths103.48/103.14/103.12/103.14/103.14 (Warm2/V2/Cutoff4/Stage24/Stage48). Stage48 graph fraction17.30%/17.69%, 처리량 +6.15%/+6.06% vs Cutoff4, 품질 우위 없음. [CSV](benchmarks/chain_stage_5s_summary.csv). [Diverse3/12 750회](https://github.com/Neogr1/24-Puzzle/actions/runs/48912946721): h 경계+2 탐색 다양성 제한 할당, 기존 하한 유지. Cutoff4 웹 통합 브랜치 검증 대기, Warm2 기본 유지.

@@ -28,6 +28,10 @@ inline bool macro_suffix_dfs(Board& b,int z,int distance,unsigned up,unsigned pr
 inline bool macro_suffix(const Board& b,int distance,unsigned up,unsigned cap,
                          MacroClock::time_point deadline,std::string& path,unsigned& visited){
     auto copy=b;path.clear();visited=0;
-    return macro_suffix_dfs(copy,blank(copy),distance,up,255,cap,visited,deadline,path);
+    // Prefer a zero-detour suffix globally before trying the one-up variant.
+    if(macro_suffix_dfs(copy,blank(copy),distance,0,255,cap,visited,deadline,path))return true;
+    if(up&&visited<cap&&MacroClock::now()<deadline)
+        return macro_suffix_dfs(copy,blank(copy),distance,up,255,cap,visited,deadline,path);
+    return false;
 }
 }

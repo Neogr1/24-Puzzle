@@ -28,7 +28,8 @@ void audit(){
 }
 int main(int argc,char** argv){try{
     if(argc==2&&std::string(argv[1])=="audit"){audit();return 0;}
-    if(argc!=3)throw std::invalid_argument("usage: neighbor_labels DB PROBE_TXT");
+    if(argc!=4)throw std::invalid_argument("usage: neighbor_labels DB PROBE_TXT MILLISECONDS");
+    int ms=std::stoi(argv[3]);if(ms<50||ms>5000)throw std::invalid_argument("probe budget");
     Heuristic h;h.fast_lines=h.lazy_partitions=true;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);
     std::ifstream f(argv[2]);if(!f)throw std::runtime_error("missing probes");
     std::cout<<"case,parent_distance,good_h,child_h,move_pos,good_pos,status,distance,expanded,cache_hits,seconds,path,board\n";
@@ -43,7 +44,7 @@ int main(int argc,char** argv){try{
         auto c=b,g=b;std::swap(c[z],c[q]);std::swap(g[z],g[gq]);
         int ch=h(c);if(h(g)!=gh||gh>d-1||ch>d+1||!seen.insert(pack(c)).second)throw std::logic_error("probe h/duplicate");
         auto t=Clock::now();Probe r;std::string status="different_h";
-        if(ch==gh){r=classify(c,d,h,t+std::chrono::milliseconds(50));status=r.status==Status::found?"found":r.status==Status::exhausted?"exhausted":"timeout";}
+        if(ch==gh){r=classify(c,d,h,t+std::chrono::milliseconds(ms));status=r.status==Status::found?"found":r.status==Status::exhausted?"exhausted":"timeout";}
         double sec=std::chrono::duration<double>(Clock::now()-t).count();
         std::cout<<i<<','<<d<<','<<gh<<','<<ch<<','<<q<<','<<gq<<','<<status<<','<<r.distance<<','<<r.expanded<<','<<r.hits<<','<<std::setprecision(9)<<sec<<','<<r.path<<',';
         for(int p=0;p<N;++p)std::cout<<(p?" ":"")<<int(c[p]);

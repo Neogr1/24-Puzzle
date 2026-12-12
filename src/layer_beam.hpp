@@ -3,6 +3,7 @@
 #include "ranked_beam_node.hpp"
 #include "beam_rank_v2.hpp"
 #include "beam_chain_rank.hpp"
+#include "downhill_finish.hpp"
 #include <chrono>
 #include <limits>
 #include <numeric>
@@ -11,7 +12,7 @@ namespace p24 {
 struct BeamStats {
     uint64_t expanded=0,legal=0,inverse=0,duplicate=0,bound=0,enqueued=0,dropped=0,passes=0,layers=0,improvements=0;
     size_t peak_records=0;
-    uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0;
+    uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0,suffix_probes=0,suffix_expanded=0,suffix_success=0,suffix_moves=0;
 };
 class LayerBeam {
     using Node=RankedBeamNode;
@@ -20,7 +21,7 @@ class LayerBeam {
     const Heuristic& h;
     IncrementalHeuristic inc;
     BeamStats& stats;
-    unsigned rank_mode=0;
+    unsigned rank_mode=0,suffix_mode=0;
     using Clock=std::chrono::steady_clock;
     static uint64_t mix(uint64_t x){x^=x>>30;x*=0xbf58476d1ce4e5b9ULL;x^=x>>27;x*=0x94d049bb133111ebULL;return x^(x>>31);}
     static std::string path(const std::vector<Node>& nodes,uint32_t id){
@@ -28,7 +29,7 @@ class LayerBeam {
         std::reverse(p.begin(),p.end());return p;
     }
 public:
-    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
+    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0,unsigned suffix=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode),suffix_mode(suffix){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");if(suffix>2)throw std::invalid_argument("suffix mode");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
     bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower){
         if(!width||width>65536)throw std::invalid_argument("beam width");
@@ -48,11 +49,26 @@ public:
         for(int depth=0;depth<180&&begin<end&&depth<upper;++depth){
             if(Clock::now()>=deadline)return false;
             ++stats.layers;candidates.clear();raw_scores.clear();std::fill(slots.begin(),slots.end(),NONE);
-            bool improved=false;
+            bool improved=false;unsigned probes=0;
             for(size_t i=begin;i<end;++i){
                 if((stats.expanded&127)==0&&Clock::now()>=deadline)return improved;
                 auto r=nodes[i];if(depth+int(r.h())>=upper)continue;
-                Board b=unpack(r.key);inc.reset(b);++stats.expanded;
+                Board b=unpack(r.key);
+                if(suffix_mode&&r.h()<=24&&probes<8){
+                    int md0=manhattan(b);
+                    int budget=md0+(suffix_mode==2?2:0);
+                    if(int(r.h())<=budget&&depth+budget<upper){
+                        ++probes;++stats.suffix_probes;
+                        unsigned fuel=128;std::string tail;
+                        if(finish_suffix(b,int(r.z()),md0,budget,int(r.move()),fuel,tail,deadline,stats.suffix_expanded)){
+                            auto p=path(nodes,uint32_t(i))+tail;
+                            if(!replay(start,p)||int(p.size())>=upper||int(p.size())<lower||p.size()!=size_t(depth)+tail.size())throw std::logic_error("invalid suffix");
+                            best=std::move(p);found=true;++stats.improvements;++stats.suffix_success;stats.suffix_moves+=tail.size();
+                            return true;
+                        }
+                    }
+                }
+                inc.reset(b);++stats.expanded;
                 double tile_sum=rank_mode>=4?chain_sum(b,chain_mode):rank_mode==3?rank_v2_sum(b):0.;
                 int misplaced=0;if(rank_mode&&rank_mode<3)for(int p=0;p<N;++p)misplaced+=b[p]!=BLANK&&b[p]!=p;
                 for(int m=0;m<4;++m){

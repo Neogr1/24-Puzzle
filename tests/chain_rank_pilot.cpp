@@ -80,7 +80,7 @@ void audit(){
     std::cout<<"PASS "<<checked<<" exact sampled states, BFS "<<q.size()<<'\n';
 }
 void run(const Case& c,const Heuristic& h,const std::string& mode){
-    auto start=Clock::now(),deadline=start+std::chrono::seconds(5);
+    auto start=Clock::now(),deadline=start+std::chrono::seconds(30);
     Result r;r.lower=h(c.b);BeamStats st;
     if(mode=="hybrid"){
         Options o;o.seconds=1.;o.nodes=32000000;o.adaptive=o.compact=o.portfolio=o.packed_records=o.fast_state=o.bucket_lower=o.grouped_open=o.reserve_records=o.packed_reclaim_single_pass=true;

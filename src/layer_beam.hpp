@@ -8,10 +8,29 @@
 #include <numeric>
 #include <stdexcept>
 namespace p24 {
+// Exact full-key memoization. No path, depth, incumbent or pruning decision cached.
+class BeamHeuristicCache {
+    struct Entry { Key key{};uint16_t h=0,lc=0;bool valid=false; };
+    static_assert(sizeof(Entry)==24);
+    std::vector<Entry> entries;
+public:
+    explicit BeamHeuristicCache(unsigned bits=0):entries(bits?size_t(1)<<bits:0){}
+    bool lookup(const Key& k,int& h,int& lc) const {
+        if(entries.empty())return false;
+        const auto& e=entries[Hash{}(k)&(entries.size()-1)];
+        if(!e.valid||e.key!=k)return false;
+        h=e.h;lc=e.lc;return true;
+    }
+    void store(const Key& k,int h,int lc){
+        if(entries.empty())return;
+        if(h<0||h>511||lc<0||lc>511)throw std::logic_error("cache value range");
+        entries[Hash{}(k)&(entries.size()-1)]={k,uint16_t(h),uint16_t(lc),true};
+    }
+};
 struct BeamStats {
     uint64_t expanded=0,legal=0,inverse=0,duplicate=0,bound=0,enqueued=0,dropped=0,passes=0,layers=0,improvements=0;
     size_t peak_records=0;
-    uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0;
+    uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0,cache_hits=0,cache_misses=0,cache_audits=0;
 };
 class LayerBeam {
     using Node=RankedBeamNode;
@@ -21,6 +40,7 @@ class LayerBeam {
     IncrementalHeuristic inc;
     BeamStats& stats;
     unsigned rank_mode=0;
+    BeamHeuristicCache* cache=nullptr;
     using Clock=std::chrono::steady_clock;
     static uint64_t mix(uint64_t x){x^=x>>30;x*=0xbf58476d1ce4e5b9ULL;x^=x>>27;x*=0x94d049bb133111ebULL;return x^(x>>31);}
     static std::string path(const std::vector<Node>& nodes,uint32_t id){
@@ -28,7 +48,7 @@ class LayerBeam {
         std::reverse(p.begin(),p.end());return p;
     }
 public:
-    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
+    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0,BeamHeuristicCache* memo=nullptr):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode),cache(memo){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");if(cache&&(!mode||!h.lazy_partitions||!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions))throw std::invalid_argument("cache requires fixed ranked heuristic");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
     bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower){
         if(!width||width>65536)throw std::invalid_argument("beam width");
@@ -62,7 +82,19 @@ public:
                     size_t slot=Hash{}(k)&(size-1);
                     while(slots[slot]!=NONE&&candidates[slots[slot]].key!=k)slot=(slot+1)&(size-1);
                     if(slots[slot]!=NONE){++stats.duplicate;continue;}
-                    int lc=0;int z=int(r.z());std::swap(b[z],b[q]);int v=inc.after(b,tile,q,z,rank_mode?&lc:nullptr);std::swap(b[z],b[q]);
+                    int lc=0;int z=int(r.z()),v=0;
+                    if(cache&&cache->lookup(k,v,lc)){
+                        ++stats.cache_hits;
+                        // Deterministic sparse cross-check against uncached incremental evaluation.
+                        if((stats.cache_hits&4095u)==1u){
+                            int check_lc=0;std::swap(b[z],b[q]);int check=inc.after(b,tile,q,z,&check_lc);std::swap(b[z],b[q]);
+                            if(check!=v||check_lc!=lc)throw std::logic_error("heuristic cache mismatch");
+                            ++stats.cache_audits;
+                        }
+                    }else{
+                        std::swap(b[z],b[q]);v=inc.after(b,tile,q,z,rank_mode?&lc:nullptr);std::swap(b[z],b[q]);
+                        if(cache){++stats.cache_misses;cache->store(k,v,lc);}
+                    }
                     if(depth+1+v>=upper){++stats.bound;continue;}
                     ++stats.enqueued;
                     if(k==target){

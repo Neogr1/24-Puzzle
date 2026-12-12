@@ -3,10 +3,10 @@ on:
   push:
     branches: ['research/mix3-heuristic-cache']
     paths: ['.github/workflows/benchmark-mix3-cache-5s.yml']
+  workflow_dispatch:
 concurrency:
   group: mix3-cache-pilot
   cancel-in-progress: true
-  workflow_dispatch:
 permissions:
   contents: read
   actions: read

@@ -1,7 +1,7 @@
 name: Modern web model integration
 on:
   push:
-    branches: [main, 'perf/resident-pdb', 'ui/cutoff4-integration']
+    branches: [main, 'perf/resident-pdb', 'ui/cutoff4-integration', 'ui/mix3-integration']
     paths: ['.github/workflows/web-modern-smoke.yml','web/**','src/beam_main.cpp','src/beam_command.hpp','src/layer_beam.hpp','src/beam_chain_rank.hpp','src/resident_pdb.hpp','src/main.cpp','Dockerfile','CMakeLists.txt']
   workflow_dispatch:
 permissions:
@@ -39,12 +39,14 @@ jobs:
           assert get("/api/cases/own_uniform100")[0]["optimal"] is None
           cutoff=next(r for r in config["benchmarks"] if r["strategy"]=="cutoff4" and r["suite"]=="deepcubea496")
           assert cutoff["exact"]==340 and cutoff["cases"]==496 and cutoff["nodes"]==0
+          mix=next(r for r in config["benchmarks"] if r["strategy"]=="mix3" and r["suite"]=="deepcubea496")
+          assert mix["exact"]==345 and mix["cases"]==496 and mix["nodes"]==0
           board=get("/api/cases/korf50")[0]["board"]
           def solve(data):
               req=urllib.request.Request(base+"/api/solve",data=json.dumps(data).encode(),headers={"Content-Type":"application/json"})
               with urllib.request.urlopen(req,timeout=240) as r:return json.load(r)
-          for i,mode in enumerate(("packed32","dense32","reclaim20","single20","warm2","beam","ranktie","rankglobal","rankv2","cutoff4")):
-              data=dict(board=board,profile="component",strategy=mode,seconds=5,nodes=0 if mode in ("beam","ranktie","rankglobal","rankv2","cutoff4") else 32000000)
+          for i,mode in enumerate(("packed32","dense32","reclaim20","single20","warm2","beam","ranktie","rankglobal","rankv2","cutoff4","mix3")):
+              data=dict(board=board,profile="component",strategy=mode,seconds=5,nodes=0 if mode in ("beam","ranktie","rankglobal","rankv2","cutoff4","mix3") else 32000000)
               result=solve(data)
               assert result["pdb_cache_hit"]==(i>0),result
               assert result["progress"]["groups_done"]==result["progress"]["groups_total"]

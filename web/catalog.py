@@ -65,6 +65,7 @@ def catalog(beam_available=True):
         ("beam_learned_selection_5s_summary.csv",48780284119,5,{"warm2":("warm2","Warm2 32M","research"),"beam":("beam","Pure Beam","experimental"),"ranktie":("ranktie","Rank-Tie Beam","candidate"),"rankglobal":("rankglobal","Rank-Global Beam","experimental")}),
         ("beam_rank_v2_full_5s_summary.csv",48792494048,5,{"warm2":("warm2","Warm2 32M","research"),"ranktie":("ranktie","Rank-Tie Beam","research"),"rankv2":("rankv2","Rank v2 Beam","candidate")}),
         ("chain_interval_full_5s_summary.csv",48825799508,5,{"warm2":("warm2","Warm2 32M","research"),"rankv2":("rankv2","Rank v2 Beam","research"),"cutoff4":("cutoff4","Cutoff4 Beam","candidate")}),
+        ("diverse_portfolio_full_5s_summary.csv",48917010345,5,{"warm2":("warm2","Warm2 32M","research"),"cutoff4":("cutoff4","Cutoff4 Beam","research"),"mix3":("mix3","Mix3 Beam","candidate")}),
     )
     def optional(r,*keys):
         for k in keys:
@@ -76,11 +77,11 @@ def catalog(beam_available=True):
                 if run and r.get("run") and int(r["run"])!=run:continue
                 if r["mode"] not in modes:continue
                 strategy,label,kind=modes[r["mode"]]
-                if strategy in ("beam","ranktie","rankglobal","rankv2","cutoff4") and not beam_available:continue
+                if strategy in ("beam","ranktie","rankglobal","rankv2","cutoff4","mix3") and not beam_available:continue
                 suite=r["suite"];n=int(r["n"])
                 rows.append(dict(id=f"{filename}-{suite}-{r['mode']}",suite=suite,run=run or None,
                     source=filename,label=label,kind=kind,profile="component",strategy=strategy,
-                    nodes=0 if strategy in ("beam","ranktie","rankglobal","rankv2","cutoff4") else 32000000,seconds=budget,cases=n,
+                    nodes=0 if strategy in ("beam","ranktie","rankglobal","rankv2","cutoff4","mix3") else 32000000,seconds=budget,cases=n,
                     solved=int(r.get("solved") or n),exact=int(r["exact"]) if r.get("exact") else None,
                     mean=optional(r,"mean_error_pct"),p95=None,extra=optional(r,"mean_extra"),
                     mean_length=optional(r,"mean_length"),worst=optional(r,"worst_extra","worst"),

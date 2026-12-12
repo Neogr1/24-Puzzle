@@ -2,13 +2,14 @@
 const $=id=>document.getElementById(id),goal=Array.from({length:25},(_,i)=>i);
 let board=[...goal],original=[...goal],frames=[],step=0,timer=null,busy=false,profiles=[],cases=[],reference=null,inputName="직접 입력";
 let benchmarks=[],recommended=null,beamAvailable=false,modelChoices=[],selectedModel=null,comparisonSuite="deepcubea496";
-const beamStrategies=["beam","ranktie","rankglobal","rankv2","cutoff4"],packedStrategies=["packed32","dense32","reclaim20","single20","warm2"];
+const beamStrategies=["beam","ranktie","rankglobal","rankv2","cutoff4","mix3"],packedStrategies=["packed32","dense32","reclaim20","single20","warm2"];
 const modelSource=r=>r.run?"https://github.com/Neogr1/24-Puzzle/actions/runs/"+r.run:"https://github.com/Neogr1/24-Puzzle/blob/main/benchmarks/"+r.source;
 // A model is an executable configuration, not a historical benchmark row.
 const configKey=r=>[r.profile,r.strategy,r.nodes].join("|");
 const suiteNames={deepcubea496:"DeepCubeA496 (496문제)",korf50:"Korf50 (50문제)",deepcubea100:"DeepCubeA100 (100문제)",own_uniform100:"OwnUniform100 (100문제, 최적해 미확인)"};
 const strategyInfo={
   warm2:["Warm2","현재 기본 추천. 첫 해를 찾은 뒤 짧은 해를 집중 탐색합니다."],
+  mix3:["Mix3 Beam","Cutoff4와 3.125% 우회 슬롯 탐색을 교대합니다. 공개496 평균 초과 0.673수, 최대 4수의 저메모리 후보입니다."],
   cutoff4:["Cutoff4 Beam","연쇄 정렬 가능성을 선택 경계에서 평가합니다. 공개496에서 Rank v2보다 평균 해가 짧았던 저메모리 후보입니다."],
   rankv2:["Rank v2 Beam","11개 특징으로 후보 순위를 판단합니다. 기존 Rank-Tie보다 짧은 해를 찾고 메모리 사용량이 적은 대안입니다."],
   ranktie:["Rank-Tie Beam","5개 특징을 사용하는 이전 학습 기반 비교 모델입니다."],
@@ -20,8 +21,8 @@ const strategyInfo={
   packed32:["Packed","압축된 탐색 기록을 사용하는 모델입니다."],
   grouped:["Grouped OPEN","같은 탐색 점수의 상태를 묶어 관리합니다."]
 };
-const modernOrder=["warm2","cutoff4","rankv2","ranktie","beam","single20","reclaim20","dense32","packed32","rankglobal"];
-const groupLabel=m=>m.key===configKey(recommended||{})?"기본 추천":m.strategy==="cutoff4"?"저메모리 후보":m.modern?"실험·비교용":"이전 비교용";
+const modernOrder=["warm2","mix3","cutoff4","rankv2","ranktie","beam","single20","reclaim20","dense32","packed32","rankglobal"];
+const groupLabel=m=>m.key===configKey(recommended||{})?"기본 추천":m.strategy==="mix3"?"저메모리 후보":m.modern?"실험·비교용":"이전 비교용";
 const kindRank=m=>m.key===configKey(recommended||{})?-1:modernOrder.includes(m.strategy)?modernOrder.indexOf(m.strategy):100;
 function collectModels(rows){
   const groups=new Map();

@@ -11,7 +11,7 @@ namespace p24 {
 struct BeamStats {
     uint64_t expanded=0,legal=0,inverse=0,duplicate=0,bound=0,enqueued=0,dropped=0,passes=0,layers=0,improvements=0;
     size_t peak_records=0;
-    uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0;
+    uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0;
 };
 class LayerBeam {
     using Node=RankedBeamNode;
@@ -28,7 +28,7 @@ class LayerBeam {
         std::reverse(p.begin(),p.end());return p;
     }
 public:
-    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>6||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
+    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
     bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower){
         if(!width||width>65536)throw std::invalid_argument("beam width");
@@ -38,7 +38,7 @@ public:
         if(start==goal()){best.clear();found=true;return true;}
         std::vector<Node> nodes,candidates;
         nodes.reserve(width*32+1);candidates.reserve(width*4);
-        const bool deferred=rank_mode==6;const unsigned chain_mode=deferred?5:rank_mode;
+        const bool deferred=rank_mode>=6;const unsigned chain_mode=deferred?5:rank_mode;
         std::vector<double> raw_scores;if(deferred)raw_scores.reserve(width*4);
         size_t size=1;while(size<width*8)size*=2;
         std::vector<uint32_t> slots(size,NONE);
@@ -87,17 +87,36 @@ public:
                 return a.key.lo!=b.key.lo?a.key.lo<b.key.lo:a.key.hi<b.key.hi;
             };
             if(candidates.size()>width){
-                unsigned cutoff=0;if(rank_mode){std::array<size_t,512> counts{};for(const auto& n:candidates)++counts[n.h()];size_t sum=0;while(cutoff<511&&(sum+=counts[cutoff])<width)++cutoff;++stats.rank_truncations;
-                    if(deferred){if(raw_scores.size()!=candidates.size())throw std::logic_error("deferred scores");
-                        // Lower-h nodes are retained unconditionally, higher-h nodes discarded.
-                        // Only a partially retained cutoff group needs the expensive graph score.
-                        if(sum>width)for(size_t j=0;j<candidates.size();++j){auto& n=candidates[j];if(n.h()!=cutoff)continue;
+                unsigned cutoff=0;size_t quota=0;
+                if(rank_mode){
+                    std::array<size_t,512> counts{};for(const auto& n:candidates)++counts[n.h()];
+                    size_t sum=0;while(cutoff<511&&(sum+=counts[cutoff])<width)++cutoff;++stats.rank_truncations;
+                    const size_t boundary_keep=width-(sum-counts[cutoff]);
+                    // Only exchange original boundary slots. Never sacrifice a strictly better h.
+                    if(rank_mode>=7&&cutoff<=509){
+                        quota=std::min({width/(rank_mode==7?32u:8u),boundary_keep,counts[cutoff+2]});
+                    }
+                    if(deferred){
+                        if(raw_scores.size()!=candidates.size())throw std::logic_error("deferred scores");
+                        const bool partial_boundary=boundary_keep>quota&&boundary_keep-quota<counts[cutoff];
+                        const bool partial_explore=quota&&quota<counts[cutoff+2];
+                        for(size_t j=0;j<candidates.size();++j){
+                            auto& n=candidates[j];
+                            if(!((partial_boundary&&n.h()==cutoff)||(partial_explore&&n.h()==cutoff+2)))continue;
                             const unsigned rank=rank_v2_quantize(chain_local(unpack(n.key),int(n.z()),raw_scores[j],5));
                             n.meta=(n.meta&((1u<<17)-1))|(rank<<17);++stats.rank_evaluations;
                         }
                     }
                 }
-                std::nth_element(candidates.begin(),candidates.begin()+width,candidates.end(),better);
+                const size_t core=width-quota;
+                if(core)std::nth_element(candidates.begin(),candidates.begin()+core,candidates.end(),better);
+                if(quota){
+                    auto first=candidates.begin()+core;
+                    auto last=std::partition(first,candidates.end(),[&](const Node& n){return n.h()==cutoff+2;});
+                    if(size_t(last-first)<quota)throw std::logic_error("diversity quota");
+                    if(size_t(last-first)>quota)std::nth_element(first,first+quota,last,better);
+                    stats.diversity_reserved+=quota;++stats.diversity_layers;
+                }
                 if(rank_mode)for(size_t j=0;j<width;++j)stats.rank_higher_kept+=candidates[j].h()>cutoff;
                 stats.dropped+=candidates.size()-width;candidates.resize(width);
             }

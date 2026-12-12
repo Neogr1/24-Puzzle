@@ -91,3 +91,5 @@
 - Mix3 전체2584회 검증 완료: 공개496 exact Warm2/Cutoff4/Diverse3/Mix3=357/340/344/345, extra.698/.694/.681/.673, worst8/4/4/4. Mix3 vs Cutoff4 9/637/0 전체646. [CSV](benchmarks/diverse_portfolio_full_5s_summary.csv). Mix3 저메모리 연구 후보, 웹 미통합. [Cache18/20 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/48923654380) 정확 h/LC 재평가 제거, 6/24MiB 추가, 수정된 검증 실행 대기. Warm2 기본 유지.
 
 - Cache18/20 600회 완료: Korf 적중4.87/11.29%, EPS -13.25/-21.61% vs Mix3, 각각0/149/1. [CSV](benchmarks/mix3_cache_5s_summary.csv), 미채택. [Recent2/4 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/48930072897): 현재 Pass에서 2/4 또는 2/4/6/8 이전 깊이의 확장 상태 중복 제거. [Mix3 웹 PR2](https://github.com/Neogr1/24-Puzzle/pull/2) 검증 대기, 기본 Warm2 유지.
+
+- Recent2/4 600회 완료: Korf extra1.52 유지, Own103.06, 둘 다 Mix3 대비3/146/1, Korf EPS -16.1/-24.9%, 미채택. [CSV](benchmarks/mix3_recent_5s_summary.csv). Mix3 웹 PR2 검증 통과 main 병합. [Finish0/1 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/48941866729): h<=24에서 MD 감소 연쇄 및 최대1회 우회 suffix DFS, 레이어 최대8회/128노드, 실패 시 기존 탐색 유지. Warm2 기본 유지.

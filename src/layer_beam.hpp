@@ -11,7 +11,7 @@ namespace p24 {
 struct BeamStats {
     uint64_t expanded=0,legal=0,inverse=0,duplicate=0,bound=0,enqueued=0,dropped=0,passes=0,layers=0,improvements=0;
     size_t peak_records=0;
-    uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0;
+    uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0,recent_pruned=0,recent_probes=0;
 };
 class LayerBeam {
     using Node=RankedBeamNode;
@@ -21,6 +21,7 @@ class LayerBeam {
     IncrementalHeuristic inc;
     BeamStats& stats;
     unsigned rank_mode=0;
+    unsigned recent_depths=0;
     using Clock=std::chrono::steady_clock;
     static uint64_t mix(uint64_t x){x^=x>>30;x*=0xbf58476d1ce4e5b9ULL;x^=x>>27;x*=0x94d049bb133111ebULL;return x^(x>>31);}
     static std::string path(const std::vector<Node>& nodes,uint32_t id){
@@ -28,7 +29,7 @@ class LayerBeam {
         std::reverse(p.begin(),p.end());return p;
     }
 public:
-    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
+    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0,unsigned history=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode),recent_depths(history){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");if(history>4)throw std::invalid_argument("history depth");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
     bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower){
         if(!width||width>65536)throw std::invalid_argument("beam width");
@@ -42,17 +43,38 @@ public:
         std::vector<double> raw_scores;if(deferred)raw_scores.reserve(width*4);
         size_t size=1;while(size<width*8)size*=2;
         std::vector<uint32_t> slots(size,NONE);
+        // Exact keys of previously expanded parents, in parity-matched rings.
+        // A rejected/dropped node is NEVER inserted. Local to one beam pass.
+        const unsigned rings=recent_depths?2*recent_depths+2:0;
+        std::vector<std::vector<uint32_t>> history(rings);
+        for(auto& table:history)table.assign(size,NONE);
+        auto in_history=[&](const Key& k,unsigned child_depth){
+            for(unsigned delta=2;delta<=2*recent_depths&&delta<=child_depth;delta+=2){
+                const auto& table=history[(child_depth-delta)%rings];
+                size_t slot=Hash{}(k)&(size-1);
+                while(table[slot]!=NONE&&nodes[table[slot]].key!=k)slot=(slot+1)&(size-1);
+                if(table[slot]!=NONE)return true;
+            }
+            return false;
+        };
         nodes.emplace_back(pack(start),NONE,unsigned(h(start)),unsigned(blank(start)),255);
         const Key target=pack(goal());
         size_t begin=0,end=1;
         for(int depth=0;depth<180&&begin<end&&depth<upper;++depth){
             if(Clock::now()>=deadline)return false;
+            if(rings)std::fill(history[unsigned(depth)%rings].begin(),history[unsigned(depth)%rings].end(),NONE);
             ++stats.layers;candidates.clear();raw_scores.clear();std::fill(slots.begin(),slots.end(),NONE);
             bool improved=false;
             for(size_t i=begin;i<end;++i){
                 if((stats.expanded&127)==0&&Clock::now()>=deadline)return improved;
                 auto r=nodes[i];if(depth+int(r.h())>=upper)continue;
                 Board b=unpack(r.key);inc.reset(b);++stats.expanded;
+                if(rings){
+                    auto& table=history[unsigned(depth)%rings];
+                    size_t slot=Hash{}(r.key)&(size-1);
+                    while(table[slot]!=NONE&&nodes[table[slot]].key!=r.key)slot=(slot+1)&(size-1);
+                    table[slot]=uint32_t(i);
+                }
                 double tile_sum=rank_mode>=4?chain_sum(b,chain_mode):rank_mode==3?rank_v2_sum(b):0.;
                 int misplaced=0;if(rank_mode&&rank_mode<3)for(int p=0;p<N;++p)misplaced+=b[p]!=BLANK&&b[p]!=p;
                 for(int m=0;m<4;++m){
@@ -62,6 +84,7 @@ public:
                     size_t slot=Hash{}(k)&(size-1);
                     while(slots[slot]!=NONE&&candidates[slots[slot]].key!=k)slot=(slot+1)&(size-1);
                     if(slots[slot]!=NONE){++stats.duplicate;continue;}
+                    if(rings){++stats.recent_probes;if(in_history(k,unsigned(depth+1))){++stats.recent_pruned;++stats.duplicate;continue;}}
                     int lc=0;int z=int(r.z());std::swap(b[z],b[q]);int v=inc.after(b,tile,q,z,rank_mode?&lc:nullptr);std::swap(b[z],b[q]);
                     if(depth+1+v>=upper){++stats.bound;continue;}
                     ++stats.enqueued;

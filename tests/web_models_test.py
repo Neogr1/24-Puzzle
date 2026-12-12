@@ -10,11 +10,13 @@ class Models(unittest.TestCase):
         self.assertEqual(len({r["id"] for r in rows}),len(rows))
         self.assertEqual(recommend(rows)["strategy"],"warm2")
         self.assertEqual(recommend(rows)["seconds"],5)
-        self.assertTrue({"packed32","dense32","reclaim20","single20","warm2","beam","ranktie","rankglobal","rankv2"}<={r["strategy"] for r in rows})
+        self.assertTrue({"packed32","dense32","reclaim20","single20","warm2","beam","ranktie","rankglobal","rankv2","cutoff4"}<={r["strategy"] for r in rows})
         for r in rows:
             server.solve_command(r["profile"],r["strategy"],r["nodes"],r["seconds"],Path("db"))
             if r["suite"]=="own_uniform100":self.assertIsNone(r["exact"])
         self.assertFalse(any(r["strategy"] in server.BEAM_STRATEGIES for r in catalog(False)))
+        cutoff=next(r for r in rows if r["strategy"]=="cutoff4" and r["suite"]=="deepcubea496")
+        self.assertEqual((cutoff["exact"],cutoff["cases"],cutoff["seconds"],cutoff["nodes"]),(340,496,5,0))
     def test_exact_flags(self):
         warm=server.solve_command("component","warm2",32000000,5,Path("db"))
         for flag in ("--component-zero","--packed-records","--reserve-records","--packed-index","--packed-reclaim-single-pass","--post-weight-until","--grouped-open","--branch-stats"):self.assertIn(flag,warm)
@@ -32,8 +34,8 @@ class Models(unittest.TestCase):
             board=list(range(25));board[23],board[24]=board[24],board[23]
             reply="found=1 optimal=1 lower=1 length=1 expanded=1 seconds=0.001 peak_nodes=2\nR\n"
             with patch.object(app,"missing",return_value=[]),patch.object(app,"invoke",return_value=reply) as invoke:
-                for strategy in ("warm2","ranktie","rankv2","reclaim20","single20"):
-                    n=0 if strategy in ("ranktie","rankv2") else 32000000
+                for strategy in ("warm2","ranktie","rankv2","cutoff4","reclaim20","single20"):
+                    n=0 if strategy in ("ranktie","rankv2","cutoff4") else 32000000
                     result=app.solve(dict(board=board,profile="component",strategy=strategy,nodes=n,seconds=5))
                     self.assertEqual(result["path"],"R")
                     self.assertEqual(invoke.call_args.args[3],str(beam.resolve()) if n==0 else None)

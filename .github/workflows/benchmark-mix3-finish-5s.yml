@@ -1,0 +1,90 @@
+name: Mix3 bounded downhill suffix completion pilot
+on:
+  push:
+    branches: ['research/mix3-downhill-finish']
+    paths: ['.github/workflows/benchmark-mix3-finish-5s.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: dpkg -s zlib1g-dev time >/dev/null 2>&1 || sudo apt-get install -y zlib1g-dev time
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF && cmake --build build --target puzzle24 --parallel 2
+      - run: g++ -std=c++20 -O3 -Wall -Wextra -Isrc tests/chain_rank_pilot.cpp -lz -o /tmp/layer_beam
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          shard=${{ matrix.shard }}
+          bash tools/capture_benchmark_env.sh > "results/environment_$shard.txt"
+          lscpu > "results/cpu_$shard.txt"
+          g++ --version > "results/compiler_$shard.txt"
+          git rev-parse HEAD > "results/commit_$shard.txt"
+          python3 tools/validate_corpora.py
+          python3 tools/make_own_corpus.py
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          test -n "$cpu"
+          common=(--pdb 6666 --branch-stats --adaptive --compact --portfolio --packed-pdb --zero-aware --component-zero --lazy-partitions --fast-state --bucket-lower --fast-lines --grouped-open --post-weight 1.4 --post-weight-until 2 --reserve-records --packed-records --packed-index 2 --packed-reclaim-percent 20 --packed-reclaim-single-pass --nodes 32000000 --seconds 5)
+          if [ "$shard" = 0 ]; then
+            taskset -c "$cpu" /tmp/layer_beam audit > results/beam_audit.txt
+            cat results/beam_audit.txt
+          fi
+          for suite in korf50 own_uniform100; do
+            case "$suite" in deepcubea496) n=496;; korf50) n=50;; own_uniform100) n=100;; esac
+            begin=$((shard*n/10)); count=$(((shard+1)*n/10-begin))
+            out="results/${suite}_5s"; mkdir -p "$out"
+            modes=(warm2 mix3 finish0 finish1)
+            for ((i=0;i<4;++i)); do
+              mode=${modes[$(((i+shard)%4))]}
+              case "$mode" in
+                warm2) cmd=(./build/puzzle24 bench "${common[@]}" --corpus "benchmarks/$suite.txt" --offset "$begin" --count "$count");;
+                mix3|finish0|finish1) cmd=(/tmp/layer_beam db "benchmarks/$suite.txt" "$mode" "$begin" "$count");;
+              esac
+              /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "$out/${mode}_$shard.time" taskset -c "$cpu" "${cmd[@]}" > "$out/${mode}_$shard.csv"
+            done
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mix3-finish-5s-${{ matrix.shard }}
+          path: results/
+          if-no-files-found: error
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: mix3-finish-5s-*
+          path: results
+          merge-multiple: true
+      - run: |
+          set -euo pipefail
+          cat results/beam_audit.txt > results/summary.md
+          for suite in korf50 own_uniform100; do
+            out="results/${suite}_5s"
+            python3 tools/score_quality.py "$out" --corpus "$suite.txt" --budget 5 --modes warm2 mix3 finish0 finish1 --json "$out/metrics.json" >> results/summary.md
+            python3 tools/score_chain_rank.py "$out" "$suite.txt" >> results/summary.md
+            echo >> results/summary.md
+          done
+          cat results/summary.md | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mix3-finish-5s-results
+          path: results/

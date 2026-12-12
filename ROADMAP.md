@@ -89,3 +89,5 @@
 - Diverse3/12 750회 완료: Korf extra Warm2/V2/Cutoff4/Diverse3/Diverse12=2.00/1.72/1.68/1.56/1.68, Diverse3 worst4, Own103.10. Cutoff4 대비4/145/1. [CSV](benchmarks/chain_diversity_5s_summary.csv). [공개496 포함 2584회](https://github.com/Neogr1/24-Puzzle/actions/runs/48917010345) Warm2/Cutoff4/Diverse3/Mix3 교대 재시작 등록. Cutoff4 웹 PR1 통합 검증 성공 및 main 병합, 기본 Warm2 유지.
 
 - Mix3 전체2584회 검증 완료: 공개496 exact Warm2/Cutoff4/Diverse3/Mix3=357/340/344/345, extra.698/.694/.681/.673, worst8/4/4/4. Mix3 vs Cutoff4 9/637/0 전체646. [CSV](benchmarks/diverse_portfolio_full_5s_summary.csv). Mix3 저메모리 연구 후보, 웹 미통합. [Cache18/20 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/48923654380) 정확 h/LC 재평가 제거, 6/24MiB 추가, 수정된 검증 실행 대기. Warm2 기본 유지.
+
+- Cache18/20 600회 완료: Korf 적중4.87/11.29%, EPS -13.25/-21.61% vs Mix3, 각각0/149/1. [CSV](benchmarks/mix3_cache_5s_summary.csv), 미채택. [Recent2/4 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/48930072897): 현재 Pass에서 2/4 또는 2/4/6/8 이전 깊이의 확장 상태 중복 제거. [Mix3 웹 PR2](https://github.com/Neogr1/24-Puzzle/pull/2) 검증 대기, 기본 Warm2 유지.

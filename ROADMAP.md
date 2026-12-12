@@ -95,3 +95,5 @@
 - Recent2/4 600회 완료: Korf extra1.52 유지, Own103.06, 둘 다 Mix3 대비3/146/1, Korf EPS -16.1/-24.9%, 미채택. [CSV](benchmarks/mix3_recent_5s_summary.csv). Mix3 웹 PR2 검증 통과 main 병합. [Finish0/1 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/48941866729): h<=24에서 MD 감소 연쇄 및 최대1회 우회 suffix DFS, 레이어 최대8회/128노드, 실패 시 기존 탐색 유지. Warm2 기본 유지.
 
 - [Macro0/1 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/48942587058): Finish0/1과 별개로 레이어 최대2회/256노드, h<=26 및 MD<=24, 전역 MD 단조 suffix 우선 후 최대1회 우회. 기존 Mix3 유지, 결과 대기. 두 suffix pilot 집계 이후 추가 비교 결정.
+
+- Finish0/1 완료: Korf extra1.72/1.84 vs Mix3 1.52, Own103.56/103.70 vs103.10, 미채택. [Macro8/16 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/48943110688): h=MD 및 h<=8/16, 128노드 단조 감소 suffix. 별도 Macro0/1과 유사 가설이므로 두 실행 집계까지 추가 suffix 실험 보류. Mix3 웹 main 확인, Warm2 기본 유지.

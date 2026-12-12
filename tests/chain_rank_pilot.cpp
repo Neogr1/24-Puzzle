@@ -72,6 +72,23 @@ void audit(){
     for(auto [b,d]:q){(void)d;chain_audit(b);}
     for(int i=0;i<10000;++i){for(int p=N-1;p>0;--p){rng^=rng<<13;rng^=rng>>7;rng^=rng<<17;std::swap(random[p],random[rng%unsigned(p+1)]);}chain_audit(random);}
     std::cout<<"PASS "<<chain_checks<<" chain delta evaluations and reference graph checks\n";
+    size_t macro_checks=0,macro_found=0;
+    for(auto [b,d]:q){
+        auto copy=b;int m=manhattan(b);unsigned budget=10000;uint64_t visits=0;std::string suffix;
+        const bool found=downhill_finish(copy,blank(copy),m,255,budget,visits,suffix,Clock::now()+std::chrono::seconds(2));
+        if(copy!=b||found!=(m==d)||(!found&&!suffix.empty())||(found&&(int(suffix.size())!=m||!replay(b,suffix))))throw std::logic_error("macro exact shallow audit");
+        ++macro_checks;macro_found+=found;
+        budget=0;visits=0;suffix.clear();
+        if(downhill_finish(copy,blank(copy),m,255,budget,visits,suffix,Clock::now()+std::chrono::seconds(2))||copy!=b||visits||!suffix.empty())throw std::logic_error("macro budget audit");
+    }
+    std::cout<<"PASS "<<macro_checks<<" exact monotone suffix checks; "<<macro_found<<" feasible\n";
+    for(size_t i=0;i<q.size();i+=17){
+        auto [b,d]=q[i];for(unsigned cap:{8u,16u})for(unsigned mode:{6u,7u}){
+            BeamStats ts;LayerBeam beam(b,h,ts,mode,cap);std::string p;bool found=false;
+            beam.pass(512,1,Clock::now()+std::chrono::seconds(2),p,found,h(b));
+            if(!found||int(p.size())!=d||!replay(b,p)||ts.legal!=ts.inverse+ts.duplicate+ts.bound+ts.enqueued)throw std::logic_error("macro beam audit");
+        }
+    }
     size_t checked=0;for(size_t i=0;i<q.size();i+=17){auto [b,d]=q[i];BeamStats st;LayerBeam beam(b,h,st);std::string p;bool found=false;
         beam.pass(512,1,Clock::now()+std::chrono::seconds(2),p,found,h(b));
         if(!found||int(p.size())!=d||!replay(b,p)||st.legal!=st.inverse+st.duplicate+st.bound+st.enqueued)throw std::logic_error("beam exact audit");
@@ -88,32 +105,34 @@ void run(const Case& c,const Heuristic& h,const std::string& mode){
         r=solve(c.b,h,o);
     }
     const int seed_length=r.found?int(r.path.size()):-1;const double seed_seconds=r.seconds;const uint64_t seed_exp=r.expanded;
-    LayerBeam beam(c.b,h,st,mode=="ranktie"?1:mode=="rankglobal"?2:mode=="rankv2"?3:mode=="chain3"?4:mode=="chain4"?5:mode=="cutoff4"?6:mode=="diverse3"?7:mode=="diverse12"?8:mode=="mix3"?6:0);
-    LayerBeam diverse(c.b,h,st,7);
+    unsigned macro_cap=mode=="macro8"?8:mode=="macro16"?16:0;
+    LayerBeam beam(c.b,h,st,mode=="ranktie"?1:mode=="rankglobal"?2:mode=="rankv2"?3:mode=="chain3"?4:mode=="chain4"?5:mode=="cutoff4"?6:mode=="diverse3"?7:mode=="diverse12"?8:(mode=="mix3"||macro_cap)?6:0,macro_cap);
+    LayerBeam diverse(c.b,h,st,7,macro_cap);
     unsigned diverse_passes=0,core_passes=0;
     const std::array<size_t,4> widths{512,2048,8192,32768};
     for(unsigned i=0;Clock::now()<deadline&&(!r.found||int(r.path.size())>r.lower);++i){
         size_t width=widths[std::min<size_t>(i,widths.size()-1)];
-        bool use_diverse=mode=="mix3" && i%2==1;
+        bool use_diverse=(mode=="mix3"||macro_cap) && i%2==1;
         if(use_diverse||mode=="diverse3"||mode=="diverse12")++diverse_passes;else ++core_passes;
         (use_diverse?diverse:beam).pass(width,0x24c0ffeeULL+uint64_t(i)*0x9e3779b97f4a7c15ULL,deadline,r.path,r.found,r.lower);
     }
     r.seconds=std::chrono::duration<double>(Clock::now()-start).count();r.optimal=r.found&&int(r.path.size())==r.lower;r.expanded=seed_exp+st.expanded;
+    if(st.macro_success>st.macro_attempts||st.macro_success>st.improvements||st.macro_visits>128*st.macro_attempts||st.macro_moves<2*st.macro_success||st.macro_moves>macro_cap*st.macro_success||(!macro_cap&&(st.macro_attempts||st.macro_visits||st.macro_success||st.macro_moves)))throw std::logic_error("macro accounting");
     if(core_passes+diverse_passes!=st.passes)throw std::logic_error("pass accounting");
     if(st.rank_higher_kept!=st.diversity_reserved||st.diversity_layers>st.rank_truncations)throw std::logic_error("diversity accounting");
     if(st.legal!=st.inverse+st.duplicate+st.bound+st.enqueued)throw std::logic_error("branch accounting");
     if(r.found&&(!replay(c.b,r.path)||int(r.path.size())<r.lower||(c.known>=0&&int(r.path.size())<c.known)))throw std::logic_error("invalid result");
     std::cout<<c.id<<','<<r.found<<','<<r.optimal<<','<<r.lower<<','<<(r.found?int(r.path.size()):-1)<<','<<r.expanded<<','<<std::fixed<<std::setprecision(6)<<r.seconds<<','<<std::max(r.peak_nodes,st.peak_records)<<','<<r.path<<',';
     for(int i=0;i<N;++i)std::cout<<(i?" ":"")<<int(c.b[i]);
-    std::cout<<','<<c.known<<','<<seed_length<<','<<seed_seconds<<','<<seed_exp<<','<<st.expanded<<','<<st.legal<<','<<st.inverse<<','<<st.duplicate<<','<<st.bound<<','<<st.enqueued<<','<<st.dropped<<','<<st.passes<<','<<st.layers<<','<<st.improvements<<','<<st.peak_records<<','<<st.rank_evaluations<<','<<st.rank_truncations<<','<<st.rank_higher_kept<<','<<st.diversity_reserved<<','<<st.diversity_layers<<','<<core_passes<<','<<diverse_passes<<'\n';
+    std::cout<<','<<c.known<<','<<seed_length<<','<<seed_seconds<<','<<seed_exp<<','<<st.expanded<<','<<st.legal<<','<<st.inverse<<','<<st.duplicate<<','<<st.bound<<','<<st.enqueued<<','<<st.dropped<<','<<st.passes<<','<<st.layers<<','<<st.improvements<<','<<st.peak_records<<','<<st.rank_evaluations<<','<<st.rank_truncations<<','<<st.rank_higher_kept<<','<<st.diversity_reserved<<','<<st.diversity_layers<<','<<core_passes<<','<<diverse_passes<<','<<st.macro_attempts<<','<<st.macro_visits<<','<<st.macro_success<<','<<st.macro_moves<<'\n';
 }
 int main(int argc,char** argv){try{
     if(argc==2&&std::string(argv[1])=="audit"){audit();return 0;}
     if(argc!=6)throw std::invalid_argument("usage: layer_beam DB CORPUS beam|hybrid offset count");
     Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);h.fast_lines=true;h.lazy_partitions=true;
-    std::string mode=argv[3];if(mode!="beam"&&mode!="hybrid"&&mode!="ranktie"&&mode!="rankglobal"&&mode!="rankv2"&&mode!="chain3"&&mode!="chain4"&&mode!="cutoff4"&&mode!="diverse3"&&mode!="diverse12"&&mode!="mix3")throw std::invalid_argument("mode");
+    std::string mode=argv[3];if(mode!="beam"&&mode!="hybrid"&&mode!="ranktie"&&mode!="rankglobal"&&mode!="rankv2"&&mode!="chain3"&&mode!="chain4"&&mode!="cutoff4"&&mode!="diverse3"&&mode!="diverse12"&&mode!="mix3"&&mode!="macro8"&&mode!="macro16")throw std::invalid_argument("mode");
     auto cases=read(argv[2]);size_t start=std::stoul(argv[4]),n=std::stoul(argv[5]);if(start>cases.size()||n>cases.size()-start)throw std::invalid_argument("range");
-    std::cout<<"case,found,optimal,lower,length,expanded,seconds,peak_nodes,path,board,known_optimal,seed_length,seed_seconds,seed_expanded,beam_expanded,beam_legal,beam_inverse,beam_duplicate,beam_bound,beam_enqueued,beam_dropped,beam_passes,beam_layers,beam_improvements,beam_peak_records,rank_evaluations,rank_truncations,rank_higher_kept,diversity_reserved,diversity_layers,core_passes,diverse_passes\n";
+    std::cout<<"case,found,optimal,lower,length,expanded,seconds,peak_nodes,path,board,known_optimal,seed_length,seed_seconds,seed_expanded,beam_expanded,beam_legal,beam_inverse,beam_duplicate,beam_bound,beam_enqueued,beam_dropped,beam_passes,beam_layers,beam_improvements,beam_peak_records,rank_evaluations,rank_truncations,rank_higher_kept,diversity_reserved,diversity_layers,core_passes,diverse_passes,macro_attempts,macro_visits,macro_success,macro_moves\n";
     for(size_t i=start;i<start+n;++i)run(cases[i],h,mode);
     return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

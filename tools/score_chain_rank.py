@@ -6,7 +6,7 @@ from score_quality import read_corpus,load_rows
 root=Path(sys.argv[1]);cases,_=read_corpus(sys.argv[2]);base=load_rows(root,'warm2',cases)
 print('| Mode | W/T/L | Both solved | Seed solved | Seed mean length | Beam improved seeds | Beam exp | Legal/exp | Nonreverse/exp | Enqueued/exp | Dropped | Passes | Layers | Rank evals | Rank truncations | Higher h retained | Diversity slots | Diversity layers | Core passes | Diverse passes |')
 print('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|')
-for mode in ('cutoff4','diverse3','mix3'):
+for mode in ('mix3',):
     other=load_rows(root,mode,cases);wins=ties=losses=both=0
     for i,x in base.items():
         y=other[i];both+=x['found'] and y['found']

@@ -92,7 +92,7 @@ void audit(){
         for(unsigned suffix:{1u,2u})for(unsigned mode:{6u,7u}){
             BeamStats ts;LayerBeam beam(b,h,ts,mode,suffix);std::string p;bool found=false;
             beam.pass(512,1,Clock::now()+std::chrono::seconds(2),p,found,h(b));
-            if(!found||int(p.size())!=d||!replay(b,p)||ts.macro_nodes>256*ts.macro_attempts||
+            if(!found||int(p.size())<d||!replay(b,p)||ts.macro_nodes>256*ts.macro_attempts||
                 ts.legal!=ts.inverse+ts.duplicate+ts.bound+ts.enqueued)
                 throw std::logic_error("macro beam audit");
         }

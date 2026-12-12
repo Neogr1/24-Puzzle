@@ -3,6 +3,9 @@ on:
   push:
     branches: ['research/mix3-heuristic-cache']
     paths: ['.github/workflows/benchmark-mix3-cache-5s.yml']
+concurrency:
+  group: mix3-cache-pilot
+  cancel-in-progress: true
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
-      fail-fast: false
+      fail-fast: true
       max-parallel: 10
       matrix:
         shard: [0,1,2,3,4,5,6,7,8,9]

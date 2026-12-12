@@ -97,3 +97,5 @@
 - [Macro0/1 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/48942587058): Finish0/1과 별개로 레이어 최대2회/256노드, h<=26 및 MD<=24, 전역 MD 단조 suffix 우선 후 최대1회 우회. 기존 Mix3 유지, 결과 대기. 두 suffix pilot 집계 이후 추가 비교 결정.
 
 - Finish0/1 완료: Korf extra1.72/1.84 vs Mix3 1.52, Own103.56/103.70 vs103.10, 미채택. [Macro8/16 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/48943110688): h=MD 및 h<=8/16, 128노드 단조 감소 suffix. 별도 Macro0/1과 유사 가설이므로 두 실행 집계까지 추가 suffix 실험 보류. Mix3 웹 main 확인, Warm2 기본 유지.
+
+- Width pilot600회 완료: Korf Warm2/Mix3/Wide/Cycle extra2.08/1.52/1.96/1.56, Own103.56/103.10/103.38/103.10. Wide3/124/23, Cycle0/149/1 vs Mix3. 미채택. [Tail0/Tail1 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/48972520339): MD 감소 연쇄 및 최대1회 MD 증가 허용하는 제한된 suffix 탐색, 기존 하한 유지. 검증 중. Mix3 웹 PR2 병합 완료, Warm2 기본 유지.

@@ -1,0 +1,68 @@
+name: Hard same-h neighbor timeout retry 500ms
+on:
+  push:
+    branches: ['research/rank-neighbor-retry']
+    paths: ['.github/workflows/own-neighbor-retry.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47677073129'
+          name: own-exact-results
+          path: old
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '48058337887'
+          name: own-hard-results
+          path: new
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '48074303034'
+          name: own-hard-rank-results
+          path: features
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '48794960367'
+          name: own-neighbor-label-results
+          path: previous
+      - run: dpkg -s zlib1g-dev time >/dev/null 2>&1 || sudo apt-get install -y zlib1g-dev time
+      - run: g++ -std=c++20 -O3 -Wall -Wextra -Isrc tests/neighbor_labels.cpp -lz -o /tmp/neighbor_labels
+      - run: |
+          set -euo pipefail
+          mkdir -p results/{plan,raw,labels}
+          bash tools/capture_benchmark_env.sh > results/environment.txt
+          git rev-parse HEAD > results/commit.txt
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          test -n "$cpu"
+          python3 tools/retry_neighbor_labels.py previous results/plan
+          sha256sum features/{old,new}_{train,validation}.csv results/plan/{train,validation}.txt > results/inputs.sha
+          taskset -c "$cpu" /tmp/neighbor_labels audit | tee results/audit.txt
+          for split in train validation; do
+            /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "results/raw/$split.time" taskset -c "$cpu" /tmp/neighbor_labels db "results/plan/$split.txt" 500 > "results/raw/$split.csv"
+          done
+          python3 tools/score_neighbor_labels.py results/plan results/raw features old new results/labels | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: own-neighbor-retry-results
+          path: results/
+          if-no-files-found: error

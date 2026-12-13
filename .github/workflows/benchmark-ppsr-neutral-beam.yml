@@ -1,0 +1,74 @@
+name: PPSR bidirectional neutral rewrite beam at matched time budgets
+on:
+  push:
+    branches: ['research/ppsr-neutral-beam']
+    paths: ['.github/workflows/benchmark-ppsr-neutral-beam.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49136444048'
+          name: ppsr-rule-results
+          path: seeds
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49138360195'
+          name: ppsr-overlap-results
+          path: prior
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49138512183'
+          name: ppsr-long-symmetry-results
+          path: long
+      - run: g++ -std=c++20 -O3 -Wall -Wextra -Isrc tests/ppsr_neutral_beam_pilot.cpp -o /tmp/neutral
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          shard=${{ matrix.shard }}
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "results/shard_$shard.time" taskset -c "$cpu" /tmp/neutral seeds/ppsr.rules prior/equal.rules prior/overlap.rules long/long.expanded seeds/plan.txt "$shard" 10 > "results/shard_$shard.csv"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ppsr-neutral-${{ matrix.shard }}
+          path: results/
+          if-no-files-found: error
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49136444048'
+          name: ppsr-rule-results
+          path: seeds
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: ppsr-neutral-*
+          path: results
+          merge-multiple: true
+      - run: |
+          set -euo pipefail
+          python3 tools/score_ppsr_neutral_beam.py results seeds/plan.txt | tee results/summary.json
+          cat results/summary.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ppsr-neutral-beam-results
+          path: results/

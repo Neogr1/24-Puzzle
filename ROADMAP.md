@@ -141,3 +141,5 @@
 - 2026-12-14: Direction Meet 600회 완료, Adapt3 대비 Meet200/500 각 W/T/L0/127/23, 미채택. Mix3 Wide 450회 완료, Wide W/T/L3/147/0, 공개 [496×2 검증](https://github.com/Neogr1/24-Puzzle/actions/runs/49132886461) 등록. [SRS Hierarchical 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49132851455) 병렬 등록. 제품 유지.
 
 - 2026-12-14: Hierarchical 600회 완료, Adapt4 W/T/L2/146/2 vs Adapt3. Mix3 Wide 공개 992회 완료, exact363/496 vs345, extra0.589 vs0.673, W/T/L22/473/1. [Selective Block 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49134782832), [Wide vs Warm2 1192회](https://github.com/Neogr1/24-Puzzle/actions/runs/49134837310) 등록. 제품 유지.
+
+- 2026-12-14: Selective Block 600회 완료, MD shortlist8/16 처리량 증가했으나 품질 미달. Wide vs Warm2 1192회 완료, 공개 exact367/349, extra0.573/0.738, W/T/L52/423/21; fresh100 W/T/L18/78/4. Wide는 유력 5s 후보, 제품 미변경. [PPSR](https://github.com/Neogr1/24-Puzzle/actions/runs/49136444048) 별도 트랙 등록: exact permutation rewrite offline 규칙 생성, frozen1292×3 재생, Wide와 동일 5s 예산 비교300회.

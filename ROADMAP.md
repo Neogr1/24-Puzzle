@@ -155,3 +155,5 @@
 - 2026-12-14: Dynamic Repair 2976회 완료, Portfolio/Slack/Hybrid improved13/10/11 of992, Slack/Hybrid W/T/L0/989/3,0/990/2 vs Portfolio. Group Interaction450회 완료, Flow/Access W/T/L3/137/10,3/134/13, 미채택. 다른 채팅 PPSR 제안의 중립 경로 분기 탐색을 반영한 [Neutral Beam 19380회](https://github.com/Neogr1/24-Puzzle/actions/runs/49142331048) 등록. 제품 유지.
 
 - 2026-12-14: PPSR Neutral Beam 19380회 완료, 15조건 모두 단축0. 5/50ms 동일 1769 unique neutral, beam discard0. 범용 규칙 연구 우선순위 하향. [Wide 시간 확장 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49174056007) 및 [Wide+Repair 1788회](https://github.com/Neogr1/24-Puzzle/actions/runs/49174104445) 등록. 제품 유지.
+
+- 2026-12-14: Wide+Repair 1788회 완료, Wide100 W/T/L4/592/0, Wide500 7/584/5. Wide100 유력 5초 후보, 정식 모델 유지. Wide 시간 확장600회 완료, 30s Warm2 우위(Korf extra0.92 vs1.32). [Wide-seeded Warm2 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49178947747), [SRS Soft Axis 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49179008893) 등록.

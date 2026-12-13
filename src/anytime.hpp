@@ -308,6 +308,51 @@ public:
         if(candidate.size()!=best||!replay(start,candidate))throw std::logic_error("invalid stitched solution");
         result.path=std::move(candidate);return true;
     }
+    // Probe the incumbent spine and a small neighborhood against the current
+    // exact-key visited index. A hit supplies only a feasible upper bound.
+    template<class Result>
+    bool splice(Result& result,int radius) const {
+        if(!result.found||result.path.empty())return false;
+        const std::string original=result.path;
+        Board b=start;int z=blank(b);uint32_t best_id=NONE;
+        size_t best_cut=0,best=original.size();
+        std::string out,bridge;
+        auto probe=[&](auto&& self,int blank_pos,int prev,int depth,size_t cut)->void{
+            ++result.splice_lookups;
+            auto id=lookup(pack(b));
+            if(id!=NONE){
+                ++result.splice_hits;
+                size_t len=size_t(records[id].g())+out.size()+original.size()-cut;
+                if(len<best){
+                    best=len;best_id=id;best_cut=cut;bridge.clear();
+                    for(auto i=out.rbegin();i!=out.rend();++i){
+                        int m=int(std::find(LABEL,LABEL+4,*i)-LABEL);
+                        bridge+=LABEL[m^1];
+                    }
+                }
+            }
+            if(depth==radius)return;
+            for(int m=0;m<4;++m){
+                if(prev>=0&&m==(prev^1))continue;
+                int q=neighbor(blank_pos,m);if(q<0)continue;
+                std::swap(b[blank_pos],b[q]);out+=LABEL[m];
+                self(self,q,m,depth+1,cut);
+                out.pop_back();std::swap(b[blank_pos],b[q]);
+            }
+        };
+        for(size_t i=0;i<=original.size();++i){
+            probe(probe,z,-1,0,i);
+            if(i==original.size())break;
+            int m=int(std::find(LABEL,LABEL+4,original[i])-LABEL);
+            int q=m<4?neighbor(z,m):-1;
+            if(q<0)throw std::logic_error("invalid splice spine");
+            std::swap(b[z],b[q]);z=q;
+        }
+        if(best_id==NONE)return false;
+        auto p=path(best_id)+bridge+original.substr(best_cut);
+        if(p.size()!=best||!replay(start,p))throw std::logic_error("invalid frontier splice");
+        result.path=std::move(p);return true;
+    }
     template<class Result,class TimePoint>
     Stop advance(TimePoint deadline,Result& result) {
         uint64_t iterations=0;

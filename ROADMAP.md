@@ -135,3 +135,5 @@
 - 2026-12-14: 독립 SRS Budget Beam 450회 완료. Mix3/SeqBeam/SRSBeam solved150/144/134, Korf exact21/19/13. 방향 제약 nonreverse 후보 약9.86% 제거, SRS 처리량/해결률 저하. [SRS Block Composition 750회](https://github.com/Neogr1/24-Puzzle/actions/runs/49127986993) 등록: 사전 계산된 1/2/4수 위치 순열, 최초 해 이전 방향제약 제거, 이후 방향별 cap과 자유 pass 교대. 기존 탐색/Repair 별도 유지, 제품 변경 없음.
 
 - 2026-12-14: Block Composition 750회 완료. Block1/2/4 모두150/150 해결, Korf extra2.52/2.44/3.72 vs Mix3 1.52. 장블록 비용 높음, 미채택. [SRS adaptive axis 750회](https://github.com/Neogr1/24-Puzzle/actions/runs/49129220479) 및 [Mix3 width schedule 450회](https://github.com/Neogr1/24-Puzzle/actions/runs/49129288385) 병렬 등록. 제품 유지.
+
+- 2026-12-14: Adaptive Axis 750회 및 Mix3 Schedule 450회 완료. Adapt0/1/2/3 모두150/150 해결, Korf extra1.72/2.16/2.08/1.84, incremental 처리량 개선. Mix3 cap8/cycle 미채택. [SRS Direction Meet 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49130686436), [Mix3 Wide 450회](https://github.com/Neogr1/24-Puzzle/actions/runs/49130728294) 병렬 등록. 제품 유지.

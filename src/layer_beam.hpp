@@ -3,6 +3,7 @@
 #include "ranked_beam_node.hpp"
 #include "beam_rank_v2.hpp"
 #include "beam_chain_rank.hpp"
+#include "goal_perimeter.hpp"
 #include <chrono>
 #include <limits>
 #include <numeric>
@@ -11,7 +12,7 @@ namespace p24 {
 struct BeamStats {
     uint64_t expanded=0,legal=0,inverse=0,duplicate=0,bound=0,enqueued=0,dropped=0,passes=0,layers=0,improvements=0;
     size_t peak_records=0;
-    uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0;
+    uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0,perimeter_queries=0,perimeter_hits=0,perimeter_success=0;
 };
 class LayerBeam {
     using Node=RankedBeamNode;
@@ -21,6 +22,7 @@ class LayerBeam {
     IncrementalHeuristic inc;
     BeamStats& stats;
     unsigned rank_mode=0;
+    const GoalPerimeter* perimeter=nullptr;
     using Clock=std::chrono::steady_clock;
     static uint64_t mix(uint64_t x){x^=x>>30;x*=0xbf58476d1ce4e5b9ULL;x^=x>>27;x*=0x94d049bb133111ebULL;return x^(x>>31);}
     static std::string path(const std::vector<Node>& nodes,uint32_t id){
@@ -28,7 +30,7 @@ class LayerBeam {
         std::reverse(p.begin(),p.end());return p;
     }
 public:
-    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
+    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0,const GoalPerimeter* table=nullptr):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode),perimeter(table){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
     bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower){
         if(!width||width>65536)throw std::invalid_argument("beam width");
@@ -65,9 +67,15 @@ public:
                     int lc=0;int z=int(r.z());std::swap(b[z],b[q]);int v=inc.after(b,tile,q,z,rank_mode?&lc:nullptr);std::swap(b[z],b[q]);
                     if(depth+1+v>=upper){++stats.bound;continue;}
                     ++stats.enqueued;
-                    if(k==target){
+                    int suffix_length=k==target?0:-1;
+                    if(perimeter&&k!=target&&unsigned(v)<=perimeter->radius()){
+                        ++stats.perimeter_queries;suffix_length=perimeter->distance(k);stats.perimeter_hits+=suffix_length>=0;
+                        if(suffix_length>=0&&suffix_length<v)throw std::logic_error("perimeter h");
+                    }
+                    if(suffix_length>=0&&depth+1+suffix_length<upper){
                         auto p=path(nodes,uint32_t(i));p+=LABEL[m];
-                        if(!replay(start,p)||int(p.size())!=depth+1||int(p.size())<lower)throw std::logic_error("invalid beam solution");
+                        if(suffix_length){p+=perimeter->suffix(k);++stats.perimeter_success;}
+                        if(!replay(start,p)||int(p.size())!=depth+1+suffix_length||int(p.size())<lower)throw std::logic_error("invalid beam solution");
                         best=std::move(p);found=true;upper=int(best.size());++stats.improvements;improved=true;
                     }
                     unsigned rank=0;if(deferred){const auto& table=chain_tiles[1];raw_scores.push_back(chain_base(tile_sum+table[tile][z]-table[tile][q],inc.child_md(tile,q,z),lc,v,q));}else if(rank_mode){if(rank_mode>=4){std::swap(b[z],b[q]);const auto& table=chain_tiles[rank_mode-4];rank=rank_v2_quantize(chain_score(b,q,tile_sum+table[tile][z]-table[tile][q],inc.child_md(tile,q,z),lc,v,rank_mode));std::swap(b[z],b[q]);}else rank=rank_mode==3?rank_v2_quantize(rank_v2_score(tile_sum+rank_v2_tiles[tile][z]-rank_v2_tiles[tile][q],inc.child_md(tile,q,z),lc,v,q)):beam_rank(inc.child_md(tile,q,z),lc,v,misplaced+int(tile==q)-int(tile==z),q);++stats.rank_evaluations;}

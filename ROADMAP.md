@@ -127,3 +127,5 @@
 - 2026-12-13: Warm2 동일 총5초 450회 완료, Korf50 Warm2/Repair100/Repair500 exact18/18/20, mean extra1.96/1.96/1.88, Own mean103.50/103.44/103.36. 150 paired W/T/L Repair100 6/142/2, Repair500 13/131/6. 전부 해결. 개발셋 기준 후보 승격(제품 유지). [Inline Repair 공개496 1984회](https://github.com/Neogr1/24-Puzzle/actions/runs/49116999328) 등록, Warm2/Repair500/Inline100/Inline500, 5s 동일 총 예산. 정체 시 workspace 유지하고 복구 후 기존 탐색 재개.
 
 - 2026-12-13: 공개 DeepCubeA496 1984회 완료. Warm2/Repair500/Inline100/Inline500 exact358/355/357/347, mean extra0.690/0.673/0.698/0.730. Repair500 W/T/L15/466/15, 평균 및 최대 오차 개선이나 exact 감소; Inline100/500 미채택. [Frontier Splice 1488회](https://github.com/Neogr1/24-Puzzle/actions/runs/49119073394) 등록, visited index의 기존 prefix와 incumbent suffix를 radius0/2에서 결합. 제품 유지.
+
+- 2026-12-13: Frontier Splice 1488회 완료. Warm2/Splice0/Splice2 exact352/350/351, mean extra0.718/0.734/0.726. Splice2 직접6개/12수 단축이나 W/T/L1/492/3, 미채택. [Direction-relaxed Repair 1200회](https://github.com/Neogr1/24-Puzzle/actions/runs/49122743573) 등록: 후반 Residual의 LRUD 고정 제약 제거, 총 길이/양 끝 상태 유지. 제품 유지.

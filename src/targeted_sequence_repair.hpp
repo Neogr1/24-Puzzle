@@ -144,7 +144,7 @@ inline std::string subpath_exact(const Board& b,const std::string& seed,Clock::t
         if(alt){auto p=seed;p.replace(w.lo,w.hi-w.lo,*alt);if(!replay(b,p)||p.size()+2!=seed.size())throw std::logic_error("subpath result");return p;}
     }return seed;
 }
-inline std::string residual_repair(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st,bool incremental=false,bool cached=false,bool axis_bound=false,unsigned maxlen=32,unsigned maxcandidates=64,unsigned per_residual=4,uint64_t cap=30000){
+inline std::string residual_repair(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st,bool incremental=false,bool cached=false,bool axis_bound=false,unsigned maxlen=32,unsigned maxcandidates=64,unsigned per_residual=4,uint64_t cap=30000,bool relaxed=false){
     SearchMemo memo;
     if(!replay(b,seed))throw std::logic_error("seed");
     auto lb=directional_lower(b),c=counts(seed);
@@ -153,7 +153,7 @@ inline std::string residual_repair(const Board& b,const std::string& seed,Clock:
     for(size_t i=0;i<seed.size();++i)for(size_t j=i+1;j<seed.size();++j){
         if(Clock::now()>=deadline)return seed;
         int m=move_id(seed[i]);if(move_id(seed[j])!=(m^1))continue;
-        auto cnt=c;--cnt[m];--cnt[m^1];if(!feasible(cnt,lb))continue;
+        auto cnt=c;--cnt[m];--cnt[m^1];if(!relaxed&&!feasible(cnt,lb))continue;
         ++st.deletes;auto p=seed;p.erase(j,1);p.erase(i,1);Board r=b;
         if(!apply_walk(r,p))continue;
         ++st.legal;int e=energy(r);
@@ -181,10 +181,11 @@ inline std::string residual_repair(const Board& b,const std::string& seed,Clock:
         for(auto& x:v){
             if(i>=x.w.size()||Clock::now()>=deadline)continue;
             any=true;auto w=x.w[i];++st.windows;
-            auto cnt=counts(x.p.substr(w.lo,w.hi-w.lo));
-            auto alt=targeted(x.f[w.lo],x.r[w.hi],int(w.hi-w.lo),cnt,deadline,st,cap,incremental,axis_bound,cached?&memo:nullptr);
+            std::optional<Counts> cnt;
+            if(!relaxed)cnt=counts(x.p.substr(w.lo,w.hi-w.lo));
+            auto alt=targeted(x.f[w.lo],x.r[w.hi],int(w.hi-w.lo),cnt,deadline,st,cap,incremental,axis_bound&&!relaxed,cached?&memo:nullptr);
             if(alt){auto p=x.p;p.replace(w.lo,w.hi-w.lo,*alt);
-                if(!replay(b,p)||p.size()+2!=seed.size()||counts(p)!=counts(x.p))throw std::logic_error("residual result");return p;}
+                if(!replay(b,p)||p.size()+2!=seed.size()||(!relaxed&&counts(p)!=counts(x.p)))throw std::logic_error("residual result");return p;}
         }if(!any)break;
     }return seed;
 }
@@ -208,6 +209,23 @@ inline std::string repair_portfolio(const Board& b,const std::string& seed,Clock
     if(Clock::now()<deadline)p=subpath_exact(b,p,std::min(deadline,Clock::now()+std::chrono::milliseconds(100)),st,true,false,60,45,180000);
     if(Clock::now()<deadline)p=residual_repair(b,p,deadline,st,true,true,true,48,128,8,120000);
     if(!replay(b,p)||p.size()>seed.size()||(seed.size()-p.size())%2)throw std::logic_error("portfolio result");
+    return p;
+}
+
+// The delete pair proposes a shorter walk, not a mandatory global multiset.
+// A repaired window may exchange horizontal and vertical move pairs while
+// keeping its endpoints and length. Exact replay still certifies feasibility.
+inline std::string relaxed_progressive(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st){
+    auto p=residual_repair(b,seed,std::min(deadline,Clock::now()+std::chrono::milliseconds(120)),st,true,true,true);
+    if(p!=seed||Clock::now()>=deadline)return p;
+    return residual_repair(b,seed,deadline,st,true,true,false,48,128,8,120000,true);
+}
+inline std::string relaxed_portfolio(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st){
+    auto p=subpath_exact(b,seed,std::min(deadline,Clock::now()+std::chrono::milliseconds(150)),st,true,false);
+    if(Clock::now()<deadline)p=residual_repair(b,p,std::min(deadline,Clock::now()+std::chrono::milliseconds(150)),st,true,true,true);
+    if(Clock::now()<deadline)p=subpath_exact(b,p,std::min(deadline,Clock::now()+std::chrono::milliseconds(100)),st,true,false,60,45,180000);
+    if(Clock::now()<deadline)p=residual_repair(b,p,deadline,st,true,true,false,48,128,8,120000,true);
+    if(!replay(b,p)||p.size()>seed.size()||(seed.size()-p.size())%2)throw std::logic_error("relaxed portfolio result");
     return p;
 }
 }

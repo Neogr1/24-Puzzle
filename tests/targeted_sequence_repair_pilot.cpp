@@ -84,17 +84,16 @@ int main(int argc,char** argv){try{
         if(!(in>>suite>>source>>id>>d>>seed))throw std::logic_error("row");
         for(auto& t:b){int n;if(!(in>>n)||n<0||n>=N)throw std::logic_error("tile");t=uint8_t(n);}
         if(!solvable(b)||!replay(b,seed))throw std::logic_error("seed");
-        for(int i=0;i<5;++i){int mode=(i+row)%5;TargetStats s;auto start=Clock::now(),end=start+std::chrono::milliseconds(500);
+        for(int i=0;i<4;++i){int mode=(i+row)%4;TargetStats s;auto start=Clock::now(),end=start+std::chrono::milliseconds(500);
             std::string p;
             switch(mode){
-                case 0:p=subpath_exact(b,seed,end,s,true,false);break;
-                case 1:p=residual_repair(b,seed,end,s,true,true,true);break;
-                case 2:p=progressive_subpath(b,seed,end,s);break;
-                case 3:p=progressive_residual(b,seed,end,s);break;
-                case 4:p=repair_portfolio(b,seed,end,s);break;
+                case 0:p=progressive_residual(b,seed,end,s);break;
+                case 1:p=repair_portfolio(b,seed,end,s);break;
+                case 2:p=relaxed_progressive(b,seed,end,s);break;
+                case 3:p=relaxed_portfolio(b,seed,end,s);break;
             }
-            if(!replay(b,p)||(p.size()>seed.size()||(seed.size()-p.size())%2||(mode!=4&&seed.size()-p.size()>2))||(d>=0&&int(p.size())<d))throw std::logic_error("result");
-            std::cout<<suite<<','<<source<<','<<id<<','<<d<<','<<(std::array<const char*,5>{"inc_subpath","axis_cache_residual","progressive_subpath","progressive_residual","portfolio"}[mode])<<','<<seed.size()<<','<<p.size()<<','<<s.deletes<<','<<s.legal<<','<<s.candidates<<','<<s.windows<<','<<s.nodes<<','<<s.capped<<','<<s.cache_hits<<','<<s.cache_writes<<','<<s.axis_prunes<<','<<s.best_energy<<','<<s.residual<<','<<std::setprecision(9)<<std::chrono::duration<double>(Clock::now()-start).count()<<','<<p<<','<<board_text(b)<<'\n';
+            if(!replay(b,p)||(p.size()>seed.size()||(seed.size()-p.size())%2||(mode%2==0&&seed.size()-p.size()>2))||(d>=0&&int(p.size())<d))throw std::logic_error("result");
+            std::cout<<suite<<','<<source<<','<<id<<','<<d<<','<<(std::array<const char*,4>{"progressive_residual","portfolio","relaxed_residual","relaxed_portfolio"}[mode])<<','<<seed.size()<<','<<p.size()<<','<<s.deletes<<','<<s.legal<<','<<s.candidates<<','<<s.windows<<','<<s.nodes<<','<<s.capped<<','<<s.cache_hits<<','<<s.cache_writes<<','<<s.axis_prunes<<','<<s.best_energy<<','<<s.residual<<','<<std::setprecision(9)<<std::chrono::duration<double>(Clock::now()-start).count()<<','<<p<<','<<board_text(b)<<'\n';
         }
     }return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

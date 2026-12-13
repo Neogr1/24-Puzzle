@@ -11,6 +11,11 @@ struct Block {
         for(unsigned i=0;i<changed;++i)out[dst[i]]=b[src[i]];
         return out;
     }
+    int md_delta(const Board& b)const{
+        int d=0;
+        for(unsigned j=0;j<changed;++j){int t=b[src[j]];if(t!=BLANK)d+=md(dst[j],t)-md(src[j],t);}
+        return d;
+    }
     std::string text()const{
         std::string p;for(unsigned j=0;j<len;++j)p+=LABEL[(code>>(2*j))&3];
         return p;
@@ -54,7 +59,7 @@ inline std::string block_path(const std::vector<BlockNode>& ns,uint32_t id,const
     }
     std::reverse(p.begin(),p.end());return p;
 }
-inline bool block_pass(const Board& start,const Heuristic& h,size_t width,int total,int horizontal,bool constrained,unsigned stride,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,BudgetStats& s){
+inline bool block_pass(const Board& start,const Heuristic& h,size_t width,int total,int horizontal,bool constrained,unsigned stride,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,BudgetStats& s,unsigned shortlist=0){
     ++s.passes;
     if(start==goal()){best.clear();found=true;return true;}
     if(!width||width>32768||stride<1||stride>4||total<0||total>180)throw std::invalid_argument("block pass");
@@ -74,7 +79,31 @@ inline bool block_pass(const Board& start,const Heuristic& h,size_t width,int to
             // Detect solutions that finish within a block as well as at its boundary.
             for(unsigned k=1;k<=len;++k){
                 if(k<len&&n.h>k)continue;
-                for(const auto& x:block_table[n.z][k]){
+                const auto& blocks=block_table[n.z][k];
+                // Cheap permutation MD delta first. Filter impossible immediate
+                // inverse / axis usage before selection; never omit a possible goal.
+                std::array<std::pair<int,unsigned>,108> choices{};
+                size_t selected=0;
+                if(shortlist&&k==len&&n.h>int(k)){
+                    for(unsigned j=0;j<blocks.size();++j){
+                        const auto& x=blocks[j];
+                        if(n.last!=255&&x.first==(n.last^1)){++s.legal;++s.inverse;continue;}
+                        int used=n.used+x.horiz,vused=depth+int(k)-used;
+                        if(constrained&&(used>horizontal||vused>vertical)){++s.legal;++s.axis_pruned;continue;}
+                        if(selected==choices.size())throw std::logic_error("block shortlist capacity");
+                        choices[selected++]={x.md_delta(b),j};
+                    }
+                    if(selected>shortlist){
+                        std::nth_element(choices.begin(),choices.begin()+shortlist,choices.begin()+selected,[&](auto a,auto v){
+                            if(a.first!=v.first)return a.first<v.first;
+                            return budget_mix(blocks[a.second].code^salt)<budget_mix(blocks[v.second].code^salt);
+                        });
+                        s.legal+=selected-shortlist;s.screened+=selected-shortlist;selected=shortlist;
+                    }
+                }
+                const bool filtered=shortlist&&k==len&&n.h>int(k);
+                for(size_t j=0;j<(filtered?selected:blocks.size());++j){
+                    const auto& x=blocks[filtered?choices[j].second:j];
                     ++s.legal;
                     if(n.last!=255&&x.first==(n.last^1)){++s.inverse;continue;}
                     int used=n.used+x.horiz,vused=depth+int(k)-used;
@@ -119,7 +148,7 @@ inline bool block_pass(const Board& start,const Heuristic& h,size_t width,int to
     }
     return false;
 }
-inline void block_solve(const Board& b,const Heuristic& h,unsigned stride,Clock::time_point deadline,std::string& p,bool& found,BudgetStats& st){
+inline void block_solve(const Board& b,const Heuristic& h,unsigned stride,Clock::time_point deadline,std::string& p,bool& found,BudgetStats& st,unsigned shortlist=0){
     auto c=directional_lower(b);Axis root{c[0]+c[1],c[2]+c[3]};
     int lower=std::max(h(b),root[0]+root[1]);if((lower-manhattan(b))&1)++lower;
     // Wide initial allowance, no axis restriction until a solution exists.
@@ -133,7 +162,7 @@ inline void block_solve(const Board& b,const Heuristic& h,unsigned stride,Clock:
         bool constrained=found&&pass%3!=2;
         int horizontal=axis_split(total,root,split);
         if(constrained)++split;
-        bool improved=block_pass(b,h,widths[std::min<size_t>(pass,widths.size()-1)],total,horizontal,constrained,stride,0x24c0ffeeULL+pass*0x9e3779b97f4a7c15ULL,deadline,p,found,st);
+        bool improved=block_pass(b,h,widths[std::min<size_t>(pass,widths.size()-1)],total,horizontal,constrained,stride,0x24c0ffeeULL+pass*0x9e3779b97f4a7c15ULL,deadline,p,found,st,shortlist);
         if(improved)split=0;
     }
 }

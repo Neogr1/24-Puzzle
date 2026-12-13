@@ -14,6 +14,7 @@ struct BudgetNode {
 struct BudgetStats {
     uint64_t expanded=0,legal=0,inverse=0,duplicate=0,axis_pruned=0,bound=0,enqueued=0,dropped=0,passes=0,layers=0,improvements=0;
     size_t peak_records=0;
+    uint64_t screened=0;
 };
 using Axis = std::array<int,2>; // horizontal, vertical
 inline int axis_line(const Board& b,int axis,int line){

@@ -12,7 +12,7 @@ void audit(){
     std::mt19937_64 rng(42);unsigned checks=0;
     for(size_t i=0;i<q.size();++i){
         auto [b,p]=q[i];if(!replay(b,p)||!feasible(counts(p),directional_lower(b)))throw std::logic_error("direction bound audit");
-        for(int k=0;k<8;++k){auto x=p;mutate(x,rng);if(counts(x)!=counts(p))throw std::logic_error("mutation counts");auto c=b;if(apply(c,x)&&blank(c)!=BLANK)throw std::logic_error("mutation endpoint");++checks;}
+        for(int k=0;k<8;++k){auto x=p;mutate(x,rng);if(counts(x)!=counts(p))throw std::logic_error("mutation counts");auto c=b;if(apply_walk(c,x)&&blank(c)!=BLANK)throw std::logic_error("mutation endpoint");++checks;}
         if(p.size()==9)continue;
         for(int m=0;m<4;++m){int z=blank(b),a=neighbor(z,m);if(a<0)continue;auto c=b;std::swap(c[z],c[a]);if(seen.emplace(pack(c),true).second)q.push_back({c,LABEL[m^1]+p});}
     }

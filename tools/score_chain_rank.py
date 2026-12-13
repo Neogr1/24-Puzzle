@@ -6,7 +6,7 @@ from score_quality import read_corpus,load_rows
 root=Path(sys.argv[1]);cases,_=read_corpus(sys.argv[2]);base=load_rows(root,'warm2',cases)
 print('| Mode | W/T/L | Both solved | Seed solved | Seed mean length | Beam improved seeds | Beam exp | Legal/exp | Nonreverse/exp | Enqueued/exp | Dropped | Passes | Layers | Rank evals | Rank truncations | Higher h retained | Diversity slots | Diversity layers | Core passes | Diverse passes | Jitter evals | Jitter changed |')
 print('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|')
-for mode in ('mix3','jitter128','jitter512'):
+for mode in ('mix3','late4','latealt'):
     other=load_rows(root,mode,cases);wins=ties=losses=both=0
     for i,x in base.items():
         y=other[i];both+=x['found'] and y['found']
@@ -27,10 +27,10 @@ for mode in ('mix3','jitter128','jitter512'):
             improved+=length<seed
         if seed!=-1 or v['seed_expanded']:raise ValueError('pure beam seed')
         if mode=='beam' and any(v[k] for k in ('rank_evaluations','rank_truncations','rank_higher_kept')):raise ValueError('control rank stats')
-        if mode!='beam' and ((v['rank_evaluations']>v['beam_enqueued'] if mode in ('mix3','jitter128','jitter512') else v['rank_evaluations']!=v['beam_enqueued']) or v['rank_truncations']>v['beam_layers'] or v['rank_higher_kept']>v['beam_enqueued']):raise ValueError('rank stats')
+        if mode!='beam' and ((v['rank_evaluations']>v['beam_enqueued'] if mode in ('mix3','late4','latealt') else v['rank_evaluations']!=v['beam_enqueued']) or v['rank_truncations']>v['beam_layers'] or v['rank_higher_kept']>v['beam_enqueued']):raise ValueError('rank stats')
         if v['jitter_changed']>v['jitter_evals'] or v['jitter_evals']>v['rank_evaluations'] or (mode=='mix3' and v['jitter_evals']):raise ValueError('jitter accounting')
         if v['core_passes']+v['diverse_passes']!=v['beam_passes']:raise ValueError('pass accounting')
-        if mode in ('mix3','jitter128','jitter512') and v['core_passes']-v['diverse_passes'] not in (0,1):raise ValueError('alternation')
+        if mode in ('mix3','late4','latealt') and v['core_passes']-v['diverse_passes'] not in (0,1):raise ValueError('alternation')
         if mode=='cutoff4' and v['diverse_passes']:raise ValueError('control diverse pass')
         if mode=='diverse3' and v['core_passes']:raise ValueError('diverse control pass')
         if v['rank_higher_kept']!=v['diversity_reserved'] or v['diversity_layers']>v['rank_truncations']:raise ValueError('diversity accounting')

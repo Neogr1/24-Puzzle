@@ -4,7 +4,7 @@ import csv,sys
 from pathlib import Path
 old,out=map(Path,sys.argv[1:3])
 out.mkdir(parents=True,exist_ok=True)
-for split,n in [('train',200),('validation',54)]:
+for split,n in [('train',91),('validation',25)]:
     plan={int(l.split()[0]):l for l in (old/'plan'/f'{split}.txt').read_text().splitlines()}
     with (old/'raw'/f'{split}.csv').open(newline='') as f:
         rows=list(csv.DictReader(f))

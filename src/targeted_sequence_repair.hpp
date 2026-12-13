@@ -41,9 +41,11 @@ inline int relative_move(Board& b,const std::array<int,N>& t,int z,int q,int h){
     int v=b[q],axis=(z/5==q/5)?1:0;
     int a=axis?z%5:z/5,c=axis?q%5:q/5;
     h+=md(z,t[v])-md(q,t[v]);
-    h-=relative_line(b,t,axis,a)+relative_line(b,t,axis,c);
+    int line=axis?t[v]%5:t[v]/5;
+    bool affected=line==a||line==c;
+    if(affected)h-=relative_line(b,t,axis,line);
     std::swap(b[z],b[q]);
-    h+=relative_line(b,t,axis,a)+relative_line(b,t,axis,c);
+    if(affected)h+=relative_line(b,t,axis,line);
     return h;
 }
 

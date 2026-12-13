@@ -17,10 +17,11 @@
 #include <queue>
 #include <unordered_map>
 #include <functional>
+#include "targeted_sequence_repair.hpp"
 namespace p24 {
 using Clock=std::chrono::steady_clock;
-struct Result {std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;uint64_t reclaimed=0,reclaims=0,restarts=0,reverse_expanded=0,meetings=0;double reverse_seconds=0;size_t reverse_records=0;uint64_t polish_expanded=0,polish_hits=0,polish_improvements=0;double polish_seconds=0;uint64_t root_pattern_expanded=0,root_pattern_hits=0,root_pattern_failure_hits=0,root_pattern_live_hits=0,root_pattern_live_writes=0,root_pattern_evaluated=0,root_pattern_stronger=0,root_pattern_gain_sum=0;int root_pattern_exact=0,root_pattern_gain=0,root_pattern_groups=0;double root_pattern_seconds=0;uint64_t dual_lazy_evaluated=0,dual_lazy_raised=0,dual_lazy_pruned=0,dual_lazy_requeued=0,epoch_restarts=0,rank_attempts=0,rank_evaluated=0,rank_changed=0,bound_backups=0,bound_cache_hits=0,bound_cache_writes=0,look_attempts=0,look_evals=0,look_proved=0,look_cache_prunes=0,reclaim_attempts=0,potential_intervals=0,potential_expanded=0,retired_hits=0,retired_writes=0,retired_replacements=0,reclaim_arm_switches=0,post_fixed_intervals=0,post_fixed_expanded=0;double reclaim_seconds=0;IncumbentTrace incumbent;bool branch_profile=false;std::array<BranchCounts,2> branches{};};
-struct Options {bool branch_stats=false,reserve_records=false,packed_records=false,wide_records=false,packed_reclaim_single_pass=false,reclaim_reweight=false;unsigned packed_index=0,packed_reclaim_percent=0,grouped_potential_mode=0,retired_g_bits=0;double seconds=10,post_weight=0,post_weight_until=0,post_weight_stall=0;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;bool grouped_open=false;bool fingerprint_index=false;bool reclaim_open=false;int dual_lazy_window=-1;int portfolio_epoch_ms=0;unsigned residual_rank_stride=0,residual_rank_model=0,restart_bound_window=0,threshold_look_depth=0;int root_pattern_percent=0,root_pairing=0;bool root_cache=false,root_live_cache=false;const Pdb* root_pdb=nullptr;int reverse_percent=0;int polish_percent=0;bool polish_ascending=false;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
+struct Result {int inline_repair_gain=0,inline_repair_calls=0;double inline_repair_seconds=0;uint64_t inline_repair_nodes=0;std::string path;bool found=false,optimal=false;int lower=0;uint64_t expanded=0;double seconds=0;size_t peak_nodes=0;uint64_t reclaimed=0,reclaims=0,restarts=0,reverse_expanded=0,meetings=0;double reverse_seconds=0;size_t reverse_records=0;uint64_t polish_expanded=0,polish_hits=0,polish_improvements=0;double polish_seconds=0;uint64_t root_pattern_expanded=0,root_pattern_hits=0,root_pattern_failure_hits=0,root_pattern_live_hits=0,root_pattern_live_writes=0,root_pattern_evaluated=0,root_pattern_stronger=0,root_pattern_gain_sum=0;int root_pattern_exact=0,root_pattern_gain=0,root_pattern_groups=0;double root_pattern_seconds=0;uint64_t dual_lazy_evaluated=0,dual_lazy_raised=0,dual_lazy_pruned=0,dual_lazy_requeued=0,epoch_restarts=0,rank_attempts=0,rank_evaluated=0,rank_changed=0,bound_backups=0,bound_cache_hits=0,bound_cache_writes=0,look_attempts=0,look_evals=0,look_proved=0,look_cache_prunes=0,reclaim_attempts=0,potential_intervals=0,potential_expanded=0,retired_hits=0,retired_writes=0,retired_replacements=0,reclaim_arm_switches=0,post_fixed_intervals=0,post_fixed_expanded=0;double reclaim_seconds=0;IncumbentTrace incumbent;bool branch_profile=false;std::array<BranchCounts,2> branches{};};
+struct Options {int inline_repair_ms=0;bool branch_stats=false,reserve_records=false,packed_records=false,wide_records=false,packed_reclaim_single_pass=false,reclaim_reweight=false;unsigned packed_index=0,packed_reclaim_percent=0,grouped_potential_mode=0,retired_g_bits=0;double seconds=10,post_weight=0,post_weight_until=0,post_weight_stall=0;size_t nodes=1000000;double weight=0;bool anytime=true;bool incremental=true;bool reuse=false;bool adaptive=false;bool compact=false;bool refine=false;bool opportunistic=false;bool portfolio=false;bool stitch=false;bool fast_state=false;bool bucket_lower=false;bool grouped_open=false;bool fingerprint_index=false;bool reclaim_open=false;int dual_lazy_window=-1;int portfolio_epoch_ms=0;unsigned residual_rank_stride=0,residual_rank_model=0,restart_bound_window=0,threshold_look_depth=0;int root_pattern_percent=0,root_pairing=0;bool root_cache=false,root_live_cache=false;const Pdb* root_pdb=nullptr;int reverse_percent=0;int polish_percent=0;bool polish_ascending=false;int potential_mode=0;bool stall_restart=false;int perimeter_depth=0;size_t focal=0;const Learned* model=nullptr;};
 struct Node {Key key;uint32_t parent;uint16_t g,h;uint8_t move;};
 struct Item {double f;uint16_t h;uint32_t id;bool operator<(const Item& o)const{return f!=o.f?f>o.f:(h!=o.h?h>o.h:id<o.id);}};
 struct Phase {bool exhausted=false;int lower=0;};
@@ -115,6 +116,8 @@ template<bool PackedRecords=false,bool WideRecords=false> inline Result solve_im
   auto search_end=(o.refine||o.polish_percent)?t+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(o.seconds*(o.polish_percent?1-o.polish_percent/100.0:0.85))):end;
   unsigned stalls=0, quality_stalls=0, attempts=0, generation=0;
   auto last_progress=t;
+  std::string last_repaired;
+  bool repair_used=false;
   static constexpr std::array<double,6> bias{0.,-0.16,0.18,-0.32,0.36,0.55};
   std::array<unsigned,6> trials{};std::array<double,6> rewards{};unsigned arm=0;
   while(Clock::now()<(r.found?search_end:end)){
@@ -153,6 +156,34 @@ template<bool PackedRecords=false,bool WideRecords=false> inline Result solve_im
    if(r.found&&r.lower>upper)throw std::logic_error("incumbent below certified lower bound");
    if(r.found&&r.lower==upper){r.optimal=true;break;}
    if(status==Workspace::Stop::exhausted)break;
+   // Spend at most one repair allocation on a stalled incumbent, after
+   // the fixed-weight phase. Keep the existing workspace and resume it.
+   if constexpr(PackedRecords){
+    auto stamp=Clock::now();
+    double age=std::chrono::duration<double>(stamp-t).count();
+    if(o.inline_repair_ms>0&&!repair_used&&r.found&&status==Workspace::Stop::deadline&&
+       age>=2.0&&r.incumbent.best_seconds>=0&&age-r.incumbent.best_seconds>=0.6&&
+       r.path!=last_repaired&&search_end-stamp>std::chrono::milliseconds(o.inline_repair_ms+100)){
+     repair_used=true;last_repaired=r.path;++r.inline_repair_calls;
+     auto deadline=std::min(search_end-std::chrono::milliseconds(5),stamp+std::chrono::milliseconds(o.inline_repair_ms));
+     srs::TargetStats stats;auto p=r.path;
+     if(o.inline_repair_ms==100){
+      p=srs::subpath_exact(b,p,std::min(deadline,Clock::now()+std::chrono::milliseconds(50)),stats,true,false);
+      if(Clock::now()<deadline)p=srs::residual_repair(b,p,deadline,stats,true,true,true);
+     }else p=srs::repair_portfolio(b,p,deadline,stats);
+     r.inline_repair_seconds+=std::chrono::duration<double>(Clock::now()-stamp).count();
+     r.inline_repair_nodes+=stats.nodes;
+     if(!replay(b,p)||p.size()>r.path.size()||int(p.size())<r.lower)throw std::logic_error("inline repair invalid incumbent");
+     if(p.size()<r.path.size()){
+      r.inline_repair_gain+=int(r.path.size()-p.size());r.path=std::move(p);
+      r.incumbent.observe(int(r.path.size()),std::chrono::duration<double>(Clock::now()-t).count());
+      upper=int(r.path.size());
+      int tightened=workspace->lower(upper);if(tightened!=INT_MAX)r.lower=std::max(r.lower,tightened);
+      if(r.lower>upper)throw std::logic_error("inline repair bound");
+      if(r.lower==upper){r.optimal=true;break;}
+     }
+    }
+   }
    bool improved=r.found&&r.path.size()<previous;
    if(improved)quality_stalls=0;else if(r.found)++quality_stalls;
    // A voluntary restart is allowed only after sustained lack of shorter paths,

@@ -84,10 +84,17 @@ int main(int argc,char** argv){try{
         if(!(in>>suite>>source>>id>>d>>seed))throw std::logic_error("row");
         for(auto& t:b){int n;if(!(in>>n)||n<0||n>=N)throw std::logic_error("tile");t=uint8_t(n);}
         if(!solvable(b)||!replay(b,seed))throw std::logic_error("seed");
-        for(int i=0;i<6;++i){int mode=(i+row)%6;bool residual=mode%2||mode>=4,cached=mode==2||mode==3||mode==5,axis=mode>=4;TargetStats s;auto start=Clock::now(),end=start+std::chrono::milliseconds(500);
-            auto p=residual?residual_repair(b,seed,end,s,true,cached,axis):subpath_exact(b,seed,end,s,true,cached);
-            if(!replay(b,p)||(p.size()!=seed.size()&&p.size()+2!=seed.size())||(d>=0&&int(p.size())<d))throw std::logic_error("result");
-            std::cout<<suite<<','<<source<<','<<id<<','<<d<<','<<(std::array<const char*,6>{"inc_subpath","inc_residual","cache_subpath","cache_residual","axis_residual","axis_cache_residual"}[mode])<<','<<seed.size()<<','<<p.size()<<','<<s.deletes<<','<<s.legal<<','<<s.candidates<<','<<s.windows<<','<<s.nodes<<','<<s.capped<<','<<s.cache_hits<<','<<s.cache_writes<<','<<s.axis_prunes<<','<<s.best_energy<<','<<s.residual<<','<<std::setprecision(9)<<std::chrono::duration<double>(Clock::now()-start).count()<<','<<p<<','<<board_text(b)<<'\n';
+        for(int i=0;i<5;++i){int mode=(i+row)%5;TargetStats s;auto start=Clock::now(),end=start+std::chrono::milliseconds(500);
+            std::string p;
+            switch(mode){
+                case 0:p=subpath_exact(b,seed,end,s,true,false);break;
+                case 1:p=residual_repair(b,seed,end,s,true,true,true);break;
+                case 2:p=progressive_subpath(b,seed,end,s);break;
+                case 3:p=progressive_residual(b,seed,end,s);break;
+                case 4:p=repair_portfolio(b,seed,end,s);break;
+            }
+            if(!replay(b,p)||(p.size()>seed.size()||(seed.size()-p.size())%2||(mode!=4&&seed.size()-p.size()>2))||(d>=0&&int(p.size())<d))throw std::logic_error("result");
+            std::cout<<suite<<','<<source<<','<<id<<','<<d<<','<<(std::array<const char*,5>{"inc_subpath","axis_cache_residual","progressive_subpath","progressive_residual","portfolio"}[mode])<<','<<seed.size()<<','<<p.size()<<','<<s.deletes<<','<<s.legal<<','<<s.candidates<<','<<s.windows<<','<<s.nodes<<','<<s.capped<<','<<s.cache_hits<<','<<s.cache_writes<<','<<s.axis_prunes<<','<<s.best_energy<<','<<s.residual<<','<<std::setprecision(9)<<std::chrono::duration<double>(Clock::now()-start).count()<<','<<p<<','<<board_text(b)<<'\n';
         }
     }return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

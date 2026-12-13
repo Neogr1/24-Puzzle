@@ -1,0 +1,59 @@
+name: Progressive wide and fixed-budget repair portfolio pilot
+on:
+  push:
+    branches: ['research/repair-progressive']
+    paths: ['.github/workflows/benchmark-repair-progressive.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: true
+      max-parallel: 10
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '48917010345'
+          name: diverse-portfolio-full-5s-results
+          path: seeds
+      - run: g++ -std=c++20 -O3 -Wall -Wextra -Isrc tests/targeted_sequence_repair_pilot.cpp -o /tmp/srs
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          python3 tools/score_targeted_sequence_repair.py prepare seeds results/plan.txt
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          shard=${{ matrix.shard }}
+          if [ "$shard" = 0 ]; then taskset -c "$cpu" /tmp/srs audit | tee results/audit.txt; fi
+          /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "results/shard_$shard.time" taskset -c "$cpu" /tmp/srs results/plan.txt "$shard" 10 > "results/shard_$shard.csv"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: repair-progressive-${{ matrix.shard }}
+          path: results/
+          if-no-files-found: error
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: repair-progressive-*
+          path: results
+          merge-multiple: true
+      - run: |
+          set -euo pipefail
+          cat results/audit.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 tools/score_targeted_sequence_repair.py score results results/plan.txt | tee results/summary.json
+          cat results/summary.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: repair-progressive-results
+          path: results/

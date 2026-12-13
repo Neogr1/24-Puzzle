@@ -121,9 +121,9 @@ inline std::optional<std::string> targeted(Board b,const Board& target,int depth
     return std::nullopt;
 }
 struct Window {size_t lo,hi;int slack;};
-inline std::vector<Window> windows(const std::vector<Board>& f,const std::vector<Board>& r,unsigned maxlen,bool shorten){
+inline std::vector<Window> windows(const std::vector<Board>& f,const std::vector<Board>& r,unsigned maxlen,bool shorten,unsigned minlen=2){
     std::vector<Window> out;
-    for(size_t lo=0;lo+2<f.size();++lo)for(size_t hi=lo+2;hi<f.size()&&hi-lo<=maxlen;++hi){
+    for(size_t lo=0;lo+2<f.size();++lo)for(size_t hi=lo+minlen;hi<f.size()&&hi-lo<=maxlen;++hi){
         if(blank(f[hi])!=blank(r[hi]))throw std::logic_error("blank disagreement");
         int len=int(hi-lo)-(shorten?2:0),h=relative_lc(f[lo],target_positions(r[hi]));
         if(h<=len&&!((len-h)&1))out.push_back({lo,hi,len-h});
@@ -134,17 +134,17 @@ inline std::vector<Window> windows(const std::vector<Board>& f,const std::vector
         return a.lo<b.lo;
     });return out;
 }
-inline std::string subpath_exact(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st,bool incremental=false,bool cached=false){
+inline std::string subpath_exact(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st,bool incremental=false,bool cached=false,unsigned maxlen=44,unsigned minlen=2,uint64_t cap=60000){
     SearchMemo memo;
     auto f=spine(b,seed);if(f.back()!=goal())throw std::logic_error("seed");
-    for(auto w:windows(f,f,44,true)){
+    for(auto w:windows(f,f,maxlen,true,minlen)){
         if(Clock::now()>=deadline)break;
         ++st.windows;
-        auto alt=targeted(f[w.lo],f[w.hi],int(w.hi-w.lo)-2,std::nullopt,deadline,st,60000,incremental,false,cached?&memo:nullptr);
+        auto alt=targeted(f[w.lo],f[w.hi],int(w.hi-w.lo)-2,std::nullopt,deadline,st,cap,incremental,false,cached?&memo:nullptr);
         if(alt){auto p=seed;p.replace(w.lo,w.hi-w.lo,*alt);if(!replay(b,p)||p.size()+2!=seed.size())throw std::logic_error("subpath result");return p;}
     }return seed;
 }
-inline std::string residual_repair(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st,bool incremental=false,bool cached=false,bool axis_bound=false){
+inline std::string residual_repair(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st,bool incremental=false,bool cached=false,bool axis_bound=false,unsigned maxlen=32,unsigned maxcandidates=64,unsigned per_residual=4,uint64_t cap=30000){
     SearchMemo memo;
     if(!replay(b,seed))throw std::logic_error("seed");
     auto lb=directional_lower(b),c=counts(seed);
@@ -168,13 +168,13 @@ inline std::string residual_repair(const Board& b,const std::string& seed,Clock:
     struct Prepared {std::string p;std::vector<Board> f,r;std::vector<Window> w;};
     std::vector<Prepared> v;
     for(auto& x:candidates){
-        if(v.size()>=64||Clock::now()>=deadline)break;
-        if(seen[pack(x.residual)]++>=4)continue;
+        if(v.size()>=maxcandidates||Clock::now()>=deadline)break;
+        if(seen[pack(x.residual)]++>=per_residual)continue;
         if(std::any_of(v.begin(),v.end(),[&](auto& y){return y.p==x.path;}))continue;
-        auto f=spine(b,x.path),r=reverse_spine(x.path);auto w=windows(f,r,32,false);
+        auto f=spine(b,x.path),r=reverse_spine(x.path);auto w=windows(f,r,maxlen,false);
         v.push_back({std::move(x.path),std::move(f),std::move(r),std::move(w)});
     }
-    st.candidates=v.size();
+    st.candidates+=v.size();
     // Round-robin windows so one candidate cannot monopolize the budget.
     for(size_t i=0;Clock::now()<deadline;++i){
         bool any=false;
@@ -182,10 +182,32 @@ inline std::string residual_repair(const Board& b,const std::string& seed,Clock:
             if(i>=x.w.size()||Clock::now()>=deadline)continue;
             any=true;auto w=x.w[i];++st.windows;
             auto cnt=counts(x.p.substr(w.lo,w.hi-w.lo));
-            auto alt=targeted(x.f[w.lo],x.r[w.hi],int(w.hi-w.lo),cnt,deadline,st,30000,incremental,axis_bound,cached?&memo:nullptr);
+            auto alt=targeted(x.f[w.lo],x.r[w.hi],int(w.hi-w.lo),cnt,deadline,st,cap,incremental,axis_bound,cached?&memo:nullptr);
             if(alt){auto p=x.p;p.replace(w.lo,w.hi-w.lo,*alt);
                 if(!replay(b,p)||p.size()+2!=seed.size()||counts(p)!=counts(x.p))throw std::logic_error("residual result");return p;}
         }if(!any)break;
     }return seed;
+}
+
+// Preserve cheap successful windows before allocating the remaining budget
+// to wider windows. The first phase has a cap so it cannot monopolize a case.
+inline std::string progressive_subpath(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st){
+    auto p=subpath_exact(b,seed,std::min(deadline,Clock::now()+std::chrono::milliseconds(160)),st,true,false);
+    if(p!=seed||Clock::now()>=deadline)return p;
+    return subpath_exact(b,seed,deadline,st,true,false,60,45,180000);
+}
+inline std::string progressive_residual(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st){
+    auto p=residual_repair(b,seed,std::min(deadline,Clock::now()+std::chrono::milliseconds(120)),st,true,true,true);
+    if(p!=seed||Clock::now()>=deadline)return p;
+    // Revisit shorter windows for extra deletion candidates too.
+    return residual_repair(b,seed,deadline,st,true,true,true,48,128,8,120000);
+}
+inline std::string repair_portfolio(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st){
+    auto p=subpath_exact(b,seed,std::min(deadline,Clock::now()+std::chrono::milliseconds(150)),st,true,false);
+    if(Clock::now()<deadline)p=residual_repair(b,p,std::min(deadline,Clock::now()+std::chrono::milliseconds(150)),st,true,true,true);
+    if(Clock::now()<deadline)p=subpath_exact(b,p,std::min(deadline,Clock::now()+std::chrono::milliseconds(100)),st,true,false,60,45,180000);
+    if(Clock::now()<deadline)p=residual_repair(b,p,deadline,st,true,true,true,48,128,8,120000);
+    if(!replay(b,p)||p.size()>seed.size()||(seed.size()-p.size())%2)throw std::logic_error("portfolio result");
+    return p;
 }
 }

@@ -1,7 +1,7 @@
 name: Wider complementary permutation edit pilot
 on:
   push:
-    branches: ['research/sequence-pair-wide-wide']
+    branches: ['research/sequence-pair-wide']
     paths: ['.github/workflows/benchmark-sequence-pair-wide.yml']
   workflow_dispatch:
 permissions:

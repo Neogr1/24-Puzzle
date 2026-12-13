@@ -10,11 +10,12 @@ namespace p24::srs {
 struct BudgetNode {
     Key key; uint32_t parent; uint16_t h, horizontal, rank;
     uint8_t z, move;
-    uint16_t axis_h=0,axis_v=0;
+    uint16_t axis_h=0,axis_v=0,group_md=0;
 };
 struct BudgetStats {
     uint64_t expanded=0,legal=0,inverse=0,duplicate=0,axis_pruned=0,bound=0,enqueued=0,dropped=0,passes=0,layers=0,improvements=0;
     size_t peak_records=0;
+    uint64_t group_reserved=0,group_layers=0;
 };
 using Axis = std::array<int,2>; // horizontal, vertical
 inline int axis_line(const Board& b,int axis,int line){
@@ -54,7 +55,7 @@ inline std::string budget_path(const std::vector<BudgetNode>& ns,uint32_t id){
 }
 // A cap is an allowance, not an obligation to consume all moves.
 // Incomplete beam failures never increase a certified lower bound.
-inline bool budget_pass(const Board& start,const Heuristic& h,size_t width,int total,int horizontal,bool constrained,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,BudgetStats& s,bool carry=false,int spread=0){
+inline bool budget_pass(const Board& start,const Heuristic& h,size_t width,int total,int horizontal,bool constrained,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,BudgetStats& s,bool carry=false,int spread=0,int hierarchy=0,unsigned focus=0){
     ++s.passes;if(start==goal()){best.clear();found=true;return true;}
     if(width<1||width>32768||total<0||total>180)throw std::invalid_argument("budget pass");
     if(constrained&&(horizontal<0||horizontal>total))throw std::invalid_argument("axis budget");
@@ -64,14 +65,21 @@ inline bool budget_pass(const Board& start,const Heuristic& h,size_t width,int t
     size_t slots_n=1;while(slots_n<width*8)slots_n*=2;std::vector<uint32_t> slots(slots_n,UINT32_MAX);
     ns.push_back({pack(start),UINT32_MAX,uint16_t(h(start)),0,0,uint8_t(blank(start)),255});
     if(constrained&&carry){auto a=axis_bound(start);ns[0].axis_h=uint16_t(a[0]);ns[0].axis_v=uint16_t(a[1]);}
+    // Four six-tile groups. Alternate focus across restarts; switch
+    // within a prefix as depth grows, without locking solved tiles.
+    std::array<int,N> group{};auto parts=partition("6666");
+    for(int j=0;j<4;++j)for(int t:parts[j])group[t]=j;
     auto target=pack(goal());size_t begin=0,end=1;
     for(int depth=0;depth<total&&begin<end;++depth){
         if(Clock::now()>=deadline)return false;
+        const unsigned active=(focus+unsigned(depth/24))%4;
         ++s.layers;cs.clear();std::fill(slots.begin(),slots.end(),UINT32_MAX);
         for(size_t i=begin;i<end;++i){
             if((s.expanded&127)==0&&Clock::now()>=deadline)return false;
             auto n=ns[i];if(depth+n.h>total)continue;
-            Board b=unpack(n.key);inc.reset(b);auto a=constrained?(carry?Axis{n.axis_h,n.axis_v}:axis_bound(b)):Axis{};double sum=chain_sum(b,5);++s.expanded;
+            Board b=unpack(n.key);inc.reset(b);auto a=constrained?(carry?Axis{n.axis_h,n.axis_v}:axis_bound(b)):Axis{};double sum=chain_sum(b,5);int gm=0;
+            if(hierarchy)for(int p=0;p<N;++p)if(b[p]!=BLANK&&unsigned(group[b[p]])==active)gm+=md(p,b[p]);
+            ++s.expanded;
             for(int m=0;m<4;++m){
                 int q=neighbor(n.z,m);if(q<0)continue;++s.legal;
                 if(n.move!=255&&m==(n.move^1)){++s.inverse;continue;}
@@ -98,7 +106,7 @@ inline bool budget_pass(const Board& start,const Heuristic& h,size_t width,int t
                 }
                 const auto& tab=chain_tiles[1];
                 unsigned rank=rank_v2_quantize(std::max(0.,chain_base(sum+tab[tile][n.z]-tab[tile][q],inc.child_md(tile,q,n.z),lc,hv,q)));
-                slots[slot]=uint32_t(cs.size());cs.push_back({k,uint32_t(i),uint16_t(hv),uint16_t(used),uint16_t(rank),uint8_t(q),uint8_t(m),uint16_t(next[0]),uint16_t(next[1])});
+                slots[slot]=uint32_t(cs.size());cs.push_back({k,uint32_t(i),uint16_t(hv),uint16_t(used),uint16_t(rank),uint8_t(q),uint8_t(m),uint16_t(next[0]),uint16_t(next[1]),uint16_t(gm+(hierarchy&&unsigned(group[tile])==active?md(n.z,tile)-md(q,tile):0))});
             }
         }
         s.peak_records=std::max(s.peak_records,ns.size()+cs.size());
@@ -109,7 +117,25 @@ inline bool budget_pass(const Board& start,const Heuristic& h,size_t width,int t
                 if(x!=y)return x<y;if(a.key.lo!=b.key.lo)return a.key.lo<b.key.lo;if(a.key.hi!=b.key.hi)return a.key.hi<b.key.hi;
                 return a.horizontal<b.horizontal;
             };
-            std::nth_element(cs.begin(),cs.begin()+width,cs.end(),better);s.dropped+=cs.size()-width;cs.resize(width);
+            if(!hierarchy)std::nth_element(cs.begin(),cs.begin()+width,cs.end(),better);
+            else{
+                // Preserve core search; reserve only 1/8 or 1/4 of slots
+                // for focused partial objectives within h cutoff + 2.
+                size_t core=width-width/(hierarchy==1?8:4);
+                std::nth_element(cs.begin(),cs.begin()+core,cs.end(),better);
+                int cutoff=0;for(size_t i=0;i<core;++i)cutoff=std::max(cutoff,int(cs[i].h));
+                auto first=cs.begin()+core;
+                auto end=std::partition(first,cs.end(),[&](const BudgetNode& n){return n.h<=cutoff+2;});
+                size_t keep=std::min(width-core,size_t(end-first));
+                auto group_better=[&](const BudgetNode& a,const BudgetNode& b){
+                    if(a.group_md!=b.group_md)return a.group_md<b.group_md;
+                    return better(a,b);
+                };
+                if(keep&&keep<size_t(end-first))std::nth_element(first,first+keep,end,group_better);
+                s.group_reserved+=keep;++s.group_layers;
+                if(core+keep<width)std::nth_element(first+keep,cs.begin()+width,cs.end(),better);
+            }
+            s.dropped+=cs.size()-width;cs.resize(width);
         }
         begin=ns.size();ns.insert(ns.end(),cs.begin(),cs.end());end=ns.size();
     }
@@ -154,7 +180,7 @@ inline void adaptive_budget_solve(const Board& b,const Heuristic& h,int mode,Clo
         bool constrained=mode>0&&found&&pass%3!=2;
         int horizontal=axis_split(total,root,split);
         if(constrained)++split;
-        bool improved=budget_pass(b,h,widths[std::min<size_t>(pass,widths.size()-1)],total,horizontal,constrained,0x24c0ffeeULL+pass*0x9e3779b97f4a7c15ULL,deadline,path,found,st,mode>=2,mode==3?4:0);
+        bool improved=budget_pass(b,h,widths[std::min<size_t>(pass,widths.size()-1)],total,horizontal,constrained,0x24c0ffeeULL+pass*0x9e3779b97f4a7c15ULL,deadline,path,found,st,mode>=2,mode>=3?4:0,mode>=4?mode-3:0,pass%4);
         if(improved)split=0;
     }
 }

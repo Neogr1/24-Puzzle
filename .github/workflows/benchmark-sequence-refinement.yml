@@ -1,4 +1,4 @@
-name: Direction constrained sequence refinement pilot
+name: Direction constrained sequence refinement pilot (replay fix)
 on:
   push:
     branches: ['research/sequence-refinement']
@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
-      fail-fast: false
+      fail-fast: true
       max-parallel: 10
       matrix:
         shard: [0,1,2,3,4,5,6,7,8,9]

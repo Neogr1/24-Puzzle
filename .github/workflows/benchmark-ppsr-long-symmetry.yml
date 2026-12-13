@@ -1,0 +1,42 @@
+name: PPSR second-round long overlap and D4 symmetry pilot
+on:
+  push:
+    branches: ['research/ppsr-long-symmetry']
+    paths: ['.github/workflows/benchmark-ppsr-long-symmetry.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49136444048'
+          name: ppsr-rule-results
+          path: seeds
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49138360195'
+          name: ppsr-overlap-results
+          path: prior
+      - run: g++ -std=c++20 -O3 -Wall -Wextra -Isrc tests/ppsr_long_pilot.cpp -o /tmp/ppsr
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o results/build.time taskset -c "$cpu" python3 tools/compose_ppsr_long.py prior/equal.rules prior/overlap.rules results/long.rules | tee results/build.json
+          sha256sum results/long.* > results/rules.sha256
+          /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o results/rewrite.time taskset -c "$cpu" /tmp/ppsr seeds/ppsr.rules prior/equal.rules prior/overlap.rules results/long.expanded seeds/plan.txt > results/rewrite.csv
+          python3 tools/score_ppsr_long.py score seeds/plan.txt results/rewrite.csv | tee results/summary.json
+          cat results/build.json results/summary.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ppsr-long-symmetry-results
+          path: results/
+          if-no-files-found: error

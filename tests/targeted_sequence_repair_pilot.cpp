@@ -29,6 +29,8 @@ void audit(){
             int z=blank(board),h=relative_lc(board,pos);
             for(int m=0;m<4;++m){int j=neighbor(z,m);if(j<0)continue;
                 auto child=board;int nh=relative_move(child,pos,z,j,h);
+                int hh=horizontal_lower(board,pos),nhh=horizontal_lower(child,pos);
+                if(nhh!=hh+(m<2?nh-h:0))throw std::logic_error("axis delta mismatch");
                 if(nh!=relative_lc(child,pos))throw std::logic_error("incremental LC mismatch");
                 int old=relative_move(child,pos,j,z,nh);
                 if(old!=h||child!=board)throw std::logic_error("rollback mismatch");
@@ -48,24 +50,44 @@ void audit(){
             if(!p||p!=z||l.nodes!=r.nodes)throw std::logic_error("incremental search mismatch");
         }
     }
-    std::cout<<"PASS incremental LC edges "<<edges<<"; arbitrary target BFS "<<q.size()<<" states; counts, reverse and detour audits\n";
+    end=Clock::now()+std::chrono::seconds(2);
+    SearchMemo memo;uint64_t audited=0;
+    for(size_t i=0;i<q.size();++i){
+        TargetStats x;auto w=targeted(q[i],b,d[i],std::nullopt,end,x,60000,true);
+        if(!w)throw std::logic_error("axis witness");
+        auto cnt=counts(*w);int hh=horizontal_lower(q[i],target_positions(b)),h=relative_lc(q[i],target_positions(b));
+        if(hh>cnt[0]+cnt[1]||h-hh>cnt[2]+cnt[3])throw std::logic_error("axis inadmissible");
+        auto p=targeted(q[i],b,d[i],cnt,end,x,60000,true,true,&memo);
+        if(!p||*p!=*w)throw std::logic_error("axis cache witness");
+        ++audited;
+    }
+    TargetStats cache;
+    SearchMemo empty;
+    if(targeted(b,g,0,std::nullopt,end,cache,60000,true,false,&empty)||cache.cache_writes!=1)throw std::logic_error("cache write");
+    if(targeted(b,g,0,std::nullopt,end,cache,60000,true,false,&empty)||cache.cache_hits!=1)throw std::logic_error("cache hit");
+    auto renamed=b,renamed_goal=g;
+    for(auto* board:{&renamed,&renamed_goal})for(auto& t:*board){if(t==0)t=1;else if(t==1)t=0;}
+    if(targeted(renamed,renamed_goal,0,std::nullopt,end,cache,60000,true,false,&empty)||cache.cache_hits!=2)throw std::logic_error("canonical cache");
+    SearchMemo capped;TargetStats cap;
+    if(targeted(b,g,2,std::nullopt,end,cap,0,true,false,&capped)||!capped.empty())throw std::logic_error("capped cached");
+    std::cout<<"PASS axis/cache oracle "<<audited<<"; incremental LC edges "<<edges<<"; arbitrary target BFS "<<q.size()<<" states; counts, reverse and detour audits\n";
 }
 int main(int argc,char** argv){try{
     if(argc==2&&std::string(argv[1])=="audit"){audit();return 0;}
     if(argc!=4)throw std::logic_error("usage: target INPUT SHARD SHARDS");
     int shard=std::stoi(argv[2]),shards=std::stoi(argv[3]);if(shards<=0||shard<0||shard>=shards)throw std::logic_error("shard");
     std::ifstream f(argv[1]);if(!f)throw std::logic_error("input");
-    std::cout<<"suite,seed_mode,case,known_optimal,mode,seed_length,length,deletes,legal,candidates,windows,nodes,capped,best_energy,residual,seconds,path,board\n";
+    std::cout<<"suite,seed_mode,case,known_optimal,mode,seed_length,length,deletes,legal,candidates,windows,nodes,capped,cache_hits,cache_writes,axis_prunes,best_energy,residual,seconds,path,board\n";
     std::string line;int row=0;while(std::getline(f,line)){
         if(row++%shards!=shard)continue;
         std::istringstream in(line);std::string suite,source,seed;int id,d;Board b{};
         if(!(in>>suite>>source>>id>>d>>seed))throw std::logic_error("row");
         for(auto& t:b){int n;if(!(in>>n)||n<0||n>=N)throw std::logic_error("tile");t=uint8_t(n);}
         if(!solvable(b)||!replay(b,seed))throw std::logic_error("seed");
-        for(int i=0;i<4;++i){int mode=(i+row)%4;bool residual=mode%2,incremental=mode>=2;TargetStats s;auto start=Clock::now(),end=start+std::chrono::milliseconds(500);
-            auto p=residual?residual_repair(b,seed,end,s,incremental):subpath_exact(b,seed,end,s,incremental);
+        for(int i=0;i<6;++i){int mode=(i+row)%6;bool residual=mode%2||mode>=4,cached=mode==2||mode==3||mode==5,axis=mode>=4;TargetStats s;auto start=Clock::now(),end=start+std::chrono::milliseconds(500);
+            auto p=residual?residual_repair(b,seed,end,s,true,cached,axis):subpath_exact(b,seed,end,s,true,cached);
             if(!replay(b,p)||(p.size()!=seed.size()&&p.size()+2!=seed.size())||(d>=0&&int(p.size())<d))throw std::logic_error("result");
-            std::cout<<suite<<','<<source<<','<<id<<','<<d<<','<<(incremental?(residual?"inc_residual":"inc_subpath"):(residual?"residual":"subpath"))<<','<<seed.size()<<','<<p.size()<<','<<s.deletes<<','<<s.legal<<','<<s.candidates<<','<<s.windows<<','<<s.nodes<<','<<s.capped<<','<<s.best_energy<<','<<s.residual<<','<<std::setprecision(9)<<std::chrono::duration<double>(Clock::now()-start).count()<<','<<p<<','<<board_text(b)<<'\n';
+            std::cout<<suite<<','<<source<<','<<id<<','<<d<<','<<(std::array<const char*,6>{"inc_subpath","inc_residual","cache_subpath","cache_residual","axis_residual","axis_cache_residual"}[mode])<<','<<seed.size()<<','<<p.size()<<','<<s.deletes<<','<<s.legal<<','<<s.candidates<<','<<s.windows<<','<<s.nodes<<','<<s.capped<<','<<s.cache_hits<<','<<s.cache_writes<<','<<s.axis_prunes<<','<<s.best_energy<<','<<s.residual<<','<<std::setprecision(9)<<std::chrono::duration<double>(Clock::now()-start).count()<<','<<p<<','<<board_text(b)<<'\n';
         }
     }return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

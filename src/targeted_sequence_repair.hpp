@@ -4,7 +4,7 @@
 #include <unordered_map>
 #include <optional>
 namespace p24::srs {
-struct TargetStats {uint64_t deletes=0,legal=0,candidates=0,windows=0,nodes=0,capped=0; int best_energy=-1; std::string residual="none";};
+struct TargetStats {uint64_t deletes=0,legal=0,candidates=0,windows=0,nodes=0,capped=0,cache_hits=0,cache_writes=0,axis_prunes=0; int best_energy=-1; std::string residual="none";};
 inline std::string board_text(const Board& b){std::string s;for(int i=0;i<N;++i){if(i)s+=' ';s+=std::to_string(b[i]);}return s;}
 inline std::vector<Board> spine(const Board& b,const std::string& p){
     std::vector<Board> v{b};for(char c:p){auto n=v.back();if(!apply_walk(n,std::string(1,c)))throw std::logic_error("illegal spine");v.push_back(n);}return v;
@@ -47,15 +47,57 @@ inline int relative_move(Board& b,const std::array<int,N>& t,int z,int q,int h){
     return h;
 }
 
+// Horizontal move lower bound: tile horizontal MD plus column LIS conflicts.
+// Vertical lower bound is relative_lc - horizontal. A vertical move cannot
+// change the horizontal bound (and conversely for the vertical bound).
+inline int horizontal_lower(const Board& b,const std::array<int,N>& pos){
+    int h=0;for(int i=0;i<N;++i)if(b[i]!=BLANK)h+=std::abs(i%5-pos[b[i]]%5);
+    for(int col=0;col<5;++col)h+=relative_line(b,pos,1,col);
+    return h;
+}
+// Query-local exact failure cache shared between windows of one repair call.
+// Canonicalize tile identities by target position, retaining the blank and
+// its target coordinate. Geometry and directional labels are unchanged.
+struct RepairKey{
+    Key board;uint32_t budget;bool operator==(const RepairKey&)const=default;
+};
+struct RepairHash{
+    size_t operator()(const RepairKey& k)const{return Hash{}(k.board)^std::rotl(Hash{}(Key{U64(k.budget),0}),13);}
+};
+using SearchMemo=std::unordered_set<RepairKey,RepairHash>;
+inline RepairKey repair_key(const Board& b,const std::array<int,N>& pos,int depth,const std::optional<Counts>& rem){
+    Board canonical{};int goal_blank=pos[BLANK];
+    for(int i=0;i<N;++i){
+        int v=b[i],p=pos[v];canonical[i]=uint8_t(v==BLANK?BLANK:(p==BLANK?goal_blank:p));
+    }
+    if(depth<0||depth>63)throw std::logic_error("repair key depth");
+    // 5 bits blank position, 6 bits depth, 1 constrained bit, 4*5 bits counts.
+    // Counts up to 31 are sufficient for constrained windows of <=32
+    // only when each count <=31; use a noncacheable sentinel for larger counts.
+    uint32_t budget=uint32_t(goal_blank)|(uint32_t(depth)<<5);
+    if(rem){budget|=1u<<11;for(int m=0;m<4;++m){
+        if((*rem)[m]<0||(*rem)[m]>31)throw std::logic_error("repair key count");
+        budget|=uint32_t((*rem)[m])<<(12+5*m);
+    }}
+    return {pack(canonical),budget};
+}
+inline bool cacheable(const std::optional<Counts>& rem){
+    return !rem||std::all_of(rem->begin(),rem->end(),[](int n){return n>=0&&n<=31;});
+}
+
 // Exact bounded DFS to an arbitrary target. Optional counts constrain the
 // replacement to the original direction multiset. A cutoff is never a proof.
 inline std::optional<std::string> targeted(Board b,const Board& target,int depth,
-        std::optional<Counts> remaining,Clock::time_point deadline,TargetStats& st,uint64_t cap=60000,bool incremental=false){
+        std::optional<Counts> remaining,Clock::time_point deadline,TargetStats& st,uint64_t cap=60000,bool incremental=false,bool axis_bound=false,SearchMemo* memo=nullptr){
     auto pos=target_positions(target);std::string path;uint64_t local=0;bool stopped=false;
-    auto dfs=[&](auto&& self,int z,int prev,int left,int h)->bool{
+    if(axis_bound&&!incremental)throw std::logic_error("axis requires incremental");
+    std::optional<RepairKey> key;
+    if(memo&&cacheable(remaining)){key=repair_key(b,pos,depth,remaining);if(memo->contains(*key)){++st.cache_hits;return std::nullopt;}}
+    auto dfs=[&](auto&& self,int z,int prev,int left,int h,int hh)->bool{
         if(local>=cap||((local&63)==0&&Clock::now()>=deadline)){stopped=true;return false;}
         ++local;++st.nodes;
         if(!incremental)h=relative_lc(b,pos);if(h>left||((left-h)&1))return false;
+        if(axis_bound&&remaining&&(hh>(*remaining)[0]+(*remaining)[1]||h-hh>(*remaining)[2]+(*remaining)[3])){++st.axis_prunes;return false;}
         if(!left)return b==target;
         if(md(z,pos[BLANK])>left)return false;
         for(int m=0;m<4;++m){
@@ -66,14 +108,16 @@ inline std::optional<std::string> targeted(Board b,const Board& target,int depth
             int child_h=0;
             if(incremental)child_h=relative_move(b,pos,z,q,h);else std::swap(b[z],b[q]);
             path+=LABEL[m];
-            bool ok=self(self,q,m,left-1,child_h);
+            int child_hh=hh+(axis_bound&&m<2?child_h-h:0);
+            bool ok=self(self,q,m,left-1,child_h,child_hh);
             std::swap(b[z],b[q]);if(remaining)++(*remaining)[m];
             if(ok)return true;
             path.pop_back();if(stopped)return false;
         }return false;
     };
-    if(dfs(dfs,blank(b),-1,depth,incremental?relative_lc(b,pos):0))return path;
+    if(dfs(dfs,blank(b),-1,depth,incremental?relative_lc(b,pos):0,axis_bound?horizontal_lower(b,pos):0))return path;
     if(stopped)++st.capped;
+    else if(key&&memo->size()<65536){if(memo->insert(*key).second)++st.cache_writes;}
     return std::nullopt;
 }
 struct Window {size_t lo,hi;int slack;};
@@ -90,16 +134,18 @@ inline std::vector<Window> windows(const std::vector<Board>& f,const std::vector
         return a.lo<b.lo;
     });return out;
 }
-inline std::string subpath_exact(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st,bool incremental=false){
+inline std::string subpath_exact(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st,bool incremental=false,bool cached=false){
+    SearchMemo memo;
     auto f=spine(b,seed);if(f.back()!=goal())throw std::logic_error("seed");
     for(auto w:windows(f,f,44,true)){
         if(Clock::now()>=deadline)break;
         ++st.windows;
-        auto alt=targeted(f[w.lo],f[w.hi],int(w.hi-w.lo)-2,std::nullopt,deadline,st,60000,incremental);
+        auto alt=targeted(f[w.lo],f[w.hi],int(w.hi-w.lo)-2,std::nullopt,deadline,st,60000,incremental,false,cached?&memo:nullptr);
         if(alt){auto p=seed;p.replace(w.lo,w.hi-w.lo,*alt);if(!replay(b,p)||p.size()+2!=seed.size())throw std::logic_error("subpath result");return p;}
     }return seed;
 }
-inline std::string residual_repair(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st,bool incremental=false){
+inline std::string residual_repair(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st,bool incremental=false,bool cached=false,bool axis_bound=false){
+    SearchMemo memo;
     if(!replay(b,seed))throw std::logic_error("seed");
     auto lb=directional_lower(b),c=counts(seed);
     struct Candidate {int e;std::string path;Board residual;};
@@ -136,7 +182,7 @@ inline std::string residual_repair(const Board& b,const std::string& seed,Clock:
             if(i>=x.w.size()||Clock::now()>=deadline)continue;
             any=true;auto w=x.w[i];++st.windows;
             auto cnt=counts(x.p.substr(w.lo,w.hi-w.lo));
-            auto alt=targeted(x.f[w.lo],x.r[w.hi],int(w.hi-w.lo),cnt,deadline,st,30000,incremental);
+            auto alt=targeted(x.f[w.lo],x.r[w.hi],int(w.hi-w.lo),cnt,deadline,st,30000,incremental,axis_bound,cached?&memo:nullptr);
             if(alt){auto p=x.p;p.replace(w.lo,w.hi-w.lo,*alt);
                 if(!replay(b,p)||p.size()+2!=seed.size()||counts(p)!=counts(x.p))throw std::logic_error("residual result");return p;}
         }if(!any)break;

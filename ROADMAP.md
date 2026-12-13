@@ -111,3 +111,5 @@
 - 2026-12-13: Late4/Alt 600회 완료, Korf extra1.56/1.52, Own103.06/103.10, 미채택. SRS Greedy/SA 600회 단축0, Pair6/8 600회 단축0, 모든 역순열 후보 구간 중첩. [Pair10/12 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49101490498) 및 [Perim12/16 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49101281996) 병렬 등록. [SRS 연구](docs/research/sequence-refinement.md), [상태 공간 연구](docs/research/chain-rank.md). Warm2 기본/Mix3 저메모리 유지.
 
 - 2026-12-13: Pair10/12 600회 및 Perim12/16 600회 Actions 집계 완료, 둘 다 해 품질 개선 없음. Pair10/12 단축0; Perim Korf50 Mix3/12/16 exact21/50, extra1.52, Own103.10 동일. 이번 조회는 CI 집계 로그 확인이며 독립 artifact 재검증은 미완료. 신규 [Targeted residual / exact subpath 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49103815359) 등록, 기존 5초 해에 추가500ms씩 적용. 기존 기본 모델 유지. [연구 문서](docs/research/sequence-refinement.md).
+
+- 2026-12-13: Targeted repair 600회 CI 완료: Subpath 1/300(Own100 Warm2), Residual 1/300(Korf50 Warm2), 각 2수 단축. 평균 추가 5.85/11.76ms, cap0, 219 arbitrary-target BFS audit 및 Python replay 통과. [확장 실험](https://github.com/Neogr1/24-Puzzle/actions/runs/49103938044) 등록: 44/32수 구간, 64 residual 후보, 500ms 동일 예산. 독립 artifact 재검증 미완료; 생산 추천 유지.

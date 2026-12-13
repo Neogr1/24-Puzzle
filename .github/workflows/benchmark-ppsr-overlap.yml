@@ -1,0 +1,37 @@
+name: PPSR equal-length and critical overlap rewrite pilot
+on:
+  push:
+    branches: ['research/ppsr-overlap']
+    paths: ['.github/workflows/benchmark-ppsr-overlap.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49136444048'
+          name: ppsr-rule-results
+          path: seeds
+      - run: g++ -std=c++20 -O3 -Wall -Wextra -Isrc tools/build_ppsr_equal.cpp -o /tmp/equal && g++ -std=c++20 -O3 -Wall -Wextra -Isrc tests/ppsr_overlap_pilot.cpp -o /tmp/ppsr
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o results/equal.time taskset -c "$cpu" /tmp/equal results/equal.rules | tee results/equal.txt
+          /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o results/overlap.time taskset -c "$cpu" python3 tools/compose_ppsr_overlap.py seeds/ppsr.rules results/equal.rules results/overlap.rules | tee results/overlap.json
+          sha256sum results/*.rules > results/rules.sha256
+          /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o results/rewrite.time taskset -c "$cpu" /tmp/ppsr seeds/ppsr.rules results/equal.rules results/overlap.rules seeds/plan.txt > results/rewrite.csv
+          python3 tools/score_ppsr_overlap.py score seeds/plan.txt results/rewrite.csv | tee results/summary.json
+          cat results/equal.txt results/overlap.json results/summary.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ppsr-overlap-results
+          path: results/
+          if-no-files-found: error

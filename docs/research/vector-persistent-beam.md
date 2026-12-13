@@ -45,3 +45,6 @@ Run49140836889 completed02:37:23 KST artifact16687404179. All450 solved, ordinar
 
 ## Group interaction results
 Run49141629833 completed02:44:22 KST, artifact16688097187. All450 solved; group feature range audit1494 states and existing rank/BFS checks passed, CI replay passed. Wide/GroupFlow/GroupAccess Korf exact23/19/18, extra1.36/1.64/1.72, worst4/4/6; Own103.06/103.08/103.12. Combined W/T/L3/137/10 and3/134/13. Expansions approximately953M/730M/718M, ranking computation also slows search; coefficients and signal quality not independently isolated. Reject current variants; no production changes. No independent artifact replay.
+
+## Wide time-scaling pilot
+[Branch](https://github.com/Neogr1/24-Puzzle/tree/research/wide-time-scaling), commit682185b8b3d5ff3c47ae30be9e9a333dc2b730fdd4323873b97fc905f26ea237, [run49174056007](https://github.com/Neogr1/24-Puzzle/actions/runs/49174056007). Optional 10/30s argument to existing beam pilot (default5), unchanged width/rank schedule. Warm2 packed32M and absolute post-weight cutoff2s unchanged; compare Korf50/Own100 x2 budgets x2 arms=600 solves, 20 pinned shards, 60min job timeout. Measure paired quality, time, RSS, replay, exact reference matches. This tests existing schedules without tuning for longer budgets; not a 30s optimized configuration or fresh holdout. Both jobs queued at 07:42 KST. Production unchanged.

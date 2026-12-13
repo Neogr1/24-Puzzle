@@ -129,3 +129,5 @@
 - 2026-12-13: 공개 DeepCubeA496 1984회 완료. Warm2/Repair500/Inline100/Inline500 exact358/355/357/347, mean extra0.690/0.673/0.698/0.730. Repair500 W/T/L15/466/15, 평균 및 최대 오차 개선이나 exact 감소; Inline100/500 미채택. [Frontier Splice 1488회](https://github.com/Neogr1/24-Puzzle/actions/runs/49119073394) 등록, visited index의 기존 prefix와 incumbent suffix를 radius0/2에서 결합. 제품 유지.
 
 - 2026-12-13: Frontier Splice 1488회 완료. Warm2/Splice0/Splice2 exact352/350/351, mean extra0.718/0.734/0.726. Splice2 직접6개/12수 단축이나 W/T/L1/492/3, 미채택. [Direction-relaxed Repair 1200회](https://github.com/Neogr1/24-Puzzle/actions/runs/49122743573) 등록: 후반 Residual의 LRUD 고정 제약 제거, 총 길이/양 끝 상태 유지. 제품 유지.
+
+- 2026-12-13: Direction-relaxed 1200회 완료, paired W/T/L0/600/0. 기존 constrained 유지. SRS 독립 솔버 트랙 재개: [SRS Budget Beam 450회](https://github.com/Neogr1/24-Puzzle/actions/runs/49123626833), 초기 해 없이 방향별 예산 제한 Beam, matched SeqBeam 및 Mix3 대조. 기존 A*/Beam, SRS 독립, Repair 연구를 구분. 제품 유지.

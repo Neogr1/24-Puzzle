@@ -34,7 +34,7 @@ int main(int argc,char**argv){try{
         for(auto& t:b){int v;if(!(in>>v)||v<0||v>=N)throw std::logic_error("tile");t=uint8_t(v);}
         if(!solvable(b)||!replay(b,seed))throw std::logic_error("seed");
         for(int i=0;i<2;++i){
-            unsigned width=(i+row)%2?8:6;PairStats st;auto start=Clock::now();
+            unsigned width=(i+row)%2?12:10;PairStats st;auto start=Clock::now();
             auto p=pair_shorten(b,seed,width,start+std::chrono::milliseconds(500),st);
             double sec=std::chrono::duration<double>(Clock::now()-start).count();
             if(!replay(b,p)||(p.size()!=seed.size()&&p.size()+2!=seed.size())||(d>=0&&int(p.size())<d))throw std::logic_error("result");

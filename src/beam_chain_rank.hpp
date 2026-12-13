@@ -54,4 +54,12 @@ inline double chain_local(const Board& b,int z,double s,unsigned mode){
 inline double chain_score(const Board& b,int z,double sum,int md0,int lc,int h,unsigned mode){
     return chain_local(b,z,chain_base(sum,md0,lc,h,z),mode);
 }
+ // Frozen correction selected on expanded training/validation splits.
+ // The raw Chain4 score is corrected BEFORE clamping.
+ inline double chain_interaction(const Board& b,int z,double base,int h,int conflict){
+    const int D=downhill_degree(b,z),C=direct_chain(b,z),P=downhill_path(b,z,1u<<z,4);
+    const double raw=base+.49426770838632905-.0730330678907805*D+.0004227221284849833*C-.10601872597489809*P;
+    const double correction=.260702531054912+.006862649344317914+.004962074857224093*D+.0011763308500782545*C-.030090012766317644*P-.06203320054274774*D*h/100.-.06125964353662883*P*h/100.-.005471136221168631*D*P+.002319781800519295*D*D-.00805512478537729*P*P+.20542241837643327*conflict*P/10.;
+    return std::max(0.,raw+correction);
+ }
 }

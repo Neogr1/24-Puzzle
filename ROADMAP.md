@@ -119,3 +119,5 @@
 - 2026-12-13: 양방향 Repair 1200회 완료, 기존 Wide와 600개 paired 해 길이 모두 동일(W/T/L0/600/0), Subpath 평균165.9→175.0ms, Residual317.5→345.2ms. 미채택. [증분 Relative LC 1200회](https://github.com/Neogr1/24-Puzzle/actions/runs/49107086871) 등록: MD 차분 및 이동 축과 수직인 두 줄의 LC만 갱신, 동일 cap/시간/순서 정책, 전체 재계산 대비 검증. 기본 모델 유지.
 
 - 2026-12-13: Incremental Relative LC 1200회 완료, W/T/L0/600/0, Subpath 평균157.52→72.28ms, Residual303.74→181.15ms, 랜덤 edge/rollback104697 및 BFS219 검증 통과. 연구 기준으로 증분 LC 채택, 제품 모델 유지. [축별 하한+canonical 실패 캐시 1800회](https://github.com/Neogr1/24-Puzzle/actions/runs/49109356876) 등록.
+
+- 2026-12-13: Axis+Cache 1800회 완료, 모든 paired 해 길이 동일. Residual 184.41→51.24ms, 노드523638389→50753171, cache hit2624876/3536909. Subpath cache hit0, 미채택. 두 방식 합집합 7/300 개선(중복 제외), Korf27 101→99 known optimum. [Progressive/Portfolio 1500회](https://github.com/Neogr1/24-Puzzle/actions/runs/49110957464) 등록, 동일 500ms, 구간60/48 및 후보128, 순차 복구. 연구 기준은 inc_subpath 및 axis_cache_residual, 제품 유지.

@@ -2,6 +2,7 @@
 #include "incremental.hpp"
 #include "beam_chain_rank.hpp"
 #include "sequence_refinement.hpp"
+#include "targeted_sequence_repair.hpp"
 #include <chrono>
 #include <limits>
 namespace p24::srs {
@@ -15,6 +16,8 @@ struct BudgetNode {
 struct BudgetStats {
     uint64_t expanded=0,legal=0,inverse=0,duplicate=0,axis_pruned=0,bound=0,enqueued=0,dropped=0,passes=0,layers=0,improvements=0;
     size_t peak_records=0;
+    uint64_t meet_queries=0,meet_hits=0,meet_success=0,reverse_records=0,reverse_depth=0;
+    double reverse_seconds=0;
 };
 using Axis = std::array<int,2>; // horizontal, vertical
 inline int axis_line(const Board& b,int axis,int line){
@@ -52,9 +55,74 @@ inline std::string budget_path(const std::vector<BudgetNode>& ns,uint32_t id){
     std::string p;for(;ns[id].parent!=UINT32_MAX;id=ns[id].parent)p+=LABEL[ns[id].move];
     std::reverse(p.begin(),p.end());return p;
 }
+// Goal-side directional beam; every record is a concrete suffix witness.
+// A miss, a discarded candidate or a time limit conveys no proof.
+struct MeetNode{Key key;uint32_t parent;uint16_t h,depth,horizontal;uint8_t z,move;};
+class DirectionMeet {
+    std::vector<MeetNode> nodes;
+    std::unordered_map<Key,uint32_t,Hash> index;
+    int deepest=0;
+public:
+    DirectionMeet(const Board& start,Clock::time_point deadline,size_t width=4096,int maxdepth=48,size_t cap=200000){
+        const auto pos=target_positions(start);
+        nodes.reserve(cap);index.reserve(cap);
+        const auto g=goal();auto k=pack(g);
+        nodes.push_back({k,UINT32_MAX,uint16_t(relative_lc(g,pos)),0,0,uint8_t(blank(g)),255});index.emplace(k,0);
+        size_t begin=0,end=1;
+        std::vector<MeetNode> candidates;candidates.reserve(width*4);
+        std::unordered_set<Key,Hash> seen;seen.reserve(width*4);
+        for(int d=0;d<maxdepth&&begin<end&&nodes.size()<cap;++d){
+            if(Clock::now()>=deadline)break;
+            candidates.clear();seen.clear();
+            for(size_t i=begin;i<end;++i){
+                if((i&63)==0&&Clock::now()>=deadline)break;
+                auto n=nodes[i];auto b=unpack(n.key);
+                for(int m=0;m<4;++m){
+                    if(n.move!=255&&m==(n.move^1))continue;
+                    int q=neighbor(n.z,m);if(q<0)continue;
+                    auto child=moved_key(n.key,n.z,q,b[q]);
+                    if(index.contains(child)||!seen.insert(child).second)continue;
+                    int h=relative_move(b,pos,n.z,q,n.h);
+                    std::swap(b[n.z],b[q]);
+                    candidates.push_back({child,uint32_t(i),uint16_t(h),uint16_t(d+1),uint16_t(n.horizontal+(m<2)),uint8_t(q),uint8_t(m)});
+                }
+            }
+            if(candidates.empty())break;
+            size_t keep=std::min({width,candidates.size(),cap-nodes.size()});
+            auto better=[](const MeetNode& a,const MeetNode& b){
+                if(a.h!=b.h)return a.h<b.h;
+                auto x=Hash{}(a.key),y=Hash{}(b.key);
+                if(x!=y)return x<y;
+                if(a.key.lo!=b.key.lo)return a.key.lo<b.key.lo;
+                return a.key.hi<b.key.hi;
+            };
+            if(keep<candidates.size())std::nth_element(candidates.begin(),candidates.begin()+keep,candidates.end(),better);
+            begin=nodes.size();
+            for(size_t j=0;j<keep;++j){
+                auto n=candidates[j];index.emplace(n.key,uint32_t(nodes.size()));nodes.push_back(n);
+            }
+            end=nodes.size();deepest=d+1;
+        }
+    }
+    size_t size()const{return nodes.size();}
+    int depth()const{return deepest;}
+    const MeetNode* find(Key k)const{auto i=index.find(k);return i==index.end()?nullptr:&nodes[i->second];}
+    std::string suffix(const MeetNode& n)const{
+        std::string s;const MeetNode* p=&n;
+        for(;p->parent!=UINT32_MAX;p=&nodes[p->parent])s+=LABEL[p->move^1];
+        return s;
+    }
+    void audit()const{
+        for(const auto& n:nodes){
+            auto p=suffix(n);auto cnt=counts(p);
+            if(p.size()!=n.depth||cnt[0]+cnt[1]!=n.horizontal||!replay(unpack(n.key),p))throw std::logic_error("meet suffix");
+        }
+    }
+};
+
 // A cap is an allowance, not an obligation to consume all moves.
 // Incomplete beam failures never increase a certified lower bound.
-inline bool budget_pass(const Board& start,const Heuristic& h,size_t width,int total,int horizontal,bool constrained,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,BudgetStats& s,bool carry=false,int spread=0){
+inline bool budget_pass(const Board& start,const Heuristic& h,size_t width,int total,int horizontal,bool constrained,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,BudgetStats& s,bool carry=false,int spread=0,const DirectionMeet* meet=nullptr){
     ++s.passes;if(start==goal()){best.clear();found=true;return true;}
     if(width<1||width>32768||total<0||total>180)throw std::invalid_argument("budget pass");
     if(constrained&&(horizontal<0||horizontal>total))throw std::invalid_argument("axis budget");
@@ -95,6 +163,21 @@ inline bool budget_pass(const Board& start,const Heuristic& h,size_t width,int t
                     if(constrained){auto cnt=counts(p);if(cnt[0]+cnt[1]>hcap||cnt[2]+cnt[3]>vcap)throw std::logic_error("budget exceeded");}
                     best=std::move(p);found=true;++s.improvements;
                     return true;
+                }
+                if(meet&&hv<=meet->depth()){
+                    ++s.meet_queries;
+                    if(const auto* n2=meet->find(k)){
+                        ++s.meet_hits;
+                        int len=depth+1+n2->depth;
+                        bool fits=!constrained||(used+n2->horizontal<=hcap&&vused+n2->depth-n2->horizontal<=vcap);
+                        if(fits&&len<=total&&(!found||len<int(best.size()))){
+                            auto p=budget_path(ns,uint32_t(i))+LABEL[m]+meet->suffix(*n2);
+                            if(int(p.size())!=len||!replay(start,p))throw std::logic_error("meet solution");
+                            if(constrained){auto cnt=counts(p);if(cnt[0]+cnt[1]>hcap||cnt[2]+cnt[3]>vcap)throw std::logic_error("meet axis budget");}
+                            best=std::move(p);found=true;++s.improvements;++s.meet_success;
+                            return true;
+                        }
+                    }
                 }
                 const auto& tab=chain_tiles[1];
                 unsigned rank=rank_v2_quantize(std::max(0.,chain_base(sum+tab[tile][n.z]-tab[tile][q],inc.child_md(tile,q,n.z),lc,hv,q)));
@@ -142,7 +225,7 @@ inline void budget_solve(const Board& b,const Heuristic& h,bool constrained,Cloc
 
 // Matched scheduling: unrestricted first solution, then a shorter total
 // cap; every third pass is unconstrained. Axis range is optional.
-inline void adaptive_budget_solve(const Board& b,const Heuristic& h,int mode,Clock::time_point deadline,std::string& path,bool& found,BudgetStats& st){
+inline void adaptive_budget_solve(const Board& b,const Heuristic& h,int mode,Clock::time_point deadline,std::string& path,bool& found,BudgetStats& st,const DirectionMeet* meet=nullptr){
     auto c=directional_lower(b);Axis root{c[0]+c[1],c[2]+c[3]};
     int lower=std::max(h(b),root[0]+root[1]);
     if((lower-manhattan(b))&1)++lower;
@@ -154,7 +237,7 @@ inline void adaptive_budget_solve(const Board& b,const Heuristic& h,int mode,Clo
         bool constrained=mode>0&&found&&pass%3!=2;
         int horizontal=axis_split(total,root,split);
         if(constrained)++split;
-        bool improved=budget_pass(b,h,widths[std::min<size_t>(pass,widths.size()-1)],total,horizontal,constrained,0x24c0ffeeULL+pass*0x9e3779b97f4a7c15ULL,deadline,path,found,st,mode>=2,mode==3?4:0);
+        bool improved=budget_pass(b,h,widths[std::min<size_t>(pass,widths.size()-1)],total,horizontal,constrained,0x24c0ffeeULL+pass*0x9e3779b97f4a7c15ULL,deadline,path,found,st,mode>=2,mode==3?4:0,meet);
         if(improved)split=0;
     }
 }

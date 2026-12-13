@@ -123,3 +123,5 @@
 - 2026-12-13: Axis+Cache 1800회 완료, 모든 paired 해 길이 동일. Residual 184.41→51.24ms, 노드523638389→50753171, cache hit2624876/3536909. Subpath cache hit0, 미채택. 두 방식 합집합 7/300 개선(중복 제외), Korf27 101→99 known optimum. [Progressive/Portfolio 1500회](https://github.com/Neogr1/24-Puzzle/actions/runs/49110957464) 등록, 동일 500ms, 구간60/48 및 후보128, 순차 복구. 연구 기준은 inc_subpath 및 axis_cache_residual, 제품 유지.
 
 - 2026-12-13: Progressive/Portfolio 1500회 완료. Progressive Subpath/Residual 각각11/300 개선, 총22수; Portfolio11/300, 총24수, Own Warm2 #69 118→114. Portfolio vs best of two previous independent repair calls W/T/L5/295/0. 추가 평균452.42ms. [Warm2 동일 총5초 450회](https://github.com/Neogr1/24-Puzzle/actions/runs/49115060061) 등록: Warm2, 4.9s+100ms repair, 4.5s+500ms portfolio. 제품 유지.
+
+- 2026-12-13: Warm2 동일 총5초 450회 완료, Korf50 Warm2/Repair100/Repair500 exact18/18/20, mean extra1.96/1.96/1.88, Own mean103.50/103.44/103.36. 150 paired W/T/L Repair100 6/142/2, Repair500 13/131/6. 전부 해결. 개발셋 기준 후보 승격(제품 유지). [Inline Repair 공개496 1984회](https://github.com/Neogr1/24-Puzzle/actions/runs/49116999328) 등록, Warm2/Repair500/Inline100/Inline500, 5s 동일 총 예산. 정체 시 workspace 유지하고 복구 후 기존 탐색 재개.

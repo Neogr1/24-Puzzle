@@ -1,0 +1,64 @@
+name: PPSR targeted long-window rule mining and disjoint transfer
+on:
+  push:
+    branches: ['research/ppsr-targeted-mining']
+    paths: ['.github/workflows/benchmark-ppsr-targeted.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  mine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49136444048'
+          name: ppsr-rule-results
+          path: seeds
+      - run: g++ -std=c++20 -O3 -Wall -Wextra -Isrc tests/ppsr_targeted_mining.cpp -o /tmp/mine && g++ -std=c++20 -O3 -Wall -Wextra -Isrc tests/targeted_sequence_repair_pilot.cpp -o /tmp/audit
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          shard=${{ matrix.shard }}
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          if [ "$shard" = 0 ]; then taskset -c "$cpu" /tmp/audit audit | tee results/audit.txt; fi
+          /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "results/shard_$shard.time" taskset -c "$cpu" /tmp/mine seeds/plan.txt "$shard" 10 > "results/shard_$shard.csv"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ppsr-mining-${{ matrix.shard }}
+          path: results/
+          if-no-files-found: error
+  summary:
+    needs: mine
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49136444048'
+          name: ppsr-rule-results
+          path: seeds
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: ppsr-mining-*
+          path: results
+          merge-multiple: true
+      - run: |
+          set -euo pipefail
+          cat results/audit.txt >> "$GITHUB_STEP_SUMMARY"
+          python3 tools/score_ppsr_targeted.py results seeds/plan.txt | tee results/summary.json
+          cat results/summary.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ppsr-mining-results
+          path: results/

@@ -1,5 +1,7 @@
 #include "search.hpp"
 #include "layer_beam.hpp"
+#include "ppsr.hpp"
+#include <memory>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -79,8 +81,9 @@ void audit(){
         ++checked;}
     std::cout<<"PASS "<<checked<<" exact sampled states, BFS "<<q.size()<<'\n';
 }
-void run(const Case& c,const Heuristic& h,const std::string& mode){
+void run(const Case& c,const Heuristic& h,const std::string& mode,const p24::ppsr::Dictionary* dict=nullptr){
     auto start=Clock::now(),deadline=start+std::chrono::seconds(5);
+    if(dict)deadline-=std::chrono::milliseconds(5);
     Result r;r.lower=h(c.b);BeamStats st;
     if(mode=="hybrid"){
         Options o;o.seconds=1.;o.nodes=32000000;o.adaptive=o.compact=o.portfolio=o.packed_records=o.fast_state=o.bucket_lower=o.grouped_open=o.reserve_records=o.packed_reclaim_single_pass=true;
@@ -103,6 +106,8 @@ void run(const Case& c,const Heuristic& h,const std::string& mode){
         if(use_diverse||mode=="diverse3"||mode=="diverse12")++diverse_passes;else ++core_passes;
         (use_diverse?diverse:beam).pass(width,0x24c0ffeeULL+uint64_t(i)*0x9e3779b97f4a7c15ULL,deadline,r.path,r.found,r.lower);
     }
+    p24::ppsr::Stats ps;double ppsr_seconds=0;int ppsr_initial=r.found?int(r.path.size()):-1;
+    if(dict&&r.found){auto stamp=Clock::now();r.path=dict->rewrite(c.b,r.path,14,ps);ppsr_seconds=std::chrono::duration<double>(Clock::now()-stamp).count();}
     r.seconds=std::chrono::duration<double>(Clock::now()-start).count();r.optimal=r.found&&int(r.path.size())==r.lower;r.expanded=seed_exp+st.expanded;
     if(core_passes+diverse_passes!=st.passes)throw std::logic_error("pass accounting");
     if(st.rank_higher_kept!=st.diversity_reserved||st.diversity_layers>st.rank_truncations)throw std::logic_error("diversity accounting");
@@ -110,15 +115,16 @@ void run(const Case& c,const Heuristic& h,const std::string& mode){
     if(r.found&&(!replay(c.b,r.path)||int(r.path.size())<r.lower||(c.known>=0&&int(r.path.size())<c.known)))throw std::logic_error("invalid result");
     std::cout<<c.id<<','<<r.found<<','<<r.optimal<<','<<r.lower<<','<<(r.found?int(r.path.size()):-1)<<','<<r.expanded<<','<<std::fixed<<std::setprecision(6)<<r.seconds<<','<<std::max(r.peak_nodes,st.peak_records)<<','<<r.path<<',';
     for(int i=0;i<N;++i)std::cout<<(i?" ":"")<<int(c.b[i]);
-    std::cout<<','<<c.known<<','<<seed_length<<','<<seed_seconds<<','<<seed_exp<<','<<st.expanded<<','<<st.legal<<','<<st.inverse<<','<<st.duplicate<<','<<st.bound<<','<<st.enqueued<<','<<st.dropped<<','<<st.passes<<','<<st.layers<<','<<st.improvements<<','<<st.peak_records<<','<<st.rank_evaluations<<','<<st.rank_truncations<<','<<st.rank_higher_kept<<','<<st.diversity_reserved<<','<<st.diversity_layers<<','<<core_passes<<','<<diverse_passes<<'\n';
+    std::cout<<','<<c.known<<','<<seed_length<<','<<seed_seconds<<','<<seed_exp<<','<<st.expanded<<','<<st.legal<<','<<st.inverse<<','<<st.duplicate<<','<<st.bound<<','<<st.enqueued<<','<<st.dropped<<','<<st.passes<<','<<st.layers<<','<<st.improvements<<','<<st.peak_records<<','<<st.rank_evaluations<<','<<st.rank_truncations<<','<<st.rank_higher_kept<<','<<st.diversity_reserved<<','<<st.diversity_layers<<','<<core_passes<<','<<diverse_passes<<','<<ppsr_initial<<','<<ps.gain<<','<<ps.applied<<','<<ppsr_seconds<<'\n';
 }
 int main(int argc,char** argv){try{
     if(argc==2&&std::string(argv[1])=="audit"){audit();return 0;}
-    if(argc!=6)throw std::invalid_argument("usage: layer_beam DB CORPUS beam|hybrid offset count");
+    if(argc!=6&&argc!=7)throw std::invalid_argument("usage: layer_beam DB CORPUS beam|hybrid offset count");
     Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);h.fast_lines=true;h.lazy_partitions=true;
     std::string mode=argv[3];if(mode!="beam"&&mode!="hybrid"&&mode!="ranktie"&&mode!="rankglobal"&&mode!="rankv2"&&mode!="chain3"&&mode!="chain4"&&mode!="cutoff4"&&mode!="diverse3"&&mode!="diverse12"&&mode!="mix3"&&mode!="mix3cycle"&&mode!="mix3cap8"&&mode!="mix3wide"&&mode!="mix3wideearly")throw std::invalid_argument("mode");
+    std::unique_ptr<p24::ppsr::Dictionary> dict;if(argc==7){if(mode!="mix3wide")throw std::invalid_argument("PPSR mode");dict=std::make_unique<p24::ppsr::Dictionary>(argv[6]);}
     auto cases=read(argv[2]);size_t start=std::stoul(argv[4]),n=std::stoul(argv[5]);if(start>cases.size()||n>cases.size()-start)throw std::invalid_argument("range");
-    std::cout<<"case,found,optimal,lower,length,expanded,seconds,peak_nodes,path,board,known_optimal,seed_length,seed_seconds,seed_expanded,beam_expanded,beam_legal,beam_inverse,beam_duplicate,beam_bound,beam_enqueued,beam_dropped,beam_passes,beam_layers,beam_improvements,beam_peak_records,rank_evaluations,rank_truncations,rank_higher_kept,diversity_reserved,diversity_layers,core_passes,diverse_passes\n";
-    for(size_t i=start;i<start+n;++i)run(cases[i],h,mode);
+    std::cout<<"case,found,optimal,lower,length,expanded,seconds,peak_nodes,path,board,known_optimal,seed_length,seed_seconds,seed_expanded,beam_expanded,beam_legal,beam_inverse,beam_duplicate,beam_bound,beam_enqueued,beam_dropped,beam_passes,beam_layers,beam_improvements,beam_peak_records,rank_evaluations,rank_truncations,rank_higher_kept,diversity_reserved,diversity_layers,core_passes,diverse_passes,ppsr_initial,ppsr_gain,ppsr_applied,ppsr_seconds\n";
+    for(size_t i=start;i<start+n;++i)run(cases[i],h,mode,dict.get());
     return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

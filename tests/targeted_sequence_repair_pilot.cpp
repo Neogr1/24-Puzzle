@@ -18,7 +18,37 @@ void audit(){
         for(int m=0;m<4;++m){auto y=x;int z=blank(y),j=neighbor(z,m);if(j<0)continue;std::swap(y[z],y[j]);if(seen.insert(pack(y)).second){q.push_back(y);d.push_back(h+1);}}
     }
     for(size_t i=0;i<q.size();++i){TargetStats x;auto p=targeted(q[i],b,d[i],std::nullopt,end,x);auto y=q[i];if(!p||!apply_walk(y,*p)||y!=b)throw std::logic_error("oracle");}
-    std::cout<<"PASS arbitrary target BFS "<<q.size()<<" states; counts, reverse and detour audits\n";
+    std::mt19937_64 rng(42);uint64_t edges=0;
+    for(int trial=0;trial<64;++trial){
+        auto target=g,board=g;
+        for(auto* v:{&target,&board})for(int k=0;k<64;++k){
+            int z=blank(*v),m=int(rng()%4),j=neighbor(z,m);if(j>=0)std::swap((*v)[z],(*v)[j]);
+        }
+        auto pos=target_positions(target);
+        for(int step=0;step<512;++step){
+            int z=blank(board),h=relative_lc(board,pos);
+            for(int m=0;m<4;++m){int j=neighbor(z,m);if(j<0)continue;
+                auto child=board;int nh=relative_move(child,pos,z,j,h);
+                if(nh!=relative_lc(child,pos))throw std::logic_error("incremental LC mismatch");
+                int old=relative_move(child,pos,j,z,nh);
+                if(old!=h||child!=board)throw std::logic_error("rollback mismatch");
+                ++edges;
+            }
+            int j=neighbor(z,int(rng()%4));if(j>=0)std::swap(board[z],board[j]);
+        }
+    }
+    end=Clock::now()+std::chrono::seconds(2);
+    for(size_t i=0;i<q.size();++i){
+        TargetStats x;auto a=targeted(q[i],b,d[i],std::nullopt,end,x);
+        if(!a)throw std::logic_error("missing witness");
+        for(bool constrained:{false,true}){
+            auto cnt=constrained?std::optional<Counts>(counts(*a)):std::nullopt;
+            TargetStats l,r;auto p=targeted(q[i],b,d[i],cnt,end,l,60000,false);
+            auto z=targeted(q[i],b,d[i],cnt,end,r,60000,true);
+            if(!p||p!=z||l.nodes!=r.nodes)throw std::logic_error("incremental search mismatch");
+        }
+    }
+    std::cout<<"PASS incremental LC edges "<<edges<<"; arbitrary target BFS "<<q.size()<<" states; counts, reverse and detour audits\n";
 }
 int main(int argc,char** argv){try{
     if(argc==2&&std::string(argv[1])=="audit"){audit();return 0;}
@@ -32,10 +62,10 @@ int main(int argc,char** argv){try{
         if(!(in>>suite>>source>>id>>d>>seed))throw std::logic_error("row");
         for(auto& t:b){int n;if(!(in>>n)||n<0||n>=N)throw std::logic_error("tile");t=uint8_t(n);}
         if(!solvable(b)||!replay(b,seed))throw std::logic_error("seed");
-        for(int i=0;i<2;++i){bool residual=(i+row)%2;TargetStats s;auto start=Clock::now(),end=start+std::chrono::milliseconds(500);
-            auto p=residual?residual_repair(b,seed,end,s):subpath_exact(b,seed,end,s);
+        for(int i=0;i<4;++i){int mode=(i+row)%4;bool residual=mode%2,incremental=mode>=2;TargetStats s;auto start=Clock::now(),end=start+std::chrono::milliseconds(500);
+            auto p=residual?residual_repair(b,seed,end,s,incremental):subpath_exact(b,seed,end,s,incremental);
             if(!replay(b,p)||(p.size()!=seed.size()&&p.size()+2!=seed.size())||(d>=0&&int(p.size())<d))throw std::logic_error("result");
-            std::cout<<suite<<','<<source<<','<<id<<','<<d<<','<<(residual?"residual":"subpath")<<','<<seed.size()<<','<<p.size()<<','<<s.deletes<<','<<s.legal<<','<<s.candidates<<','<<s.windows<<','<<s.nodes<<','<<s.capped<<','<<s.best_energy<<','<<s.residual<<','<<std::setprecision(9)<<std::chrono::duration<double>(Clock::now()-start).count()<<','<<p<<','<<board_text(b)<<'\n';
+            std::cout<<suite<<','<<source<<','<<id<<','<<d<<','<<(incremental?(residual?"inc_residual":"inc_subpath"):(residual?"residual":"subpath"))<<','<<seed.size()<<','<<p.size()<<','<<s.deletes<<','<<s.legal<<','<<s.candidates<<','<<s.windows<<','<<s.nodes<<','<<s.capped<<','<<s.best_energy<<','<<s.residual<<','<<std::setprecision(9)<<std::chrono::duration<double>(Clock::now()-start).count()<<','<<p<<','<<board_text(b)<<'\n';
         }
     }return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

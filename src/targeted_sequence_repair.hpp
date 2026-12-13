@@ -23,15 +23,39 @@ inline int relative_lc(const Board& b,const std::array<int,N>& t){
         }h+=2*(n-len);
     }return h;
 }
+// LC for one target-relative row (axis=0) or column (axis=1).
+inline int relative_line(const Board& b,const std::array<int,N>& t,int axis,int line){
+    int lis[5],len=0,n=0;
+    for(int j=0;j<5;++j){
+        int p=axis?j*5+line:line*5+j,v=b[p];if(v==BLANK)continue;
+        int q=t[v];if((axis?q%5:q/5)!=line)continue;
+        int x=axis?q/5:q%5;auto it=std::lower_bound(lis,lis+len,x);
+        if(it==lis+len)++len;*it=x;++n;
+    }
+    return 2*(n-len);
+}
+// A horizontal blank swap preserves the nonblank order in its row;
+// only the two columns can change conflict. Vertical is symmetric.
+// The board is swapped in place; caller restores after recursion.
+inline int relative_move(Board& b,const std::array<int,N>& t,int z,int q,int h){
+    int v=b[q],axis=(z/5==q/5)?1:0;
+    int a=axis?z%5:z/5,c=axis?q%5:q/5;
+    h+=md(z,t[v])-md(q,t[v]);
+    h-=relative_line(b,t,axis,a)+relative_line(b,t,axis,c);
+    std::swap(b[z],b[q]);
+    h+=relative_line(b,t,axis,a)+relative_line(b,t,axis,c);
+    return h;
+}
+
 // Exact bounded DFS to an arbitrary target. Optional counts constrain the
 // replacement to the original direction multiset. A cutoff is never a proof.
 inline std::optional<std::string> targeted(Board b,const Board& target,int depth,
-        std::optional<Counts> remaining,Clock::time_point deadline,TargetStats& st,uint64_t cap=60000){
+        std::optional<Counts> remaining,Clock::time_point deadline,TargetStats& st,uint64_t cap=60000,bool incremental=false){
     auto pos=target_positions(target);std::string path;uint64_t local=0;bool stopped=false;
-    auto dfs=[&](auto&& self,int z,int prev,int left)->bool{
+    auto dfs=[&](auto&& self,int z,int prev,int left,int h)->bool{
         if(local>=cap||((local&63)==0&&Clock::now()>=deadline)){stopped=true;return false;}
         ++local;++st.nodes;
-        int h=relative_lc(b,pos);if(h>left||((left-h)&1))return false;
+        if(!incremental)h=relative_lc(b,pos);if(h>left||((left-h)&1))return false;
         if(!left)return b==target;
         if(md(z,pos[BLANK])>left)return false;
         for(int m=0;m<4;++m){
@@ -39,14 +63,16 @@ inline std::optional<std::string> targeted(Board b,const Board& target,int depth
             if(remaining&&(*remaining)[m]<=0)continue;
             int q=neighbor(z,m);if(q<0)continue;
             if(remaining)--(*remaining)[m];
-            std::swap(b[z],b[q]);path+=LABEL[m];
-            bool ok=self(self,q,m,left-1);
+            int child_h=0;
+            if(incremental)child_h=relative_move(b,pos,z,q,h);else std::swap(b[z],b[q]);
+            path+=LABEL[m];
+            bool ok=self(self,q,m,left-1,child_h);
             std::swap(b[z],b[q]);if(remaining)++(*remaining)[m];
             if(ok)return true;
             path.pop_back();if(stopped)return false;
         }return false;
     };
-    if(dfs(dfs,blank(b),-1,depth))return path;
+    if(dfs(dfs,blank(b),-1,depth,incremental?relative_lc(b,pos):0))return path;
     if(stopped)++st.capped;
     return std::nullopt;
 }
@@ -64,16 +90,16 @@ inline std::vector<Window> windows(const std::vector<Board>& f,const std::vector
         return a.lo<b.lo;
     });return out;
 }
-inline std::string subpath_exact(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st){
+inline std::string subpath_exact(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st,bool incremental=false){
     auto f=spine(b,seed);if(f.back()!=goal())throw std::logic_error("seed");
     for(auto w:windows(f,f,44,true)){
         if(Clock::now()>=deadline)break;
         ++st.windows;
-        auto alt=targeted(f[w.lo],f[w.hi],int(w.hi-w.lo)-2,std::nullopt,deadline,st);
+        auto alt=targeted(f[w.lo],f[w.hi],int(w.hi-w.lo)-2,std::nullopt,deadline,st,60000,incremental);
         if(alt){auto p=seed;p.replace(w.lo,w.hi-w.lo,*alt);if(!replay(b,p)||p.size()+2!=seed.size())throw std::logic_error("subpath result");return p;}
     }return seed;
 }
-inline std::string residual_repair(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st){
+inline std::string residual_repair(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st,bool incremental=false){
     if(!replay(b,seed))throw std::logic_error("seed");
     auto lb=directional_lower(b),c=counts(seed);
     struct Candidate {int e;std::string path;Board residual;};
@@ -110,7 +136,7 @@ inline std::string residual_repair(const Board& b,const std::string& seed,Clock:
             if(i>=x.w.size()||Clock::now()>=deadline)continue;
             any=true;auto w=x.w[i];++st.windows;
             auto cnt=counts(x.p.substr(w.lo,w.hi-w.lo));
-            auto alt=targeted(x.f[w.lo],x.r[w.hi],int(w.hi-w.lo),cnt,deadline,st,30000);
+            auto alt=targeted(x.f[w.lo],x.r[w.hi],int(w.hi-w.lo),cnt,deadline,st,30000,incremental);
             if(alt){auto p=x.p;p.replace(w.lo,w.hi-w.lo,*alt);
                 if(!replay(b,p)||p.size()+2!=seed.size()||counts(p)!=counts(x.p))throw std::logic_error("residual result");return p;}
         }if(!any)break;

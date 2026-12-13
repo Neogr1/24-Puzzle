@@ -11,7 +11,7 @@ namespace p24 {
 struct BeamStats {
     uint64_t expanded=0,legal=0,inverse=0,duplicate=0,bound=0,enqueued=0,dropped=0,passes=0,layers=0,improvements=0;
     size_t peak_records=0;
-    uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0;
+    uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0,jitter_evals=0,jitter_changed=0;
 };
 class LayerBeam {
     using Node=RankedBeamNode;
@@ -21,6 +21,7 @@ class LayerBeam {
     IncrementalHeuristic inc;
     BeamStats& stats;
     unsigned rank_mode=0;
+    unsigned jitter=0;
     using Clock=std::chrono::steady_clock;
     static uint64_t mix(uint64_t x){x^=x>>30;x*=0xbf58476d1ce4e5b9ULL;x^=x>>27;x*=0x94d049bb133111ebULL;return x^(x>>31);}
     static std::string path(const std::vector<Node>& nodes,uint32_t id){
@@ -28,7 +29,7 @@ class LayerBeam {
         std::reverse(p.begin(),p.end());return p;
     }
 public:
-    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
+    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0,unsigned perturb=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode),jitter(perturb){if(perturb>512||(perturb&&mode<6)||mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
     bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower){
         if(!width||width>65536)throw std::invalid_argument("beam width");
@@ -103,7 +104,14 @@ public:
                         for(size_t j=0;j<candidates.size();++j){
                             auto& n=candidates[j];
                             if(!((partial_boundary&&n.h()==cutoff)||(partial_explore&&n.h()==cutoff+2)))continue;
-                            const unsigned rank=rank_v2_quantize(chain_local(unpack(n.key),int(n.z()),raw_scores[j],5));
+                            unsigned rank=rank_v2_quantize(chain_local(unpack(n.key),int(n.z()),raw_scores[j],5));
+                            if(jitter){
+                                const uint64_t r=mix(n.key.lo^mix(n.key.hi^salt^0x6d24a12b9f8c7e03ULL));
+                                const int delta=int(r%(2*jitter+1))-int(jitter);
+                                unsigned next=unsigned(std::clamp(int(rank)+delta,0,32767));
+                                ++stats.jitter_evals;stats.jitter_changed+=next!=rank;
+                                rank=next;
+                            }
                             n.meta=(n.meta&((1u<<17)-1))|(rank<<17);++stats.rank_evaluations;
                         }
                     }

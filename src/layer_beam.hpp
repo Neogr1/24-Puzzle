@@ -7,11 +7,43 @@
 #include <limits>
 #include <numeric>
 #include <stdexcept>
+#include <unordered_map>
+#include <unordered_set>
 namespace p24 {
 struct BeamStats {
     uint64_t expanded=0,legal=0,inverse=0,duplicate=0,bound=0,enqueued=0,dropped=0,passes=0,layers=0,improvements=0;
     size_t peak_records=0;
+    uint64_t vector_evaluations=0,vector_swaps=0,archive_saved=0,archive_resumes=0,archive_improvements=0;
     uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0;
+};
+// Bounded reusable frontier of dropped prefixes. A saved path is a witness
+// to the exact board; its score is not a proof of a search lower bound.
+struct BeamArchive {
+    struct Seed{Key key;std::string path;unsigned h;};
+    std::vector<Seed> seeds;
+    std::unordered_set<Key,Hash> known;
+    static bool better(const Seed& a,const Seed& b){
+        auto f=a.path.size()+a.h,g=b.path.size()+b.h;
+        if(f!=g)return f<g;
+        if(a.path.size()!=b.path.size())return a.path.size()>b.path.size();
+        if(a.key.lo!=b.key.lo)return a.key.lo<b.key.lo;
+        return a.key.hi<b.key.hi;
+    }
+    bool save(Seed x){
+        if(known.contains(x.key)||known.size()>=32768)return false;
+        if(seeds.size()>=256){
+            auto worst=std::max_element(seeds.begin(),seeds.end(),better);
+            if(!better(x,*worst))return false;
+            *worst=std::move(x);known.insert(worst->key);
+        }else{known.insert(x.key);seeds.push_back(std::move(x));}
+        return true;
+    }
+    bool take(int upper,Seed& out){
+        std::erase_if(seeds,[&](const Seed& x){return x.path.size()+x.h>=size_t(upper);});
+        if(seeds.empty())return false;
+        auto it=std::min_element(seeds.begin(),seeds.end(),better);
+        out=std::move(*it);*it=std::move(seeds.back());seeds.pop_back();return true;
+    }
 };
 class LayerBeam {
     using Node=RankedBeamNode;
@@ -30,7 +62,7 @@ class LayerBeam {
 public:
     LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
-    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower){
+    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower,bool vector_diversity=false,BeamArchive* archive=nullptr,bool resume=false){
         if(!width||width>65536)throw std::invalid_argument("beam width");
         ++stats.passes;
         int upper=found?int(best.size()):std::numeric_limits<int>::max();
@@ -42,10 +74,27 @@ public:
         std::vector<double> raw_scores;if(deferred)raw_scores.reserve(width*4);
         size_t size=1;while(size<width*8)size*=2;
         std::vector<uint32_t> slots(size,NONE);
-        nodes.emplace_back(pack(start),NONE,unsigned(h(start)),unsigned(blank(start)),255);
+        std::string prefix;
+        Board root=start;unsigned previous=255;
+        if(archive&&resume){
+            BeamArchive::Seed seed;
+            if(archive->take(upper,seed)){
+                prefix=std::move(seed.path);
+                int z=blank(root);
+                for(char m:prefix){
+                    previous=unsigned(std::find(LABEL,LABEL+4,m)-LABEL);
+                    int q=previous<4?neighbor(z,int(previous)):-1;
+                    if(q<0)throw std::logic_error("archive prefix illegal");
+                    std::swap(root[z],root[q]);z=q;
+                }
+                if(pack(root)!=seed.key||h(root)!=int(seed.h))throw std::logic_error("archive witness");
+                ++stats.archive_resumes;
+            }
+        }
+        nodes.emplace_back(pack(root),NONE,unsigned(h(root)),unsigned(blank(root)),previous);
         const Key target=pack(goal());
         size_t begin=0,end=1;
-        for(int depth=0;depth<180&&begin<end&&depth<upper;++depth){
+        for(int depth=int(prefix.size());depth<180&&begin<end&&depth<upper;++depth){
             if(Clock::now()>=deadline)return false;
             ++stats.layers;candidates.clear();raw_scores.clear();std::fill(slots.begin(),slots.end(),NONE);
             bool improved=false;
@@ -66,9 +115,9 @@ public:
                     if(depth+1+v>=upper){++stats.bound;continue;}
                     ++stats.enqueued;
                     if(k==target){
-                        auto p=path(nodes,uint32_t(i));p+=LABEL[m];
+                        auto p=prefix+path(nodes,uint32_t(i));p+=LABEL[m];
                         if(!replay(start,p)||int(p.size())!=depth+1||int(p.size())<lower)throw std::logic_error("invalid beam solution");
-                        best=std::move(p);found=true;upper=int(best.size());++stats.improvements;improved=true;
+                        best=std::move(p);found=true;upper=int(best.size());++stats.improvements;if(!prefix.empty())++stats.archive_improvements;improved=true;
                     }
                     unsigned rank=0;if(deferred){const auto& table=chain_tiles[1];raw_scores.push_back(chain_base(tile_sum+table[tile][z]-table[tile][q],inc.child_md(tile,q,z),lc,v,q));}else if(rank_mode){if(rank_mode>=4){std::swap(b[z],b[q]);const auto& table=chain_tiles[rank_mode-4];rank=rank_v2_quantize(chain_score(b,q,tile_sum+table[tile][z]-table[tile][q],inc.child_md(tile,q,z),lc,v,rank_mode));std::swap(b[z],b[q]);}else rank=rank_mode==3?rank_v2_quantize(rank_v2_score(tile_sum+rank_v2_tiles[tile][z]-rank_v2_tiles[tile][q],inc.child_md(tile,q,z),lc,v,q)):beam_rank(inc.child_md(tile,q,z),lc,v,misplaced+int(tile==q)-int(tile==z),q);++stats.rank_evaluations;}
                     slots[slot]=uint32_t(candidates.size());candidates.emplace_back(k,uint32_t(i),unsigned(v),unsigned(q),unsigned(m),rank);
@@ -116,6 +165,47 @@ public:
                     if(size_t(last-first)<quota)throw std::logic_error("diversity quota");
                     if(size_t(last-first)>quota)std::nth_element(first,first+quota,last,better);
                     stats.diversity_reserved+=quota;++stats.diversity_layers;
+                }
+                if(vector_diversity&&rank_mode>=6){
+                    // Only exchange equal-h boundary states. Limit exact vector
+                    // evaluation to 128 kept and 512 discarded samples per layer.
+                    auto vec=[&](const Node& n){
+                        inc.reset(unpack(n.key));auto v=inc.vector4();
+                        uint32_t key=0;
+                        for(unsigned k=0;k<4;++k){if(v[k]<0||v[k]>255)throw std::logic_error("PDB vector range");key|=uint32_t(v[k]/2)<<(8*k);}
+                        ++stats.vector_evaluations;return key;
+                    };
+                    std::vector<std::pair<size_t,uint32_t>> kept;
+                    std::unordered_map<uint32_t,unsigned> freq;
+                    size_t step=std::max<size_t>(1,width/128);
+                    for(size_t j=0;j<width&&kept.size()<128;j+=step)if(candidates[j].h()==cutoff){
+                        auto k=vec(candidates[j]);kept.emplace_back(j,k);++freq[k];
+                    }
+                    size_t tail=candidates.size()-width;
+                    size_t jump=std::max<size_t>(1,tail/512),checked=0,swaps=0;
+                    for(size_t j=width;j<candidates.size()&&checked<512&&swaps<32;j+=jump){
+                        if(candidates[j].h()!=cutoff)continue;
+                        ++checked;auto k=vec(candidates[j]);if(freq.contains(k))continue;
+                        auto it=std::max_element(kept.begin(),kept.end(),[&](auto a,auto b){return freq.at(a.second)<freq.at(b.second);});
+                        if(it==kept.end()||freq.at(it->second)<2)continue;
+                        --freq.at(it->second);++freq[k];it->second=k;
+                        std::swap(candidates[it->first],candidates[j]);++swaps;++stats.vector_swaps;
+                    }
+                }
+                if(archive&&depth>=15){
+                    // Sample up to 32 discarded states, keep up to four
+                    // promising witnesses at this depth across all passes.
+                    std::vector<size_t> ids;
+                    size_t tail=candidates.size()-width,step=std::max<size_t>(1,tail/32);
+                    for(size_t j=width;j<candidates.size()&&ids.size()<32;j+=step)
+                        if(depth+1+int(candidates[j].h())<upper&&candidates[j].h()<=cutoff+2)ids.push_back(j);
+                    std::sort(ids.begin(),ids.end(),[&](size_t a,size_t b){return better(candidates[a],candidates[b]);});
+                    for(size_t k=0;k<std::min<size_t>(4,ids.size());++k){
+                        const auto& n=candidates[ids[k]];
+                        auto p=prefix+path(nodes,n.parent)+LABEL[n.move()];
+                        if(p.size()!=size_t(depth+1))throw std::logic_error("archive depth");
+                        if(archive->save({n.key,std::move(p),n.h()}))++stats.archive_saved;
+                    }
                 }
                 if(rank_mode)for(size_t j=0;j<width;++j)stats.rank_higher_kept+=candidates[j].h()>cutoff;
                 stats.dropped+=candidates.size()-width;candidates.resize(width);

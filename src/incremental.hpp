@@ -118,6 +118,13 @@ public:
             int t=s?transpose(tile):tile;int a=s?transpose(from):from,c=s?transpose(to):to;int g=p.group[t];U64 id=p.ids[s][g]+(U64(c-a)<<p.shift[t]);int distance=p.md_values[s][g];if(p.pdb->packed_mode)distance+=md(t,c)-md(t,a);int d=p.pdb->lookup(g,id,distance,a);v=std::max(v,p.sums[s]-p.values[s][g]+d);}}
         return v;
     }
+    // Exact first-partition group distances at the current parent.
+    // Used only for diversity, never as a new lower bound.
+    std::array<int,4> vector4() const {
+        if(patterns.empty()||patterns[0].pdb->groups.size()!=4)throw std::logic_error("vector requires four groups");
+        const auto& v=patterns[0].values[0];
+        return {v[0],v[1],v[2],v[3]};
+    }
     int value() const {
         int v=md_sum+conflict_sum;
         if(mixed_source)return std::max(v,mixed_value);

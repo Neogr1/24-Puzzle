@@ -1,6 +1,7 @@
 #include "search.hpp"
 #include "layer_beam.hpp"
 #include <iomanip>
+#include <memory>
 #include <iostream>
 #include <sstream>
 using namespace p24;
@@ -77,9 +78,22 @@ void audit(){
         if(!found||int(p.size())!=d||!replay(b,p)||st.legal!=st.inverse+st.duplicate+st.bound+st.enqueued)throw std::logic_error("beam exact audit");
         for(unsigned mode:{1u,2u,3u,4u,5u,6u,7u,8u}){BeamStats ts;LayerBeam ranked(b,h,ts,mode);std::string p2;bool found2=false;ranked.pass(512,1,Clock::now()+std::chrono::seconds(2),p2,found2,h(b));if(!found2||int(p2.size())!=d||!replay(b,p2)||(mode>=6?ts.rank_evaluations>ts.enqueued:ts.rank_evaluations!=ts.enqueued)||(mode!=2&&ts.rank_higher_kept!=ts.diversity_reserved))throw std::logic_error("ranked beam audit");}
         ++checked;}
+    GoalPerimeter perimeter(12);
+    unsigned perimeter_checks=0;
+    for(auto [b,d]:q){
+        auto k=pack(b);
+        if(perimeter.distance(k)!=d||perimeter.suffix(k).size()!=size_t(d)||!replay(b,perimeter.suffix(k)))throw std::logic_error("perimeter BFS oracle");
+        ++perimeter_checks;
+    }
+    for(size_t i=0;i<q.size();i+=17){
+        auto [b,d]=q[i];BeamStats st;LayerBeam beam(b,h,st,7,&perimeter);
+        std::string p;bool found=false;beam.pass(512,1,Clock::now()+std::chrono::seconds(2),p,found,h(b));
+        if(!found||int(p.size())!=d||!replay(b,p))throw std::logic_error("perimeter integration");
+    }
+    std::cout<<"PASS "<<perimeter_checks<<" reverse BFS distance/suffix checks, entries "<<perimeter.size()<<"\n";
     std::cout<<"PASS "<<checked<<" exact sampled states, BFS "<<q.size()<<'\n';
 }
-void run(const Case& c,const Heuristic& h,const std::string& mode){
+void run(const Case& c,const Heuristic& h,const std::string& mode,const GoalPerimeter* perimeter){
     auto start=Clock::now(),deadline=start+std::chrono::seconds(5);
     Result r;r.lower=h(c.b);BeamStats st;
     if(mode=="hybrid"){
@@ -88,32 +102,36 @@ void run(const Case& c,const Heuristic& h,const std::string& mode){
         r=solve(c.b,h,o);
     }
     const int seed_length=r.found?int(r.path.size()):-1;const double seed_seconds=r.seconds;const uint64_t seed_exp=r.expanded;
-    LayerBeam beam(c.b,h,st,mode=="ranktie"?1:mode=="rankglobal"?2:mode=="rankv2"?3:mode=="chain3"?4:mode=="chain4"?5:mode=="cutoff4"?6:mode=="diverse3"?7:mode=="diverse12"?8:mode=="mix3"?6:0);
-    LayerBeam diverse(c.b,h,st,7);
+    LayerBeam beam(c.b,h,st,mode=="ranktie"?1:mode=="rankglobal"?2:mode=="rankv2"?3:mode=="chain3"?4:mode=="chain4"?5:mode=="cutoff4"?6:mode=="diverse3"?7:mode=="diverse12"?8:(mode=="mix3"||perimeter)?6:0,perimeter);
+    LayerBeam diverse(c.b,h,st,7,perimeter);
     unsigned diverse_passes=0,core_passes=0;
     const std::array<size_t,4> widths{512,2048,8192,32768};
     for(unsigned i=0;Clock::now()<deadline&&(!r.found||int(r.path.size())>r.lower);++i){
         size_t width=widths[std::min<size_t>(i,widths.size()-1)];
-        bool use_diverse=mode=="mix3" && i%2==1;
+        bool use_diverse=(mode=="mix3"||perimeter) && i%2==1;
         if(use_diverse||mode=="diverse3"||mode=="diverse12")++diverse_passes;else ++core_passes;
         (use_diverse?diverse:beam).pass(width,0x24c0ffeeULL+uint64_t(i)*0x9e3779b97f4a7c15ULL,deadline,r.path,r.found,r.lower);
     }
     r.seconds=std::chrono::duration<double>(Clock::now()-start).count();r.optimal=r.found&&int(r.path.size())==r.lower;r.expanded=seed_exp+st.expanded;
+    if(st.perimeter_success>st.perimeter_hits||st.perimeter_hits>st.perimeter_queries||st.perimeter_queries>st.enqueued||(!perimeter&&st.perimeter_queries))throw std::logic_error("perimeter accounting");
     if(core_passes+diverse_passes!=st.passes)throw std::logic_error("pass accounting");
     if(st.rank_higher_kept!=st.diversity_reserved||st.diversity_layers>st.rank_truncations)throw std::logic_error("diversity accounting");
     if(st.legal!=st.inverse+st.duplicate+st.bound+st.enqueued)throw std::logic_error("branch accounting");
     if(r.found&&(!replay(c.b,r.path)||int(r.path.size())<r.lower||(c.known>=0&&int(r.path.size())<c.known)))throw std::logic_error("invalid result");
     std::cout<<c.id<<','<<r.found<<','<<r.optimal<<','<<r.lower<<','<<(r.found?int(r.path.size()):-1)<<','<<r.expanded<<','<<std::fixed<<std::setprecision(6)<<r.seconds<<','<<std::max(r.peak_nodes,st.peak_records)<<','<<r.path<<',';
     for(int i=0;i<N;++i)std::cout<<(i?" ":"")<<int(c.b[i]);
-    std::cout<<','<<c.known<<','<<seed_length<<','<<seed_seconds<<','<<seed_exp<<','<<st.expanded<<','<<st.legal<<','<<st.inverse<<','<<st.duplicate<<','<<st.bound<<','<<st.enqueued<<','<<st.dropped<<','<<st.passes<<','<<st.layers<<','<<st.improvements<<','<<st.peak_records<<','<<st.rank_evaluations<<','<<st.rank_truncations<<','<<st.rank_higher_kept<<','<<st.diversity_reserved<<','<<st.diversity_layers<<','<<core_passes<<','<<diverse_passes<<'\n';
+    std::cout<<','<<c.known<<','<<seed_length<<','<<seed_seconds<<','<<seed_exp<<','<<st.expanded<<','<<st.legal<<','<<st.inverse<<','<<st.duplicate<<','<<st.bound<<','<<st.enqueued<<','<<st.dropped<<','<<st.passes<<','<<st.layers<<','<<st.improvements<<','<<st.peak_records<<','<<st.rank_evaluations<<','<<st.rank_truncations<<','<<st.rank_higher_kept<<','<<st.diversity_reserved<<','<<st.diversity_layers<<','<<core_passes<<','<<diverse_passes<<','<<st.perimeter_queries<<','<<st.perimeter_hits<<','<<st.perimeter_success<<'\n';
 }
 int main(int argc,char** argv){try{
     if(argc==2&&std::string(argv[1])=="audit"){audit();return 0;}
     if(argc!=6)throw std::invalid_argument("usage: layer_beam DB CORPUS beam|hybrid offset count");
     Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);h.fast_lines=true;h.lazy_partitions=true;
-    std::string mode=argv[3];if(mode!="beam"&&mode!="hybrid"&&mode!="ranktie"&&mode!="rankglobal"&&mode!="rankv2"&&mode!="chain3"&&mode!="chain4"&&mode!="cutoff4"&&mode!="diverse3"&&mode!="diverse12"&&mode!="mix3")throw std::invalid_argument("mode");
+    std::string mode=argv[3];if(mode!="beam"&&mode!="hybrid"&&mode!="ranktie"&&mode!="rankglobal"&&mode!="rankv2"&&mode!="chain3"&&mode!="chain4"&&mode!="cutoff4"&&mode!="diverse3"&&mode!="diverse12"&&mode!="mix3"&&mode!="perim12"&&mode!="perim16")throw std::invalid_argument("mode");
+    unsigned radius=mode=="perim12"?12:mode=="perim16"?16:0;
+    std::unique_ptr<GoalPerimeter> perimeter;
+    if(radius){auto t=Clock::now();perimeter=std::make_unique<GoalPerimeter>(radius);std::cerr<<"PERIMETER radius="<<radius<<" entries="<<perimeter->size()<<" build_seconds="<<std::chrono::duration<double>(Clock::now()-t).count()<<"\n";}
     auto cases=read(argv[2]);size_t start=std::stoul(argv[4]),n=std::stoul(argv[5]);if(start>cases.size()||n>cases.size()-start)throw std::invalid_argument("range");
-    std::cout<<"case,found,optimal,lower,length,expanded,seconds,peak_nodes,path,board,known_optimal,seed_length,seed_seconds,seed_expanded,beam_expanded,beam_legal,beam_inverse,beam_duplicate,beam_bound,beam_enqueued,beam_dropped,beam_passes,beam_layers,beam_improvements,beam_peak_records,rank_evaluations,rank_truncations,rank_higher_kept,diversity_reserved,diversity_layers,core_passes,diverse_passes\n";
-    for(size_t i=start;i<start+n;++i)run(cases[i],h,mode);
+    std::cout<<"case,found,optimal,lower,length,expanded,seconds,peak_nodes,path,board,known_optimal,seed_length,seed_seconds,seed_expanded,beam_expanded,beam_legal,beam_inverse,beam_duplicate,beam_bound,beam_enqueued,beam_dropped,beam_passes,beam_layers,beam_improvements,beam_peak_records,rank_evaluations,rank_truncations,rank_higher_kept,diversity_reserved,diversity_layers,core_passes,diverse_passes,perimeter_queries,perimeter_hits,perimeter_success\n";
+    for(size_t i=start;i<start+n;++i)run(cases[i],h,mode,perimeter.get());
     return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

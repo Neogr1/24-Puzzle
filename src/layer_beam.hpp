@@ -13,7 +13,7 @@ namespace p24 {
 struct BeamStats {
     uint64_t expanded=0,legal=0,inverse=0,duplicate=0,bound=0,enqueued=0,dropped=0,passes=0,layers=0,improvements=0;
     size_t peak_records=0;
-    uint64_t vector_evaluations=0,vector_swaps=0,archive_saved=0,archive_resumes=0,archive_improvements=0;
+    uint64_t vector_evaluations=0,vector_swaps=0,archive_saved=0,archive_resumes=0,archive_improvements=0,incumbent_ranked=0;
     uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0;
 };
 // Bounded reusable frontier of dropped prefixes. A saved path is a witness
@@ -62,12 +62,25 @@ class LayerBeam {
 public:
     LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
-    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower,bool vector_diversity=false,BeamArchive* archive=nullptr,bool resume=false){
+    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower,bool vector_diversity=false,BeamArchive* archive=nullptr,bool resume=false,unsigned incumbent_mode=0){
         if(!width||width>65536)throw std::invalid_argument("beam width");
         ++stats.passes;
         int upper=found?int(best.size()):std::numeric_limits<int>::max();
         if(upper==lower)return false;
         if(start==goal()){best.clear();found=true;return true;}
+        // Penalize matching non-goal tiles along the current incumbent's
+        // same-depth spine; shared solved tiles are not a novelty signal.
+        // Only the deferred tie rank changes, not h or the bound.
+        std::vector<Board> incumbent;
+        if(incumbent_mode&&found){
+            Board b=start;incumbent.push_back(b);int z=blank(b);
+            for(char c:best){
+                int m=int(std::find(LABEL,LABEL+4,c)-LABEL),q=m<4?neighbor(z,m):-1;
+                if(q<0)throw std::logic_error("incumbent spine");
+                std::swap(b[z],b[q]);z=q;incumbent.push_back(b);
+            }
+            if(b!=goal())throw std::logic_error("incumbent endpoint");
+        }
         std::vector<Node> nodes,candidates;
         nodes.reserve(width*32+1);candidates.reserve(width*4);
         const bool deferred=rank_mode>=6;const unsigned chain_mode=deferred?5:rank_mode;
@@ -152,7 +165,19 @@ public:
                         for(size_t j=0;j<candidates.size();++j){
                             auto& n=candidates[j];
                             if(!((partial_boundary&&n.h()==cutoff)||(partial_explore&&n.h()==cutoff+2)))continue;
-                            const unsigned rank=rank_v2_quantize(chain_local(unpack(n.key),int(n.z()),raw_scores[j],5));
+                            Board child=unpack(n.key);
+                            double score=chain_local(child,int(n.z()),raw_scores[j],5);
+                            if(!incumbent.empty()&&size_t(depth+1)<incumbent.size()){
+                                const Board& ref=incumbent[depth+1];
+                                int matched=0,active=0;
+                                for(int p=0;p<N;++p)if(ref[p]!=BLANK&&ref[p]!=p){
+                                    ++active;matched+=child[p]==ref[p];
+                                }
+                                double similarity=double(matched)/std::max(1,active);
+                                score+=(incumbent_mode==1?.5:2.0)*similarity;
+                                ++stats.incumbent_ranked;
+                            }
+                            const unsigned rank=rank_v2_quantize(std::min(127.98,score));
                             n.meta=(n.meta&((1u<<17)-1))|(rank<<17);++stats.rank_evaluations;
                         }
                     }

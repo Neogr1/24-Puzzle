@@ -26,7 +26,7 @@ inline int relative_lc(const Board& b,const std::array<int,N>& t){
 // Exact bounded DFS to an arbitrary target. Optional counts constrain the
 // replacement to the original direction multiset. A cutoff is never a proof.
 inline std::optional<std::string> targeted(Board b,const Board& target,int depth,
-        std::optional<Counts> remaining,Clock::time_point deadline,TargetStats& st,uint64_t cap=12000){
+        std::optional<Counts> remaining,Clock::time_point deadline,TargetStats& st,uint64_t cap=60000){
     auto pos=target_positions(target);std::string path;uint64_t local=0;bool stopped=false;
     auto dfs=[&](auto&& self,int z,int prev,int left)->bool{
         if(local>=cap||((local&63)==0&&Clock::now()>=deadline)){stopped=true;return false;}
@@ -66,7 +66,7 @@ inline std::vector<Window> windows(const std::vector<Board>& f,const std::vector
 }
 inline std::string subpath_exact(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st){
     auto f=spine(b,seed);if(f.back()!=goal())throw std::logic_error("seed");
-    for(auto w:windows(f,f,28,true)){
+    for(auto w:windows(f,f,44,true)){
         if(Clock::now()>=deadline)break;
         ++st.windows;
         auto alt=targeted(f[w.lo],f[w.hi],int(w.hi-w.lo)-2,std::nullopt,deadline,st);
@@ -90,16 +90,16 @@ inline std::string residual_repair(const Board& b,const std::string& seed,Clock:
         candidates.push_back({e,std::move(p),r});
     }
     std::stable_sort(candidates.begin(),candidates.end(),[](const auto& a,const auto& b){return a.e<b.e;});
-    // At most 16 candidates, at most two per residual permutation.
+    // At most 64 candidates, at most four per residual permutation.
     // Distinct paths ending at the same residual can have different repair windows.
     std::unordered_map<Key,unsigned,Hash> seen;
     struct Prepared {std::string p;std::vector<Board> f,r;std::vector<Window> w;};
     std::vector<Prepared> v;
     for(auto& x:candidates){
-        if(v.size()>=16||Clock::now()>=deadline)break;
-        if(seen[pack(x.residual)]++>=2)continue;
+        if(v.size()>=64||Clock::now()>=deadline)break;
+        if(seen[pack(x.residual)]++>=4)continue;
         if(std::any_of(v.begin(),v.end(),[&](auto& y){return y.p==x.path;}))continue;
-        auto f=spine(b,x.path),r=reverse_spine(x.path);auto w=windows(f,r,20,false);
+        auto f=spine(b,x.path),r=reverse_spine(x.path);auto w=windows(f,r,32,false);
         v.push_back({std::move(x.path),std::move(f),std::move(r),std::move(w)});
     }
     st.candidates=v.size();
@@ -110,7 +110,7 @@ inline std::string residual_repair(const Board& b,const std::string& seed,Clock:
             if(i>=x.w.size()||Clock::now()>=deadline)continue;
             any=true;auto w=x.w[i];++st.windows;
             auto cnt=counts(x.p.substr(w.lo,w.hi-w.lo));
-            auto alt=targeted(x.f[w.lo],x.r[w.hi],int(w.hi-w.lo),cnt,deadline,st,6000);
+            auto alt=targeted(x.f[w.lo],x.r[w.hi],int(w.hi-w.lo),cnt,deadline,st,30000);
             if(alt){auto p=x.p;p.replace(w.lo,w.hi-w.lo,*alt);
                 if(!replay(b,p)||p.size()+2!=seed.size()||counts(p)!=counts(x.p))throw std::logic_error("residual result");return p;}
         }if(!any)break;

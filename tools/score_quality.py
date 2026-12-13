@@ -88,7 +88,7 @@ def resources(root,mode,rows):
       process_overhead_s=max(0,sum(wall)-sum(r["seconds"] for r in rows.values())) if wall else None)
 def main():
     p=argparse.ArgumentParser();p.add_argument("root",type=Path)
-    p.add_argument("--corpus",required=True,choices=("korf50.txt","deepcubea496.txt","deepcubea100.txt","deepcubea396.txt","own_uniform100.txt"))
+    p.add_argument("--corpus",required=True,choices=("korf50.txt","deepcubea496.txt","deepcubea100.txt","deepcubea396.txt","own_uniform100.txt","fresh_uniform100.txt"))
     p.add_argument("--budget",required=True,type=float);p.add_argument("--modes",required=True,nargs="+")
     p.add_argument("--json",type=Path,required=True);a=p.parse_args()
     cases,sha=read_corpus(a.corpus);result={"corpus":a.corpus,"sha256":sha,"budget_seconds":a.budget,"modes":{}}

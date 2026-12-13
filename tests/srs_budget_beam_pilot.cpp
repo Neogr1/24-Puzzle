@@ -1,5 +1,5 @@
 #include "search.hpp"
-#include "srs_budget_beam.hpp"
+#include "srs_block_composition.hpp"
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -20,6 +20,22 @@ void audit(){
         for(bool constrained:{false,true}){BudgetStats st;std::string p;bool found=false;
             budget_pass(b,h,512,int(w.size()),c[0]+c[1],constrained,1,Clock::now()+std::chrono::seconds(1),p,found,st);
             if(!found||p.size()!=w.size()||!replay(b,p))throw std::logic_error("exact witness budget");}}
+    uint64_t block_checks=0;
+    for(int z=0;z<N;++z){
+        auto b=goal();std::swap(b[z],b[BLANK]);
+        for(int k=1;k<=4;++k)for(const auto& x:block_table[z][k]){
+            auto c=b;if(!apply_walk(c,x.text())||c!=x.apply(b)||blank(c)!=x.z)throw std::logic_error("block permutation");
+            auto cnt=counts(x.text());if(cnt[0]+cnt[1]!=x.horiz||x.len!=k)throw std::logic_error("block counts");
+            ++block_checks;
+        }
+    }
+    for(auto [b,w]:q){if(w.empty())continue;auto c=counts(w);
+        for(unsigned stride:{1u,2u,4u}){BudgetStats st;std::string p;bool found=false;
+            block_pass(b,h,512,int(w.size()),c[0]+c[1],true,stride,1,Clock::now()+std::chrono::seconds(1),p,found,st);
+            if(!found||p.size()!=w.size()||!replay(b,p))throw std::logic_error("block witness audit");
+        }
+    }
+    std::cout<<"PASS "<<block_checks<<" block permutation checks and BFS stride witnesses\n";
     std::mt19937_64 rng(724);auto b=goal();for(int i=0;i<10000;++i){std::shuffle(b.begin(),b.end(),rng);check(b);}
     std::cout<<"PASS "<<q.size()<<" BFS witnesses, "<<edges<<" axis delta checks\n";
 }
@@ -27,13 +43,14 @@ int main(int argc,char** argv){try{
     if(argc==2&&std::string(argv[1])=="audit"){audit();return 0;}
     if(argc!=6)throw std::invalid_argument("usage: srs DB CORPUS seqbeam|srsbeam OFFSET COUNT");
     Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);h.fast_lines=true;h.lazy_partitions=true;
-    std::string mode=argv[3];if(mode!="seqbeam"&&mode!="srsbeam")throw std::invalid_argument("mode");
+    std::string mode=argv[3];if(mode!="seqbeam"&&mode!="srsbeam"&&mode!="block1"&&mode!="block2"&&mode!="block4")throw std::invalid_argument("mode");
     std::ifstream f(argv[2]);if(!f)throw std::runtime_error("corpus");int offset=std::stoi(argv[4]),count=std::stoi(argv[5]),row=0;std::string line;
     std::cout<<"case,found,optimal,lower,length,expanded,seconds,peak_nodes,path,board,known_optimal,legal,inverse,duplicate,axis_pruned,bound,enqueued,dropped,passes,layers,improvements\n";
     while(std::getline(f,line)){if(line.empty()||line[0]=='#')continue;if(row++<offset)continue;if(count--<=0)break;
         std::istringstream in(line);int id,d;Board b{};if(!(in>>id>>d))throw std::logic_error("row");for(auto& t:b){int x;if(!(in>>x)||x<0||x>=N)throw std::logic_error("tile");t=uint8_t(x);}if(!solvable(b))throw std::logic_error("board");
         auto start=Clock::now();BudgetStats st;std::string p;bool found=false;int lower=h(b);
-        budget_solve(b,h,mode=="srsbeam",start+std::chrono::seconds(5),p,found,st);
+        if(mode.starts_with("block"))block_solve(b,h,unsigned(mode.back()-'0'),start+std::chrono::seconds(5),p,found,st);
+        else budget_solve(b,h,mode=="srsbeam",start+std::chrono::seconds(5),p,found,st);
         if(st.legal!=st.inverse+st.duplicate+st.axis_pruned+st.bound+st.enqueued)throw std::logic_error("branch counts");
         if(found&&(!replay(b,p)||int(p.size())<lower||(d>=0&&int(p.size())<d)))throw std::logic_error("path");
         std::cout<<id<<','<<found<<','<<(found&&int(p.size())==lower)<<','<<lower<<','<<(found?int(p.size()):-1)<<','<<st.expanded<<','<<std::fixed<<std::setprecision(6)<<std::chrono::duration<double>(Clock::now()-start).count()<<','<<st.peak_records<<','<<p<<',';

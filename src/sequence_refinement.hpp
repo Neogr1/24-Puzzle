@@ -9,7 +9,7 @@ using Counts=std::array<int,4>;
 using Clock=std::chrono::steady_clock;
 inline int move_id(char c){auto i=std::find(LABEL,LABEL+4,c)-LABEL;return i==4?-1:int(i);}
 inline Counts counts(const std::string& s){Counts a{};for(char c:s){int m=move_id(c);if(m<0)throw std::logic_error("bad move");++a[m];}return a;}
-inline bool apply(Board& b,const std::string& s){int z=blank(b);for(char c:s){int m=move_id(c);if(m<0)return false;int p=neighbor(z,m);if(p<0)return false;std::swap(b[z],b[p]);z=p;}return true;}
+inline bool apply_walk(Board& b,const std::string& s){int z=blank(b);for(char c:s){int m=move_id(c);if(m<0)return false;int p=neighbor(z,m);if(p<0)return false;std::swap(b[z],b[p]);z=p;}return true;}
 inline Counts directional_lower(const Board& b){
     Counts a{};for(int p=0;p<N;++p){int t=b[p];if(t==BLANK)continue;
         int dr=t/5-p/5,dc=t%5-p%5;
@@ -37,7 +37,7 @@ inline Counts directional_lower(const Board& b){
 }
 inline bool feasible(const Counts& c,const Counts& lb){for(int i=0;i<4;++i)if(c[i]<lb[i])return false;return true;}
 inline int energy(const Board& b){int mis=0;for(int i=0;i<N;++i)mis+=b[i]!=BLANK&&b[i]!=i;return 8*line_conflict(b)+mis;}
-inline int evaluate(const Board& b,const std::string& p){auto c=b;if(!apply(c,p))return -1;return energy(c);}
+inline int evaluate(const Board& b,const std::string& p){auto c=b;if(!apply_walk(c,p))return -1;return energy(c);}
 inline void mutate(std::string& s,std::mt19937_64& rng){
     size_t n=s.size();if(n<2)return;
     size_t a=rng()%n,b=rng()%n;if(a>b)std::swap(a,b);if(a==b)return;

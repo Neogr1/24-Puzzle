@@ -28,7 +28,7 @@ def score(root,plan):
     for f in sorted(root.glob('shard_*.csv')):
         for r in csv.DictReader(f.open()):
             k=r['suite'],r['seed_mode'],int(r['case'])
-            d,p,b=seeds[k];m=r['mode'];key=(*k,m);assert m in ('pair6','pair8') and key not in rows
+            d,p,b=seeds[k];m=r['mode'];key=(*k,m);assert m in ('pair10','pair12') and key not in rows
             n=int(r['length']);assert tuple(map(int,r['board'].split()))==b and d==int(r['known_optimal'])
             assert int(r['seed_length'])==len(p) and n in (len(p),len(p)-2) and len(r['path'])==n and (d<0 or n>=d)
             replay(b,r['path'])
@@ -40,7 +40,7 @@ def score(root,plan):
             v=stats[r['suite'],r['seed_mode'],m];v['cases']+=1;v['improved']+=n<len(p);v['seed_length']+=len(p);v['length']+=n
             v['seconds']+=float(r['seconds']);v['completed']+=int(r['completed'])
             for f2 in ('visits','neutral','shorter','matches','overlap'):v[f2]+=int(r[f2])
-    assert set(rows)=={(*k,m) for k in seeds for m in ('pair6','pair8')}
+    assert set(rows)=={(*k,m) for k in seeds for m in ('pair10','pair12')}
     print(json.dumps({'/'.join(k):dict(v) for k,v in sorted(stats.items())},indent=2))
 if __name__=='__main__':
     mode,a,b=sys.argv[1:];(prepare if mode=='prepare' else score)(Path(a),Path(b))

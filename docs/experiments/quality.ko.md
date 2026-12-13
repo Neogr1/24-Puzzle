@@ -143,3 +143,16 @@ DeepCubeA496 합법/생성/OPEN 삽입 분기율 3.25377/2.25377/1.64868→3.247
 Run48058337885 artifact16171175429 SHA256 931da1e7046cebdf54f080b731abb55de3ca07296ccdec68c6f7ca89b56c6efc independently checked. 1938/1938 independent replay, matching case/board/reference, certificate/bound and branch expansion accounting. DeepCubeA496 packed/dense/reclaim exact430/429/436, certified181/185/186, extra0.302419/0.306452/0.258065, worst6 all, seconds22.888599/22.665288/22.667116, peak RSS1435.293/1366.617/1375.387MiB, restarts252/261/107, enqueued/exp1.585454/1.592041/1.547585, W/T/L reclaim10/486/0; 219 successful reclaims and432.374712s total reclaim cost. Korf50 exact28/28/31 extra1.08/1.08/.92; OwnUniform100 mean102.80/102.82/102.72 unknown optima. Reclaim vs packed across646 inputs W/T/L18/628/0. Strict >30s 315/311/310 of496, max30.086487/30.079703/30.098499, >30.25s zero. Promote frozen Dense32M+Reclaim20 for 30s research only, all historical/default configurations retained. Repeated public test comparison not an independent generalization claim. [CSV](../../benchmarks/reclaim_full_30s_summary.csv). Intermediate/final quality gates unmet.
 
 30초 연구 추천 승격, 앱 기본값 변경 없음.
+
+### 최신 5초 연구 후보 (2026-12-14)
+
+정식 웹 기본 모델은 Warm2로 유지한다. 연구 후보 Mix3 Wide는 기존 Mix3의 초기 Width 512/2048/8192/32768을 유지하고 다섯 번째 pass부터 65536을 사용한다. [동일 실행 비교](https://github.com/Neogr1/24-Puzzle/actions/runs/49134837310)에서 다음 결과를 얻었다.
+
+| 모델 | 코퍼스 | 최적 길이 일치 | 평균 초과 | 최대 초과 | 평균 시간 | Peak RSS MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Warm2 | DeepCubeA496 | 349/496 | 0.738 | 8 | 4.538s | 791.238 |
+| Mix3 Wide | DeepCubeA496 | 367/496 | 0.573 | 4 | 5.002s | 615.969 |
+| Warm2 | Fresh100 | 미확인 | 미확인 | 미확인 | 5.020s | 825.090 |
+| Mix3 Wide | Fresh100 | 미확인 | 미확인 | 미확인 | 5.003s | 615.930 |
+
+모두 해결. 공개 코퍼스 W/T/L52/423/21, Fresh100 18/78/4(Wide 기준), Fresh100 평균 길이 Warm2 103.34 / Wide 103.00. Fresh100 최적 길이 미확인. Wide의 평균 시간이 엄격한 5초 목표를 소폭 초과하고 일부 문제 퇴행이 있으므로 웹 모델 채택 전 검증이 필요하다. 이전 Warm2 결과는 별도 실행이며 혼합 비교하지 않는다. [Wide 및 후속 연구](../research/vector-persistent-beam.md).

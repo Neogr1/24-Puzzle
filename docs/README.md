@@ -30,6 +30,10 @@
 - Weighted inversion distance cutoff: [Research record](research/inversion-gate.md).
 - Online adaptive prefix search: [Research record](research/adaptive-prefix-beam.md).
 
+- [Chain rank and Mix3 research](research/chain-rank.md).
+- [SRS and PPSR sequence refinement](research/sequence-refinement.md).
+- [Wide, PDB Vector Diversity and Persistent Beam](research/vector-persistent-beam.md).
+
 - [Evaluation protocol](../benchmarks/PROTOCOL_V2.md), [corpus provenance](../benchmarks/CORPORA.md), [machine-readable results](../benchmarks/).
 - [Early development log](history/early-roadmap.ko.md), [competitive research log](history/competitive-roadmap.ko.md). Historical status statements are snapshots, not current status.
 - [Current roadmap](../ROADMAP.md) contains active priorities only.

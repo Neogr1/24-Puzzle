@@ -142,3 +142,6 @@ Run49098503921 completed2026-12-13 19:38:56 KST, artifact16670540616 SHA256 e543
 
 ### Perimeter results (2026-12-13)
 Run49101281996 finished20:09:37 KST, all10 compare jobs and summary success. CI summary: Korf50 Mix3/Perim12/Perim16 exact21/50, mean extra1.52, worst4, Own100 mean length103.10 across all three. Korf perimeter queries 6400/34356, hits279/934, accepted129/129; Own queries14869/97272, hits398/1353, accepted257/257. Successes improve each run's incumbent or find first solution, not necessarily final result compared to Mix3. Artifact16671655740; summary logs checked, independent artifact replay not yet repeated. No promotion. Separate targeted exact subpath mode registered with residual sequence track; no new production changes.
+
+## Mix3 Wide and subsequent research (2026-12-14)
+Width schedule, public and fresh comparison results, plus PDB-vector/Persistent Beam pilot, are maintained in [vector-persistent-beam.md](vector-persistent-beam.md). Wide public paired vs Mix3 W/T/L22/473/1; vs Warm2 52/423/21, fresh18/78/4. Production unchanged.

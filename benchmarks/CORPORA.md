@@ -23,3 +23,6 @@ python3 tools/validate_corpora.py
 ## Protocol v2
 
 See [PROTOCOL_V2.md](PROTOCOL_V2.md) for updated competitive goals and corpus roles. `own_uniform100.txt` is an explicitly fixed, reproducible, newly generated solvable stress corpus with unknown optimum (-1). The full DeepCubeA496 baseline is a comparison, not an untouched holdout after evaluation.
+
+## Fresh100 (2026-12-14 research snapshot)
+[frozen fresh_uniform100.txt](https://github.com/Neogr1/24-Puzzle/blob/c4bd45c2ea85b158a217d6c75cb9789980676753ba000dbbe656c7c39b2432f5/benchmarks/fresh_uniform100.txt) on research branch: 100 unique uniform-solvable stress boards, xorshift32 seed0x3b6e91a7, rejection-sampled Fisher-Yates, swap tiles0/1 for odd parity; excludes all646 original boards. Frozen before [Warm2 vs Wide](https://github.com/Neogr1/24-Puzzle/actions/runs/49134837310), optima unknown (-1). Not an exact-length benchmark; no longer untouched for future tuning. The same frozen corpus is retained in main at `fresh_uniform100.txt`; the link identifies the tested snapshot.

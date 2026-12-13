@@ -1,0 +1,7 @@
+run,corpus,budget_s,model,solved,cases,exact_length,mean_extra,worst_extra,mean_length,mean_seconds,peak_rss_mib
+49132886461,deepcubea496,5,mix3,496,496,345,0.673,4,90.085,5.001,615.977
+49132886461,deepcubea496,5,mix3wide,496,496,363,0.589,4,90.000,5.002,615.941
+49134837310,deepcubea496,5,warm2,496,496,349,0.738,8,90.149,4.538,791.238
+49134837310,deepcubea496,5,mix3wide,496,496,367,0.573,4,89.984,5.002,615.969
+49134837310,fresh_uniform100,5,warm2,100,100,,,,103.340,5.020,825.090
+49134837310,fresh_uniform100,5,mix3wide,100,100,,,,103.000,5.003,615.930

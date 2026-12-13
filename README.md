@@ -30,7 +30,7 @@ CLI board uses tiles 0–23 and blank 24; moves are blank directions.
 echo '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 24 23' | ./build/puzzle24 solve --seconds 1
 ```
 
-## Current models (2026-12-11)
+## Current models (2026-12-14)
 
 The web app now defaults to **Warm2 32M / 5 s**, the verified public496 research reference. Packed32, Dense32, Reclaim20, Single20, Warm2, Pure Beam, Rank-Tie, Rank-Global and Rank v2 are selectable; historical presets remain available. Rank v2 is the preferred lower-memory Beam candidate, not the overall default (DeepCubeA496 / 5 s: 334/496 exact, 0.722 mean extra, worst 4, 616 MiB). Prepare the 6666 zero-aware PDB or use Quick Start. The model picker groups duplicate configurations, compares only the selected corpus and 5/10/30 s budget, and labels missing measurements. No separate model benchmark panel. Docker rebuild required; retain the named PDB volume.
 
@@ -43,13 +43,27 @@ The web app now defaults to **Warm2 32M / 5 s**, the verified public496 research
 
 All rows solved all boards. The 30 s Warm2 result is better on the public reference but was not promoted because of its Korf50 regression. Do not compare different corpora or budgets as paired tests. [Web catalog result](benchmarks/grouped_open_summary.csv) · [5 s paired result](benchmarks/warm2_full_5s_summary.csv) · [30 s recommendation](benchmarks/reclaim_full_30s_summary.csv) · [30 s Warm2 experiment](benchmarks/warm2_full_stall_30s_summary.csv).
 
-For the current 5 s research reference, prepare the [6666 zero-aware PDB](https://github.com/Neogr1/24-Puzzle/actions/runs/47648344624), then run:
+For the production 5 s Warm2 reference, prepare the [6666 zero-aware PDB](https://github.com/Neogr1/24-Puzzle/actions/runs/47648344624), then run:
 
 ```sh
 ./build/puzzle24 bench --pdb 6666 --seconds 5 --nodes 32000000 --adaptive --compact --portfolio --packed-pdb --zero-aware --component-zero --lazy-partitions --fast-state --bucket-lower --fast-lines --grouped-open --post-weight 1.4 --post-weight-until 2 --reserve-records --packed-records --packed-index 2 --packed-reclaim-percent 20 --packed-reclaim-single-pass --branch-stats --corpus benchmarks/deepcubea496.txt --count 496
 ```
 
 See [usage](docs/guide/usage.en.md) for PDB preparation and web limitations. Target: ≥99% exact lengths, ≤0.02 mean extra moves, ≤2 maximum extra, ≤5 s mean, 100% solved. [Evaluation protocol](benchmarks/PROTOCOL_V2.md). The target is not yet met.
+
+
+### Latest five-second research candidate (2026-12-14)
+
+The production web default remains Warm2. Mix3 Wide retains the initial widths 512/2048/8192/32768 and increases to 65536 from the fifth pass. [Paired comparison](https://github.com/Neogr1/24-Puzzle/actions/runs/49134837310):
+
+| Model | Corpus | Exact length | Mean extra | Worst extra | Mean time | Peak RSS MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Warm2 | DeepCubeA496 | 349/496 | 0.738 | 8 | 4.538s | 791.238 |
+| Mix3 Wide | DeepCubeA496 | 367/496 | 0.573 | 4 | 5.002s | 615.969 |
+| Warm2 | Fresh100 | unknown | unknown | unknown | 5.020s | 825.090 |
+| Mix3 Wide | Fresh100 | unknown | unknown | unknown | 5.003s | 615.930 |
+
+All solved. Wide W/T/L52/423/21 on public496 and18/78/4 on Fresh100 (mean lengths103.34 vs103.00). Fresh100 optima unknown. Wide remains a research candidate: the strict mean five-second target is slightly exceeded, and individual regressions remain. Historical Warm2 numbers are from different runs. [Research record](docs/research/vector-persistent-beam.md).
 
 ## Benchmark environment
 

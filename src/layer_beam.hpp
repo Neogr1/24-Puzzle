@@ -13,7 +13,7 @@ namespace p24 {
 struct BeamStats {
     uint64_t expanded=0,legal=0,inverse=0,duplicate=0,bound=0,enqueued=0,dropped=0,passes=0,layers=0,improvements=0;
     size_t peak_records=0;
-    uint64_t vector_evaluations=0,vector_swaps=0,archive_saved=0,archive_resumes=0,archive_improvements=0;
+    uint64_t vector_evaluations=0,vector_swaps=0,archive_saved=0,archive_resumes=0,archive_improvements=0,archive_seed_count=0;
     uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0;
 };
 // Bounded reusable frontier of dropped prefixes. A saved path is a witness
@@ -37,6 +37,25 @@ struct BeamArchive {
             *worst=std::move(x);known.insert(worst->key);
         }else{known.insert(x.key);seeds.push_back(std::move(x));}
         return true;
+    }
+    std::vector<Seed> take_cohort(int upper,size_t limit){
+        std::erase_if(seeds,[&](const Seed& x){return x.path.size()+x.h>=size_t(upper);});
+        if(seeds.empty())return {};
+        std::array<size_t,181> counts{};
+        size_t minf=SIZE_MAX;
+        for(const auto& x:seeds)minf=std::min(minf,x.path.size()+x.h);
+        for(const auto& x:seeds)if(x.path.size()+x.h<=minf+2&&x.path.size()<counts.size())++counts[x.path.size()];
+        size_t depth=0;
+        for(size_t d=1;d<counts.size();++d)if(counts[d]>=counts[depth]&&counts[d])depth=d;
+        std::vector<Seed> group;
+        for(size_t i=0;i<seeds.size();){
+            if(seeds[i].path.size()==depth&&seeds[i].path.size()+seeds[i].h<=minf+2){
+                group.push_back(std::move(seeds[i]));seeds[i]=std::move(seeds.back());seeds.pop_back();
+            }else ++i;
+        }
+        std::sort(group.begin(),group.end(),better);
+        while(group.size()>limit){seeds.push_back(std::move(group.back()));group.pop_back();}
+        return group;
     }
     bool take(int upper,Seed& out){
         std::erase_if(seeds,[&](const Seed& x){return x.path.size()+x.h>=size_t(upper);});
@@ -62,7 +81,7 @@ class LayerBeam {
 public:
     LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
-    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower,bool vector_diversity=false,BeamArchive* archive=nullptr,bool resume=false){
+    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower,bool vector_diversity=false,BeamArchive* archive=nullptr,bool resume=false,bool cohort=false){
         if(!width||width>65536)throw std::invalid_argument("beam width");
         ++stats.passes;
         int upper=found?int(best.size()):std::numeric_limits<int>::max();
@@ -74,27 +93,41 @@ public:
         std::vector<double> raw_scores;if(deferred)raw_scores.reserve(width*4);
         size_t size=1;while(size<width*8)size*=2;
         std::vector<uint32_t> slots(size,NONE);
-        std::string prefix;
-        Board root=start;unsigned previous=255;
+        std::vector<std::string> prefixes;
+        std::vector<BeamArchive::Seed> group;
         if(archive&&resume){
-            BeamArchive::Seed seed;
-            if(archive->take(upper,seed)){
-                prefix=std::move(seed.path);
-                int z=blank(root);
-                for(char m:prefix){
+            if(cohort)group=archive->take_cohort(upper,std::min<size_t>(width,64));
+            else{BeamArchive::Seed seed;if(archive->take(upper,seed))group.push_back(std::move(seed));}
+        }
+        int initial_depth=0;
+        if(group.empty()){
+            nodes.emplace_back(pack(start),NONE,unsigned(h(start)),unsigned(blank(start)),255);
+            prefixes.emplace_back();
+        }else{
+            initial_depth=int(group.front().path.size());
+            for(auto& seed:group){
+                Board root=start;int z=blank(root);unsigned previous=255;
+                if(int(seed.path.size())!=initial_depth)throw std::logic_error("cohort depth");
+                for(char m:seed.path){
                     previous=unsigned(std::find(LABEL,LABEL+4,m)-LABEL);
                     int q=previous<4?neighbor(z,int(previous)):-1;
                     if(q<0)throw std::logic_error("archive prefix illegal");
                     std::swap(root[z],root[q]);z=q;
                 }
                 if(pack(root)!=seed.key||h(root)!=int(seed.h))throw std::logic_error("archive witness");
-                ++stats.archive_resumes;
+                nodes.emplace_back(seed.key,NONE,seed.h,unsigned(z),previous);
+                prefixes.push_back(std::move(seed.path));
             }
+            ++stats.archive_resumes;stats.archive_seed_count+=prefixes.size();
         }
-        nodes.emplace_back(pack(root),NONE,unsigned(h(root)),unsigned(blank(root)),previous);
+        auto full_path=[&](uint32_t id){
+            uint32_t root=id;
+            while(nodes[root].parent!=NONE)root=nodes[root].parent;
+            return prefixes.at(root)+path(nodes,id);
+        };
         const Key target=pack(goal());
-        size_t begin=0,end=1;
-        for(int depth=int(prefix.size());depth<180&&begin<end&&depth<upper;++depth){
+        size_t begin=0,end=nodes.size();
+        for(int depth=initial_depth;depth<180&&begin<end&&depth<upper;++depth){
             if(Clock::now()>=deadline)return false;
             ++stats.layers;candidates.clear();raw_scores.clear();std::fill(slots.begin(),slots.end(),NONE);
             bool improved=false;
@@ -115,9 +148,9 @@ public:
                     if(depth+1+v>=upper){++stats.bound;continue;}
                     ++stats.enqueued;
                     if(k==target){
-                        auto p=prefix+path(nodes,uint32_t(i));p+=LABEL[m];
+                        auto p=full_path(uint32_t(i));p+=LABEL[m];
                         if(!replay(start,p)||int(p.size())!=depth+1||int(p.size())<lower)throw std::logic_error("invalid beam solution");
-                        best=std::move(p);found=true;upper=int(best.size());++stats.improvements;if(!prefix.empty())++stats.archive_improvements;improved=true;
+                        best=std::move(p);found=true;upper=int(best.size());++stats.improvements;if(initial_depth)++stats.archive_improvements;improved=true;
                     }
                     unsigned rank=0;if(deferred){const auto& table=chain_tiles[1];raw_scores.push_back(chain_base(tile_sum+table[tile][z]-table[tile][q],inc.child_md(tile,q,z),lc,v,q));}else if(rank_mode){if(rank_mode>=4){std::swap(b[z],b[q]);const auto& table=chain_tiles[rank_mode-4];rank=rank_v2_quantize(chain_score(b,q,tile_sum+table[tile][z]-table[tile][q],inc.child_md(tile,q,z),lc,v,rank_mode));std::swap(b[z],b[q]);}else rank=rank_mode==3?rank_v2_quantize(rank_v2_score(tile_sum+rank_v2_tiles[tile][z]-rank_v2_tiles[tile][q],inc.child_md(tile,q,z),lc,v,q)):beam_rank(inc.child_md(tile,q,z),lc,v,misplaced+int(tile==q)-int(tile==z),q);++stats.rank_evaluations;}
                     slots[slot]=uint32_t(candidates.size());candidates.emplace_back(k,uint32_t(i),unsigned(v),unsigned(q),unsigned(m),rank);
@@ -202,7 +235,7 @@ public:
                     std::sort(ids.begin(),ids.end(),[&](size_t a,size_t b){return better(candidates[a],candidates[b]);});
                     for(size_t k=0;k<std::min<size_t>(4,ids.size());++k){
                         const auto& n=candidates[ids[k]];
-                        auto p=prefix+path(nodes,n.parent)+LABEL[n.move()];
+                        auto p=full_path(n.parent)+LABEL[n.move()];
                         if(p.size()!=size_t(depth+1))throw std::logic_error("archive depth");
                         if(archive->save({n.key,std::move(p),n.h()}))++stats.archive_saved;
                     }

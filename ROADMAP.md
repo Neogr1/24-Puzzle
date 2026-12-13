@@ -137,3 +137,5 @@
 - 2026-12-14: Block Composition 750회 완료. Block1/2/4 모두150/150 해결, Korf extra2.52/2.44/3.72 vs Mix3 1.52. 장블록 비용 높음, 미채택. [SRS adaptive axis 750회](https://github.com/Neogr1/24-Puzzle/actions/runs/49129220479) 및 [Mix3 width schedule 450회](https://github.com/Neogr1/24-Puzzle/actions/runs/49129288385) 병렬 등록. 제품 유지.
 
 - 2026-12-14: Adaptive Axis 750회 및 Mix3 Schedule 450회 완료. Adapt0/1/2/3 모두150/150 해결, Korf extra1.72/2.16/2.08/1.84, incremental 처리량 개선. Mix3 cap8/cycle 미채택. [SRS Direction Meet 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49130686436), [Mix3 Wide 450회](https://github.com/Neogr1/24-Puzzle/actions/runs/49130728294) 병렬 등록. 제품 유지.
+
+- 2026-12-14: Direction Meet 600회 완료, Adapt3 대비 Meet200/500 각 W/T/L0/127/23, 미채택. Mix3 Wide 450회 완료, Wide W/T/L3/147/0, 공개 [496×2 검증](https://github.com/Neogr1/24-Puzzle/actions/runs/49132886461) 등록. [SRS Hierarchical 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49132851455) 병렬 등록. 제품 유지.

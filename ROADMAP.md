@@ -101,3 +101,5 @@
 - Width pilot600회 완료: Korf Warm2/Mix3/Wide/Cycle extra2.08/1.52/1.96/1.56, Own103.56/103.10/103.38/103.10. Wide3/124/23, Cycle0/149/1 vs Mix3. 미채택. [Tail0/Tail1 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/48972520339): MD 감소 연쇄 및 최대1회 MD 증가 허용하는 제한된 suffix 탐색, 기존 하한 유지. 검증 중. Mix3 웹 PR2 병합 완료, Warm2 기본 유지.
 
 - Tail0/1 600회 완료: Korf extra Warm2/Mix3/Tail0/Tail1=1.88/1.52/1.56/1.56, Own103.44/103.10/103.20/103.16, W/T/L0/146/4 및0/148/2 vs Mix3. 미채택. [30s 품질 비교300회](https://github.com/Neogr1/24-Puzzle/actions/runs/48975037330) 및 [timeout254개 500ms 재증명](https://github.com/Neogr1/24-Puzzle/actions/runs/48974994364) 실행. 최종 5초 목표와 앱 기본값 유지, 새 정확 레이블 확정 후 재학습 검토.
+
+- 2026-12-13: 30초 paired300회 완료: Korf Warm2/Mix3 extra.96/1.52, exact29/21; Own102.58/103.10. Mix3 5→30초 150개 길이 전부 동일. [CSV](benchmarks/mix3_quality_30s_summary.csv). 재증명254개 중138개 신규 정확 레이블, 기존143+138=281, timeout116 제외. 54개 보정 모델 실제 학습: 확장 검증 Chain4/선택 후보74.86/75.14%, 신규 pair66.87/71.08%, 기존 pair77.26/76.35%. [Corrected/MixCorr 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49065683292) 등록, 성능 미확정. Warm2 기본/Mix3 저메모리 유지.

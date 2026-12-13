@@ -1,0 +1,15 @@
+# Direction-constrained sequence refinement (SRS)
+
+User-proposed research track, separate from state-space search. Preserve production Warm2 and Mix3.
+
+## Directional lower bound
+For blank motion L/R/U/D, count per-tile positive/negative displacement in the opposite direction. Every legal solution has counts MD_dir + (a,a,b,b). Row LIS removals force additional vertical pairs; column LIS removals force horizontal pairs. Row-major inversions change by at most four per vertical move (transpose for horizontal). Use the maximum of the axis-specific MD+LC and ceil(inversions/4), rounded up to the correct axis parity, not a sum of overlapping inversion and conflict lower bounds. This is an independent inexpensive bound; the existing 6666 PDB is not invoked in this pilot.
+
+Independent Python audit on frozen artifact16592851312 (run48917010345), Korf50+OwnUniform100, 150 distinct boards, 300 Warm2/Mix3 seed paths: mean MD75.793333, directional sum78.513333, stronger on110/150, all300 directional count witnesses satisfy lower bounds, all50 known optimum lengths satisfy sum lower bound. Both axes eligible for removal of one opposing pair on all300 paths; eligibility does not imply shorter solution exists.
+
+## First pilot
+[Source branch](https://github.com/Neogr1/24-Puzzle/tree/research/sequence-refinement), [corrected run49098565986](https://github.com/Neogr1/24-Puzzle/actions/runs/49098565986), frozen9b113f620cbcafcebc224317fde019bc2ff8d2dd4f5463a904cc0cfacd66a67c. First run49098385463 failed compilation because unqualified apply collided with std::apply via ADL; renamed to apply_walk and reran. No performance data from failed run.
+
+For each frozen seed, enumerate deletion of one L/R or U/D pair if directional counts permit. Replay legal candidates, keep top16 per axis by energy 8*(MD+LC)+misplaced. Mutate via swap, local reverse, rotate, shuffle and inverse of closed blank walk. Reject boundary-invalid paths; preserve all direction counts and final blank displacement. Greedy accepts nonworsening moves, SA also accepts uphill energy with 2048-proposal cooling cycles from24 to0.6 in energy units. Both have same 500ms extra per seed, including deletion enumeration, same deterministic RNG seed; restart from saved candidate paths. Stop on valid goal at seed length-2, otherwise return incumbent. No known optimum used to select target or mutate; known labels only for audit. 300 seeds × 2 policies=600 attempts, ten CPU-pinned shards. This is offline postprocessing after frozen 5s solutions, not a 5s end-to-end comparison. No PDB, GA crossover, segment tree, exact repair, GPU acceleration yet. Audit BFS depth9 directional bounds, mutation count invariance, explicit removable detour, independent final replay and count delta. Corrected run pending at registration.
+
+Next decision based on improvement count and residual error, legal mutation rate, and time: preserve count constraints, add endpoint-compatible block crossover or exact subpath repair if promising; compare against a same-total-budget continuation baseline before production. If no improvement, report negative result, not evidence that all sequence approaches fail.

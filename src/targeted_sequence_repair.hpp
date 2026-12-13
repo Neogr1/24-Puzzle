@@ -50,6 +50,71 @@ inline std::optional<std::string> targeted(Board b,const Board& target,int depth
     if(stopped)++st.capped;
     return std::nullopt;
 }
+// Meet at exactly k moves from the target. Reverse entries retain the
+// complete board key and the forward-direction counts of the suffix.
+// Both halves use an admissible arbitrary-target LC bound. No proof on cutoff.
+inline std::optional<std::string> targeted_bidir(Board b,const Board& target,int depth,
+        std::optional<Counts> remaining,Clock::time_point deadline,TargetStats& st,uint64_t cap=60000){
+    if(depth<2)return targeted(b,target,depth,remaining,deadline,st,cap);
+    const int k=std::min(5,depth/2);
+    const auto startpos=target_positions(b),endpos=target_positions(target);
+    struct Tail{Counts cnt;std::string path;};
+    std::unordered_multimap<Key,Tail,Hash> tails;
+    Board r=target;Counts suffix{};std::string back,path;uint64_t local=0;bool stopped=false;
+    auto tick=[&](){
+        if(local>=cap||((local&63)==0&&Clock::now()>=deadline)){stopped=true;return false;}
+        ++local;++st.nodes;return true;
+    };
+    auto reverse=[&](auto&& self,int z,int prev,int used)->void{
+        if(!tick())return;
+        int h=relative_lc(r,startpos),left=depth-used;
+        if(h>left||((left-h)&1))return;
+        if(used==k){
+            std::string tail(back.rbegin(),back.rend());
+            tails.emplace(pack(r),Tail{suffix,std::move(tail)});return;
+        }
+        for(int m=0;m<4&&!stopped;++m){
+            if(prev>=0&&m==(prev^1))continue;
+            int fm=m^1,q=neighbor(z,m);if(q<0||(remaining&&suffix[fm]>=(*remaining)[fm]))continue;
+            ++suffix[fm];back+=LABEL[fm];std::swap(r[z],r[q]);
+            self(self,q,m,used+1);
+            std::swap(r[z],r[q]);back.pop_back();--suffix[fm];
+        }
+    };
+    reverse(reverse,blank(r),-1,0);
+    if(stopped){++st.capped;return std::nullopt;}
+    if(tails.empty())return std::nullopt;
+    auto forward=[&](auto&& self,int z,int prev,int left)->bool{
+        if(!tick())return false;
+        if(left==k){
+            auto [it,last]=tails.equal_range(pack(b));
+            for(;it!=last;++it){
+                if(remaining&&it->second.cnt!=*remaining)continue;
+                path+=it->second.path;return true;
+            }return false;
+        }
+        int h=relative_lc(b,endpos);if(h>left||((left-h)&1)||md(z,endpos[BLANK])>left)return false;
+        for(int m=0;m<4;++m){
+            if(prev>=0&&m==(prev^1))continue;
+            if(remaining&&(*remaining)[m]<=0)continue;
+            int q=neighbor(z,m);if(q<0)continue;
+            if(remaining)--(*remaining)[m];
+            std::swap(b[z],b[q]);path+=LABEL[m];
+            bool ok=self(self,q,m,left-1);
+            std::swap(b[z],b[q]);if(remaining)++(*remaining)[m];
+            if(ok)return true;
+            path.pop_back();if(stopped)return false;
+        }return false;
+    };
+    if(forward(forward,blank(b),-1,depth))return path;
+    if(stopped)++st.capped;
+    return std::nullopt;
+}
+inline std::optional<std::string> repair_window(Board b,const Board& t,int depth,
+    std::optional<Counts> c,Clock::time_point deadline,TargetStats& st,uint64_t cap,bool bidir){
+    return bidir&&depth>=10?targeted_bidir(b,t,depth,c,deadline,st,cap):targeted(b,t,depth,c,deadline,st,cap);
+}
+
 struct Window {size_t lo,hi;int slack;};
 inline std::vector<Window> windows(const std::vector<Board>& f,const std::vector<Board>& r,unsigned maxlen,bool shorten){
     std::vector<Window> out;
@@ -64,16 +129,16 @@ inline std::vector<Window> windows(const std::vector<Board>& f,const std::vector
         return a.lo<b.lo;
     });return out;
 }
-inline std::string subpath_exact(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st){
+inline std::string subpath_exact(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st,bool bidir=false){
     auto f=spine(b,seed);if(f.back()!=goal())throw std::logic_error("seed");
     for(auto w:windows(f,f,44,true)){
         if(Clock::now()>=deadline)break;
         ++st.windows;
-        auto alt=targeted(f[w.lo],f[w.hi],int(w.hi-w.lo)-2,std::nullopt,deadline,st);
+        auto alt=repair_window(f[w.lo],f[w.hi],int(w.hi-w.lo)-2,std::nullopt,deadline,st,60000,bidir);
         if(alt){auto p=seed;p.replace(w.lo,w.hi-w.lo,*alt);if(!replay(b,p)||p.size()+2!=seed.size())throw std::logic_error("subpath result");return p;}
     }return seed;
 }
-inline std::string residual_repair(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st){
+inline std::string residual_repair(const Board& b,const std::string& seed,Clock::time_point deadline,TargetStats& st,bool bidir=false){
     if(!replay(b,seed))throw std::logic_error("seed");
     auto lb=directional_lower(b),c=counts(seed);
     struct Candidate {int e;std::string path;Board residual;};
@@ -110,7 +175,7 @@ inline std::string residual_repair(const Board& b,const std::string& seed,Clock:
             if(i>=x.w.size()||Clock::now()>=deadline)continue;
             any=true;auto w=x.w[i];++st.windows;
             auto cnt=counts(x.p.substr(w.lo,w.hi-w.lo));
-            auto alt=targeted(x.f[w.lo],x.r[w.hi],int(w.hi-w.lo),cnt,deadline,st,30000);
+            auto alt=repair_window(x.f[w.lo],x.r[w.hi],int(w.hi-w.lo),cnt,deadline,st,30000,bidir);
             if(alt){auto p=x.p;p.replace(w.lo,w.hi-w.lo,*alt);
                 if(!replay(b,p)||p.size()+2!=seed.size()||counts(p)!=counts(x.p))throw std::logic_error("residual result");return p;}
         }if(!any)break;

@@ -18,7 +18,16 @@ void audit(){
         for(int m=0;m<4;++m){auto y=x;int z=blank(y),j=neighbor(z,m);if(j<0)continue;std::swap(y[z],y[j]);if(seen.insert(pack(y)).second){q.push_back(y);d.push_back(h+1);}}
     }
     for(size_t i=0;i<q.size();++i){TargetStats x;auto p=targeted(q[i],b,d[i],std::nullopt,end,x);auto y=q[i];if(!p||!apply_walk(y,*p)||y!=b)throw std::logic_error("oracle");}
-    std::cout<<"PASS arbitrary target BFS "<<q.size()<<" states; counts, reverse and detour audits\n";
+    for(size_t i=0;i<q.size();++i){
+        TargetStats x;auto witness=targeted(q[i],b,d[i],std::nullopt,end,x);
+        if(!witness)throw std::logic_error("witness");
+        for(bool constrained:{false,true}){
+            std::optional<Counts> cnt=constrained?std::optional<Counts>(counts(*witness)):std::nullopt;
+            auto alt=targeted_bidir(q[i],b,d[i],cnt,end,x);auto y=q[i];
+            if(!alt||!apply_walk(y,*alt)||y!=b||int(alt->size())!=d[i]||(cnt&&counts(*alt)!=*cnt))throw std::logic_error("bidir oracle");
+        }
+    }
+    std::cout<<"PASS arbitrary target and bidirectional BFS "<<q.size()<<" states; counts, reverse and detour audits\n";
 }
 int main(int argc,char** argv){try{
     if(argc==2&&std::string(argv[1])=="audit"){audit();return 0;}
@@ -32,10 +41,10 @@ int main(int argc,char** argv){try{
         if(!(in>>suite>>source>>id>>d>>seed))throw std::logic_error("row");
         for(auto& t:b){int n;if(!(in>>n)||n<0||n>=N)throw std::logic_error("tile");t=uint8_t(n);}
         if(!solvable(b)||!replay(b,seed))throw std::logic_error("seed");
-        for(int i=0;i<2;++i){bool residual=(i+row)%2;TargetStats s;auto start=Clock::now(),end=start+std::chrono::milliseconds(500);
-            auto p=residual?residual_repair(b,seed,end,s):subpath_exact(b,seed,end,s);
+        for(int i=0;i<4;++i){int mode=(i+row)%4;bool residual=mode%2,bidir=mode>=2;TargetStats s;auto start=Clock::now(),end=start+std::chrono::milliseconds(500);
+            auto p=residual?residual_repair(b,seed,end,s,bidir):subpath_exact(b,seed,end,s,bidir);
             if(!replay(b,p)||(p.size()!=seed.size()&&p.size()+2!=seed.size())||(d>=0&&int(p.size())<d))throw std::logic_error("result");
-            std::cout<<suite<<','<<source<<','<<id<<','<<d<<','<<(residual?"residual":"subpath")<<','<<seed.size()<<','<<p.size()<<','<<s.deletes<<','<<s.legal<<','<<s.candidates<<','<<s.windows<<','<<s.nodes<<','<<s.capped<<','<<s.best_energy<<','<<s.residual<<','<<std::setprecision(9)<<std::chrono::duration<double>(Clock::now()-start).count()<<','<<p<<','<<board_text(b)<<'\n';
+            std::cout<<suite<<','<<source<<','<<id<<','<<d<<','<<(bidir?(residual?"bidir_residual":"bidir_subpath"):(residual?"residual":"subpath"))<<','<<seed.size()<<','<<p.size()<<','<<s.deletes<<','<<s.legal<<','<<s.candidates<<','<<s.windows<<','<<s.nodes<<','<<s.capped<<','<<s.best_energy<<','<<s.residual<<','<<std::setprecision(9)<<std::chrono::duration<double>(Clock::now()-start).count()<<','<<p<<','<<board_text(b)<<'\n';
         }
     }return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

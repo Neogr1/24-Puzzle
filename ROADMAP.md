@@ -131,3 +131,5 @@
 - 2026-12-13: Frontier Splice 1488회 완료. Warm2/Splice0/Splice2 exact352/350/351, mean extra0.718/0.734/0.726. Splice2 직접6개/12수 단축이나 W/T/L1/492/3, 미채택. [Direction-relaxed Repair 1200회](https://github.com/Neogr1/24-Puzzle/actions/runs/49122743573) 등록: 후반 Residual의 LRUD 고정 제약 제거, 총 길이/양 끝 상태 유지. 제품 유지.
 
 - 2026-12-13: Direction-relaxed 1200회 완료, paired W/T/L0/600/0. 기존 constrained 유지. SRS 독립 솔버 트랙 재개: [SRS Budget Beam 450회](https://github.com/Neogr1/24-Puzzle/actions/runs/49123626833), 초기 해 없이 방향별 예산 제한 Beam, matched SeqBeam 및 Mix3 대조. 기존 A*/Beam, SRS 독립, Repair 연구를 구분. 제품 유지.
+
+- 2026-12-14: 독립 SRS Budget Beam 450회 완료. Mix3/SeqBeam/SRSBeam solved150/144/134, Korf exact21/19/13. 방향 제약 nonreverse 후보 약9.86% 제거, SRS 처리량/해결률 저하. [SRS Block Composition 750회](https://github.com/Neogr1/24-Puzzle/actions/runs/49127986993) 등록: 사전 계산된 1/2/4수 위치 순열, 최초 해 이전 방향제약 제거, 이후 방향별 cap과 자유 pass 교대. 기존 탐색/Repair 별도 유지, 제품 변경 없음.

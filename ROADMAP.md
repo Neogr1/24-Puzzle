@@ -115,3 +115,5 @@
 - 2026-12-13: Targeted repair 600회 CI 완료: Subpath 1/300(Own100 Warm2), Residual 1/300(Korf50 Warm2), 각 2수 단축. 평균 추가 5.85/11.76ms, cap0, 219 arbitrary-target BFS audit 및 Python replay 통과. [확장 실험](https://github.com/Neogr1/24-Puzzle/actions/runs/49103938044) 등록: 44/32수 구간, 64 residual 후보, 500ms 동일 예산. 독립 artifact 재검증 미완료; 생산 추천 유지.
 
 - 2026-12-13: Wide Repair 600회 완료: Subpath 5/300, Residual 6/300, 총 22수 단축, 평균 추가 157.05/299.42ms. Mix3 Own100에서도 Subpath 1건 개선. CI 집계/재생 검증 통과, artifact 별도 검증 미완료. [양방향 repair paired 1200회](https://github.com/Neogr1/24-Puzzle/actions/runs/49105545031) 등록: 최대 5수 역방향 접미 테이블, 동일 500ms, 기존 Wide DFS와 직접 비교. 기존 추천 유지.
+
+- 2026-12-13: 양방향 Repair 1200회 완료, 기존 Wide와 600개 paired 해 길이 모두 동일(W/T/L0/600/0), Subpath 평균165.9→175.0ms, Residual317.5→345.2ms. 미채택. [증분 Relative LC 1200회](https://github.com/Neogr1/24-Puzzle/actions/runs/49107086871) 등록: MD 차분 및 이동 축과 수직인 두 줄의 LC만 갱신, 동일 cap/시간/순서 정책, 전체 재계산 대비 검증. 기본 모델 유지.

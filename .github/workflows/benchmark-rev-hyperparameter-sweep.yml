@@ -1,0 +1,147 @@
+name: Rev8 staged hyperparameter screening and confirmation
+on:
+  push:
+    branches: ['research/rev-hyperparameter-sweep']
+    paths: ['.github/workflows/benchmark-rev-hyperparameter-sweep.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: dpkg -s zlib1g-dev time >/dev/null 2>&1 || sudo apt-get install -y zlib1g-dev time
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF && cmake --build build --target puzzle24 --parallel 2
+      - run: g++ -std=c++20 -O3 -Wall -Wextra -Isrc tests/chain_rank_pilot.cpp -lz -o /tmp/layer_beam
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          shard=${{ matrix.shard }}
+          bash tools/capture_benchmark_env.sh > "results/environment_$shard.txt"
+          lscpu > "results/cpu_$shard.txt"
+          git rev-parse HEAD > "results/commit_$shard.txt"
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          test -n "$cpu"
+          if [ "$shard" = 0 ]; then
+            taskset -c "$cpu" /tmp/layer_beam audit > results/beam_audit.txt
+          fi
+          modes=(t5r8w14p20c20k12 t3r8w14p20c20k12 t7r8w14p20c20k12 t5r4w14p20c20k12 t5r6w14p20c20k12 t5r9w14p20c20k12 t5r10w14p20c20k12 t5r12w14p20c20k12 t5r16w14p20c20k12 t5r8w12p20c20k12 t5r8w16p20c20k12 t5r8w14p10c20k12 t5r8w14p40c20k12 t5r8w14p20c10k12 t5r8w14p20c30k12 t5r8w14p20c20k6 t5r8w14p20c20k20)
+          n=100
+          begin=$((shard*n/20)); count=$(((shard+1)*n/20-begin))
+          for ((i=0;i<${#modes[@]};++i)); do
+            mode=${modes[$(((i+shard)%${#modes[@]}))]}
+            /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "results/${mode}_$shard.time" taskset -c "$cpu" /tmp/layer_beam db "benchmarks/tune_dev100.txt" "$mode" "$begin" "$count" 30 > "results/${mode}_$shard.csv"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: rev-tune-screen-${{ matrix.shard }}
+          path: results/
+          if-no-files-found: error
+  screen_summary:
+    needs: screen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: rev-tune-screen-*
+          path: results
+          merge-multiple: true
+      - run: |
+          set -euo pipefail
+          cat results/beam_audit.txt
+          python3 tools/score_rev_tune.py screen results tune_dev100.txt | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: rev-tune-screen-results
+          path: results/
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: rev-tune-selection
+          path: selection/
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    needs: screen_summary
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: dpkg -s zlib1g-dev time >/dev/null 2>&1 || sudo apt-get install -y zlib1g-dev time
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF && cmake --build build --target puzzle24 --parallel 2
+      - run: g++ -std=c++20 -O3 -Wall -Wextra -Isrc tests/chain_rank_pilot.cpp -lz -o /tmp/layer_beam
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: rev-tune-selection
+          path: selection
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          shard=${{ matrix.shard }}
+          bash tools/capture_benchmark_env.sh > "results/environment_$shard.txt"
+          lscpu > "results/cpu_$shard.txt"
+          git rev-parse HEAD > "results/commit_$shard.txt"
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          test -n "$cpu"
+          if [ "$shard" = 0 ]; then
+            taskset -c "$cpu" /tmp/layer_beam audit > results/beam_audit.txt
+          fi
+          mapfile -t modes < selection/candidates.txt
+          n=100
+          begin=$((shard*n/20)); count=$(((shard+1)*n/20-begin))
+          for ((i=0;i<${#modes[@]};++i)); do
+            mode=${modes[$(((i+shard)%${#modes[@]}))]}
+            /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "results/${mode}_$shard.time" taskset -c "$cpu" /tmp/layer_beam db "benchmarks/tune_confirm100.txt" "$mode" "$begin" "$count" 30 > "results/${mode}_$shard.csv"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: rev-tune-validate-${{ matrix.shard }}
+          path: results/
+          if-no-files-found: error
+  validate_summary:
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: rev-tune-validate-*
+          path: results
+          merge-multiple: true
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: rev-tune-selection
+          path: selection
+      - run: |
+          set -euo pipefail
+          cat results/beam_audit.txt
+          python3 tools/score_rev_tune.py validate results tune_confirm100.txt selection/candidates.txt | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: rev-tune-validate-results
+          path: results/

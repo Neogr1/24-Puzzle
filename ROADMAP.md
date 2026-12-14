@@ -11,7 +11,7 @@
 
 ## 현재 기준
 
-- 5초 최신 연구 후보: Guard100, DeepCubeA496 exact365/496(73.59%), mean extra0.589, worst4, mean4.948s, max4.980s, peak RSS615.773MiB, 496/496 solved. [paired run49208710223](https://github.com/Neogr1/24-Puzzle/actions/runs/49208710223). 최종 목표 exact≥492/496, 현재127개 추가 최적 길이 일치 필요; 평균 초과 0.02까지 큰 개선 필요. Phase A 30s 중간 관문 미달, Phase B 전환 보류. 30s 전체 공개 코퍼스 최신 관측 최고 Warm2 442/496(89.11%), extra0.226, worst4; Seed5 441/496(88.91%), extra0.230, 전체 우위 미확인. Wide256 Korf50/Own100 유력 후보, 전체 검증 중. 웹 기본값 유지.
+- 5초 최신 연구 후보: Guard100, DeepCubeA496 exact365/496(73.59%), mean extra0.589, worst4, mean4.948s, max4.980s, peak RSS615.773MiB, 496/496 solved. [paired run49208710223](https://github.com/Neogr1/24-Puzzle/actions/runs/49208710223). 최종 목표 exact≥492/496, 현재127개 추가 최적 길이 일치 필요; 평균 초과 0.02까지 큰 개선 필요. Phase A 30s 중간 관문 미달, Phase B 전환 보류. 30s 전체 공개 코퍼스 최신 관측 최고 Warm2 442/496(89.11%), extra0.226, worst4; Seed5 441/496(88.91%), extra0.230, 전체 우위 미확인. Wide256 full496 exact438/496(88.31%), extra0.238, matched Warm2 exact437/496, extra0.246; low-memory candidate, historical best442/496 유지. 웹 기본값 유지.
 - 5초 역사적 기준: Warm2 32M, DeepCubeA496 exact360/496(72.58%), mean extra0.673387, mean error0.704371%, worst8, mean4.527656s, RSS829.648MiB. [동일 예산 비교](benchmarks/warm2_full_5s_summary.csv).
 - 연구 보고: 매회 최신 최고와 신규 후보의 동일 코퍼스/예산 비교, 평균/최악 오차, exact, 시간, RSS, 분기율, W/T/L, 목표 격차를 기록. 실행 Job은 한국 시간 종료 예상 시각을 구분해 보고하고, 미측정 후보는 추정 성능을 사실로 제시하지 않는다. 미세 최적화보다 큰 개선 가능성이 있는 탐색 구조/휴리스틱을 우선한다.
 
@@ -174,3 +174,5 @@
 - 2026-12-14: [Beam Ancestor Reclaim450회](https://github.com/Neogr1/24-Puzzle/actions/runs/49272051894) 등록. 살아 있는 다음 layer의 ancestor closure만 보존하며 parent ID 재매핑; Wide256/Reclaim256/Reclaim512 동일30s 비교. 20:07 KST Tree Transplant19/20 shards 완료, Wide256 full19 실행/1 대기, 신규 실험 대기. 제품 유지.
 
 - 2026-12-14: [Reverse-Corner PDB/Portfolio450회](https://github.com/Neogr1/24-Puzzle/actions/runs/49274589300) 등록. 모서리 blank 기준 역방향 회전+타일 재번호화, 임의 상태의 모서리 이동 비용 차감 하한 및 incumbent의 초기 corner 이후 접미 역방향 탐색 비교. Seed5/Rev8/Rev25 30s. 20:21 KST Tree Transplant20/20 shard 완료(summary 대기), Wide256 full1 완료/19 실행, Ancestor Reclaim1 실행/19 대기. 제품 유지.
+
+- 2026-12-14: Tree Transplant600회 완료, TreeOpen W/T/L6/143/1, TreeCover4/142/4 vs Seed5; ~1s import per case, 비용 대비 효과 작아 미채택. Wide256 full992회 완료 Wide256/Warm2 exact438/437, extra0.238/0.246, RSS765/1376MiB, mean30.006/22.405s; 저메모리 후보 유지, 전체 품질 최고442/496 미달. [Reverse-Corner Pathmax450회](https://github.com/Neogr1/24-Puzzle/actions/runs/49278386444) 등록. 20:43 KST Ancestor Reclaim8/20 완료,12 실행; Reverse Portfolio5/20 완료,6 실행,9 대기. 제품 유지.

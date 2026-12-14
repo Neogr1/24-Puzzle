@@ -3,6 +3,7 @@
 #include "ranked_beam_node.hpp"
 #include "beam_rank_v2.hpp"
 #include "beam_chain_rank.hpp"
+#include "reverse_corner.hpp"
 #include <chrono>
 #include <limits>
 #include <numeric>
@@ -11,6 +12,7 @@ namespace p24 {
 struct BeamStats {
     uint64_t expanded=0,legal=0,inverse=0,duplicate=0,bound=0,enqueued=0,dropped=0,passes=0,layers=0,improvements=0;
     size_t peak_records=0;
+    uint64_t reverse_evals=0,reverse_raised=0,reverse_gain=0,pathmax_raised=0,reverse_pruned=0;
     uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0;
 };
 class LayerBeam {
@@ -30,7 +32,8 @@ class LayerBeam {
 public:
     LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
-    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower){
+    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower,unsigned reverse_mode=0){
+        if(reverse_mode>2)throw std::invalid_argument("reverse bound mode");
         if(!width||width>262144)throw std::invalid_argument("beam width");
         ++stats.passes;
         int upper=found?int(best.size()):std::numeric_limits<int>::max();
@@ -65,8 +68,23 @@ public:
                     size_t slot=Hash{}(k)&(size-1);
                     while(slots[slot]!=NONE&&candidates[slots[slot]].key!=k)slot=(slot+1)&(size-1);
                     if(slots[slot]!=NONE){++stats.duplicate;continue;}
-                    int lc=0;int z=int(r.z());std::swap(b[z],b[q]);int v=inc.after(b,tile,q,z,rank_mode?&lc:nullptr);std::swap(b[z],b[q]);
-                    if(depth+1+v>=upper){++stats.bound;continue;}
+                    int lc=0;int z=int(r.z());std::swap(b[z],b[q]);int v=inc.after(b,tile,q,z,rank_mode?&lc:nullptr);
+                    const int base=v;
+                    if(reverse_mode&&found){
+                        // h(parent)-1 is a lower bound on the child even
+                        // when the reverse bound is inconsistent.
+                        if(int(r.h())-1>v){v=int(r.h())-1;++stats.pathmax_raised;}
+                        int radius=reverse_corner::near_distance(q);
+                        // Mode1: all corner states. Mode2: all corners
+                        // plus a deterministic quarter of adjacent states.
+                        if(depth+1+v<upper&&(radius==0||(reverse_mode==2&&radius==1&&(mix(k.lo^k.hi)&3)==0))){
+                            ++stats.reverse_evals;
+                            int rv=reverse_corner::near_lower(b,q,h);
+                            if(rv>v){++stats.reverse_raised;stats.reverse_gain+=rv-v;v=rv;}
+                        }
+                    }
+                    std::swap(b[z],b[q]);
+                    if(depth+1+v>=upper){++stats.bound;if(depth+1+base<upper)++stats.reverse_pruned;continue;}
                     ++stats.enqueued;
                     if(k==target){
                         auto p=path(nodes,uint32_t(i));p+=LABEL[m];

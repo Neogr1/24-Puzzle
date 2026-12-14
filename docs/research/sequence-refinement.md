@@ -148,3 +148,6 @@ See [checkpoint selection and route-union pilot](vector-persistent-beam.md#check
 
 ## Partial reverse path meetings
 Route Union run49319135785 had no direct shortening in300 applied cases. Follow-up [Reverse Beam Meeting](vector-persistent-beam.md#checkpoint-and-route-union-results-reverse-beam-meeting) matches generated reverse states to any exact board along the original witness, so partial reverse exploration can yield a shorter complete path even without reaching the fixed checkpoint. Full replay, conditional certificate distinction and direct gain metrics retained. Run49338831284 pending.
+
+## Reverse partial meeting result and follow-up
+Run49338831284 yielded no incremental shortening from exact witness meetings despite billions of probes. Fixed-checkpoint reverse Warm2 remains stronger than reverse Beam in this experiment. Follow-up uses two distinct reverse targets in sequence, with updated incumbent and a shared time budget, instead of more meeting probes. See [multi-checkpoint portfolio](vector-persistent-beam.md#sequential-reverse-multi-checkpoint-portfolio), run49349021144 pending.

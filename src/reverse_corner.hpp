@@ -1,5 +1,6 @@
 #pragma once
 #include "puzzle.hpp"
+#include <climits>
 namespace p24::reverse_corner {
 inline bool corner(int p){return (p/5==0||p/5==4)&&(p%5==0||p%5==4);}
 inline int rotate(int p,unsigned k){while(k--)p=(p%5)*5+4-p/5;return p;}
@@ -48,6 +49,24 @@ template<class H> int lower(const Board& b,const H& h){
     return best;
 }
 struct Checkpoint{Board board;size_t cut;bool found;};
+// Select a distinct corner target on the current witness. A certified
+// suffix cannot be shortened while preserving that prefix.
+template<class H> Checkpoint alternate(const Board& start,const std::string& path,size_t cap,
+    const H& h,const Checkpoint& previous,unsigned& tested){
+    Board b=start;Checkpoint best{start,0,false};int best_gap=INT_MAX;
+    for(size_t i=0;i<=path.size()&&i<=cap;++i){
+        if(corner(blank(b))&&(!previous.found||b!=previous.board)){
+            ++tested;
+            int gap=int(path.size()-i)-h(normalize(b).board);
+            if(gap<0)throw std::logic_error("alternate checkpoint bound");
+            if(gap>0&&(!best.found||gap<best_gap)){
+                best={b,i,true};best_gap=gap;
+            }
+        }
+        if(i<path.size()&&i<cap)step(b,move_id(path[i]));
+    }
+    return best;
+}
 inline Checkpoint first(const Board& start,const std::string& path,size_t cap=12){
     auto b=start;
     for(size_t i=0;i<=path.size()&&i<=cap;++i){

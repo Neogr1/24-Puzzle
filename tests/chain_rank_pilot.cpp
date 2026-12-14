@@ -85,6 +85,16 @@ void audit(){
         auto rw=reverse_corner::to_reverse(p.substr(cp.cut),rp.rotation);
         if(!replay(rp.board,rw)||reverse_corner::from_reverse(rw,rp.rotation)!=p.substr(cp.cut))
             throw std::logic_error("reverse witness oracle");
+        unsigned tested=0;
+        auto alt=reverse_corner::alternate(b,p,p.size(),h,cp,tested);
+        if(alt.found){
+            if(alt.board==cp.board||!reverse_corner::corner(blank(alt.board))||alt.cut>p.size())
+                throw std::logic_error("alternate target oracle");
+            auto ap=reverse_corner::normalize(alt.board);
+            auto word=reverse_corner::to_reverse(p.substr(alt.cut),ap.rotation);
+            if(!replay(ap.board,word)||int(word.size())<=h(ap.board))
+                throw std::logic_error("alternate witness oracle");
+        }
         if(d>0){
             Options o;o.seconds=.25;o.nodes=4096;
             o.adaptive=o.compact=o.portfolio=o.packed_records=o.fast_state=o.bucket_lower=o.grouped_open=o.reserve_records=o.packed_reclaim_single_pass=true;
@@ -107,7 +117,8 @@ void audit(){
 void run(const Case& c,const Heuristic& h,const std::string& mode,int seconds=5){
     auto start=Clock::now(),deadline=start+std::chrono::seconds(seconds);
     auto total_end=deadline;bool adaptive_seed=mode=="adaptfast"||mode=="adaptgap";
-    bool reverse_mode=mode=="rev8"||mode=="rev25";
+    bool multi=mode=="revmulti4"||mode=="revmulti6";
+    bool reverse_mode=mode=="rev8"||mode=="rev25"||mode=="revshort4"||multi;
     int seed_budget=mode=="seed2"?2:(mode=="seed5"||adaptive_seed||reverse_mode)?5:0;
     unsigned failed_passes=0,switch_reason=0;
     auto last_gain=start;
@@ -150,28 +161,43 @@ void run(const Case& c,const Heuristic& h,const std::string& mode,int seconds=5)
     if(c.known>=0&&inverse_lower>c.known)throw std::logic_error("PDB reverse bound");
     if(r.found&&inverse_lower>int(r.path.size()))throw std::logic_error("reverse bound above witness");
     uint64_t reverse_exp=0;double reverse_seconds=0;size_t reverse_peak=0;
+    unsigned reverse_calls=0,alt_tested=0;int alt_cut=-1,alt_gain=0,first_gain=0;
+    double alt_seconds=0.;
     if(reverse_mode&&r.found&&int(r.path.size())>r.lower&&total_end-Clock::now()>std::chrono::milliseconds(200)){
-        auto cp=reverse_corner::first(c.b,r.path);
-        if(cp.found){
-            corner_cut=int(cp.cut);
+        auto primary=reverse_corner::first(c.b,r.path);
+        auto reverse_start=Clock::now();
+        auto reverse_end=std::min(total_end,reverse_start+std::chrono::seconds(mode=="rev25"?25:mode=="revshort4"?4:8));
+        for(unsigned phase=0;phase<(multi?2u:1u);++phase){
+            if(int(r.path.size())<=r.lower||reverse_end-Clock::now()<=std::chrono::milliseconds(200))break;
+            auto cp=phase==0?primary:reverse_corner::alternate(c.b,r.path,24,h,primary,alt_tested);
+            if(!cp.found)continue;
+            if(phase==0)corner_cut=int(cp.cut);else alt_cut=int(cp.cut);
             auto rp=reverse_corner::normalize(cp.board);
-            Options o;o.seconds=std::min(mode=="rev8"?8.:25.,std::chrono::duration<double>(total_end-Clock::now()).count());
+            Options o;
+            double remaining=std::chrono::duration<double>(reverse_end-Clock::now()).count();
+            double cap=multi&&phase==0?(mode=="revmulti4"?4.:6.):remaining;
+            o.seconds=std::min(cap,remaining);
             o.nodes=32000000;
             o.adaptive=o.compact=o.portfolio=o.packed_records=o.fast_state=o.bucket_lower=o.grouped_open=o.reserve_records=o.packed_reclaim_single_pass=true;
             o.packed_index=2;o.packed_reclaim_percent=20;o.post_weight=1.4;o.post_weight_until=std::min(2.,o.seconds*.4);o.branch_stats=true;
             o.initial_path=reverse_corner::to_reverse(r.path.substr(cp.cut),rp.rotation);
             if(!replay(rp.board,o.initial_path))throw std::logic_error("reverse seed");
             auto stamp=Clock::now();auto next=solve(rp.board,h,o);
-            reverse_seconds=std::chrono::duration<double>(Clock::now()-stamp).count();
-            reverse_exp=next.expanded;reverse_peak=next.peak_nodes;
+            double elapsed=std::chrono::duration<double>(Clock::now()-stamp).count();
+            ++reverse_calls;reverse_seconds+=elapsed;
+            reverse_exp+=next.expanded;reverse_peak=std::max(reverse_peak,next.peak_nodes);
             if(!next.found||next.path.size()>o.initial_path.size())throw std::logic_error("reverse lost seed");
             auto candidate=r.path.substr(0,cp.cut)+reverse_corner::from_reverse(next.path,rp.rotation);
             if(!replay(c.b,candidate)||candidate.size()>r.path.size())throw std::logic_error("reverse result");
-            reverse_gain=int(r.path.size()-candidate.size());r.path=std::move(candidate);
+            int gain=int(r.path.size()-candidate.size());
+            reverse_gain+=gain;
+            if(phase==0)first_gain=gain;else{alt_gain=gain;alt_seconds=elapsed;}
+            r.path=std::move(candidate);
             if(cp.cut==0)r.lower=std::max(r.lower,next.lower);
-            // A conditional suffix certificate cannot certify the full path.
             if(r.lower>int(r.path.size()))throw std::logic_error("reverse certificate");
         }
+        // Preserve the legacy reverse-attempt count even on fallback-only cases.
+        if(corner_cut<0&&alt_cut>=0)corner_cut=alt_cut;
     }
     uint64_t warm_exp=0;size_t warm_peak=0;
     if(seed_budget&&(!r.found||int(r.path.size())>r.lower)&&total_end-Clock::now()>std::chrono::milliseconds(100)){
@@ -191,15 +217,15 @@ void run(const Case& c,const Heuristic& h,const std::string& mode,int seconds=5)
     if(r.found&&(!replay(c.b,r.path)||int(r.path.size())<r.lower||(c.known>=0&&int(r.path.size())<c.known)))throw std::logic_error("invalid result");
     std::cout<<c.id<<','<<r.found<<','<<r.optimal<<','<<r.lower<<','<<(r.found?int(r.path.size()):-1)<<','<<r.expanded<<','<<std::fixed<<std::setprecision(6)<<r.seconds<<','<<std::max({r.peak_nodes,st.peak_records,warm_peak,reverse_peak})<<','<<r.path<<',';
     for(int i=0;i<N;++i)std::cout<<(i?" ":"")<<int(c.b[i]);
-    std::cout<<','<<c.known<<','<<seed_length<<','<<seed_seconds<<','<<seed_exp<<','<<st.expanded<<','<<st.legal<<','<<st.inverse<<','<<st.duplicate<<','<<st.bound<<','<<st.enqueued<<','<<st.dropped<<','<<st.passes<<','<<st.layers<<','<<st.improvements<<','<<st.peak_records<<','<<st.rank_evaluations<<','<<st.rank_truncations<<','<<st.rank_higher_kept<<','<<st.diversity_reserved<<','<<st.diversity_layers<<','<<core_passes<<','<<diverse_passes<<','<<beam_seed<<','<<beam_seconds<<','<<warm_exp<<','<<switch_reason<<','<<forward_lower<<','<<inverse_lower<<','<<corner_cut<<','<<reverse_gain<<','<<reverse_exp<<','<<reverse_seconds<<'\n';
+    std::cout<<','<<c.known<<','<<seed_length<<','<<seed_seconds<<','<<seed_exp<<','<<st.expanded<<','<<st.legal<<','<<st.inverse<<','<<st.duplicate<<','<<st.bound<<','<<st.enqueued<<','<<st.dropped<<','<<st.passes<<','<<st.layers<<','<<st.improvements<<','<<st.peak_records<<','<<st.rank_evaluations<<','<<st.rank_truncations<<','<<st.rank_higher_kept<<','<<st.diversity_reserved<<','<<st.diversity_layers<<','<<core_passes<<','<<diverse_passes<<','<<beam_seed<<','<<beam_seconds<<','<<warm_exp<<','<<switch_reason<<','<<forward_lower<<','<<inverse_lower<<','<<corner_cut<<','<<reverse_gain<<','<<reverse_exp<<','<<reverse_seconds<<','<<reverse_calls<<','<<alt_tested<<','<<alt_cut<<','<<alt_gain<<','<<first_gain<<','<<alt_seconds<<'\n';
 }
 int main(int argc,char** argv){try{
     if(argc==2&&std::string(argv[1])=="audit"){audit();return 0;}
     if(argc!=6&&argc!=7)throw std::invalid_argument("usage: layer_beam DB CORPUS beam|hybrid offset count");
     Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);h.fast_lines=true;h.lazy_partitions=true;
-    std::string mode=argv[3];if(mode!="beam"&&mode!="hybrid"&&mode!="ranktie"&&mode!="rankglobal"&&mode!="rankv2"&&mode!="chain3"&&mode!="chain4"&&mode!="cutoff4"&&mode!="diverse3"&&mode!="diverse12"&&mode!="mix3"&&mode!="mix3cycle"&&mode!="mix3cap8"&&mode!="mix3wide"&&mode!="mix3wideearly"&&mode!="seed2"&&mode!="seed5"&&mode!="adaptfast"&&mode!="adaptgap"&&mode!="rev8"&&mode!="rev25")throw std::invalid_argument("mode");
+    std::string mode=argv[3];if(mode!="beam"&&mode!="hybrid"&&mode!="ranktie"&&mode!="rankglobal"&&mode!="rankv2"&&mode!="chain3"&&mode!="chain4"&&mode!="cutoff4"&&mode!="diverse3"&&mode!="diverse12"&&mode!="mix3"&&mode!="mix3cycle"&&mode!="mix3cap8"&&mode!="mix3wide"&&mode!="mix3wideearly"&&mode!="seed2"&&mode!="seed5"&&mode!="adaptfast"&&mode!="adaptgap"&&mode!="rev8"&&mode!="rev25"&&mode!="revshort4"&&mode!="revmulti4"&&mode!="revmulti6")throw std::invalid_argument("mode");
     auto cases=read(argv[2]);size_t start=std::stoul(argv[4]),n=std::stoul(argv[5]);if(start>cases.size()||n>cases.size()-start)throw std::invalid_argument("range");
-    std::cout<<"case,found,optimal,lower,length,expanded,seconds,peak_nodes,path,board,known_optimal,seed_length,seed_seconds,seed_expanded,beam_expanded,beam_legal,beam_inverse,beam_duplicate,beam_bound,beam_enqueued,beam_dropped,beam_passes,beam_layers,beam_improvements,beam_peak_records,rank_evaluations,rank_truncations,rank_higher_kept,diversity_reserved,diversity_layers,core_passes,diverse_passes,beam_seed,beam_seconds,warm_exp,switch_reason,forward_lower,inverse_lower,corner_cut,reverse_gain,reverse_exp,reverse_seconds\n";
+    std::cout<<"case,found,optimal,lower,length,expanded,seconds,peak_nodes,path,board,known_optimal,seed_length,seed_seconds,seed_expanded,beam_expanded,beam_legal,beam_inverse,beam_duplicate,beam_bound,beam_enqueued,beam_dropped,beam_passes,beam_layers,beam_improvements,beam_peak_records,rank_evaluations,rank_truncations,rank_higher_kept,diversity_reserved,diversity_layers,core_passes,diverse_passes,beam_seed,beam_seconds,warm_exp,switch_reason,forward_lower,inverse_lower,corner_cut,reverse_gain,reverse_exp,reverse_seconds,reverse_calls,alt_tested,alt_cut,alt_gain,first_gain,alt_seconds\n";
     int seconds=argc==7?std::stoi(argv[6]):5;if(seconds!=5&&seconds!=10&&seconds!=30)throw std::invalid_argument("seconds");
     for(size_t i=start;i<start+n;++i)run(cases[i],h,mode,seconds);
     return 0;

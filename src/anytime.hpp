@@ -166,6 +166,36 @@ public:
         RootPatternTracker::Packed tracked=tracker?tracker->root():RootPatternTracker::Packed{};
         add(pack(start),NONE,0,std::max(h(start),RootPatternTracker::sum(tracked)),255,uint8_t(blank(start)),tracked);
     }
+    // Import legal prefix witnesses as ordinary OPEN nodes. Root remains
+    // OPEN; never mark a prefix expanded without expanding its successors.
+    // A better known g supersedes the incoming witness in the usual way.
+    template<class TimePoint>
+    size_t import_prefixes(const std::vector<std::string>& prefixes,int upper,TimePoint deadline){
+        if(!PackedRecords||!compact||!bucket_lower||!grouped_open||tracker||dual_lazy_window>=0)
+            throw std::logic_error("prefix import requires plain packed workspace");
+        size_t added=0;
+        for(const auto& prefix:prefixes){
+            if(std::chrono::steady_clock::now()>=deadline||records.size()+4>=cap)break;
+            Board b=start;int z=blank(b);uint32_t parent=lookup(pack(b));
+            if(parent==NONE)throw std::logic_error("prefix import missing root");
+            for(char ch:prefix){
+                if(std::chrono::steady_clock::now()>=deadline||records.size()+4>=cap)break;
+                int m=int(std::find(LABEL,LABEL+4,ch)-LABEL);
+                int q=m<4?neighbor(z,m):-1;
+                if(q<0)throw std::invalid_argument("illegal imported prefix");
+                std::swap(b[z],b[q]);z=q;
+                Key key=pack(b);
+                unsigned g=records[parent].g()+1;
+                auto old=lookup(key);
+                if(old!=NONE&&records[old].g()<=g){parent=old;continue;}
+                int hv=heuristic(b);
+                if(uint64_t(g)+hv>=uint64_t(upper))break;
+                add(key,parent,g,hv,uint8_t(m),uint8_t(z));
+                parent=uint32_t(records.size()-1);++added;
+            }
+        }
+        return added;
+    }
     // Keep every improving live frontier node and its immutable parent chain.
     // Forget only closed/stale nodes not needed by those chains. Forgetting a
     // duplicate-table entry can cause re-expansion, not loss of a solution.

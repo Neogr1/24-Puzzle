@@ -13,6 +13,34 @@ struct BeamStats {
     size_t peak_records=0;
     uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0;
 };
+// Bounded, depth-stratified transfer archive. Only legal paths are
+// exported; no information about beam exhaustion is exported.
+struct BeamTransfer {
+    struct Entry{Key key;std::string prefix;unsigned f;uint64_t tie;};
+    std::array<std::vector<Entry>,23> bins;
+    unsigned quota;
+    explicit BeamTransfer(unsigned n):quota(n){}
+    template<class MakePath> void offer(Key k,unsigned depth,unsigned f,uint64_t tie,MakePath make){
+        if(!quota||depth<8||depth>176)return;
+        auto& v=bins[depth/8];
+        for(auto& e:v)if(e.key==k){if(f<e.f)e={k,make(),f,tie};return;}
+        auto less=[](const Entry& a,const Entry& b){return std::pair(a.f,a.tie)<std::pair(b.f,b.tie);};
+        if(v.size()<quota){v.push_back({k,make(),f,tie});return;}
+        auto worst=std::max_element(v.begin(),v.end(),less);
+        if(std::pair(f,tie)<std::pair(worst->f,worst->tie))*worst={k,make(),f,tie};
+    }
+    std::vector<std::string> take(int upper)const{
+        std::vector<std::string> out;
+        // Round-robin from deep to shallow; preserve depth diversity.
+        std::array<std::vector<const Entry*>,23> sorted;
+        for(size_t b=0;b<bins.size();++b){
+            for(const auto& e:bins[b])if(e.f<unsigned(upper))sorted[b].push_back(&e);
+            std::sort(sorted[b].begin(),sorted[b].end(),[](auto a,auto c){return std::pair(a->f,a->tie)<std::pair(c->f,c->tie);});
+        }
+        for(unsigned i=0;i<quota;++i)for(size_t b=bins.size();b-->0;)if(i<sorted[b].size())out.push_back(sorted[b][i]->prefix);
+        return out;
+    }
+};
 class LayerBeam {
     using Node=RankedBeamNode;
     static constexpr uint32_t NONE=UINT32_MAX;
@@ -30,7 +58,7 @@ class LayerBeam {
 public:
     LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
-    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower){
+    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower,BeamTransfer* transfer=nullptr){
         if(!width||width>65536)throw std::invalid_argument("beam width");
         ++stats.passes;
         int upper=found?int(best.size()):std::numeric_limits<int>::max();
@@ -119,6 +147,17 @@ public:
                 }
                 if(rank_mode)for(size_t j=0;j<width;++j)stats.rank_higher_kept+=candidates[j].h()>cutoff;
                 stats.dropped+=candidates.size()-width;candidates.resize(width);
+            }
+            if(transfer&&found&&(depth+1)%8==0&&depth+1>=16){
+                // Sample surviving candidates deterministically, not just a
+                // single incumbent. Choose low-f within each depth band.
+                size_t stride=std::max<size_t>(1,candidates.size()/128);
+                for(size_t j=0;j<candidates.size();j+=stride){
+                    const auto& n=candidates[j];
+                    unsigned f=unsigned(depth+1)+n.h();
+                    if(f>=unsigned(upper))continue;
+                    transfer->offer(n.key,unsigned(depth+1),f,mix(n.key.lo^mix(n.key.hi^salt)),[&]{return path(nodes,n.parent)+LABEL[n.move()];});
+                }
             }
             begin=nodes.size();nodes.insert(nodes.end(),candidates.begin(),candidates.end());end=nodes.size();
         }

@@ -72,16 +72,34 @@ void audit(){
     for(auto [b,d]:q){(void)d;chain_audit(b);}
     for(int i=0;i<10000;++i){for(int p=N-1;p>0;--p){rng^=rng<<13;rng^=rng>>7;rng^=rng<<17;std::swap(random[p],random[rng%unsigned(p+1)]);}chain_audit(random);}
     std::cout<<"PASS "<<chain_checks<<" chain delta evaluations and reference graph checks\n";
+    size_t seeded_checks=0;
     size_t checked=0;for(size_t i=0;i<q.size();i+=17){auto [b,d]=q[i];BeamStats st;LayerBeam beam(b,h,st);std::string p;bool found=false;
         beam.pass(512,1,Clock::now()+std::chrono::seconds(2),p,found,h(b));
         if(!found||int(p.size())!=d||!replay(b,p)||st.legal!=st.inverse+st.duplicate+st.bound+st.enqueued)throw std::logic_error("beam exact audit");
+        if(d>0){
+            Options o;o.seconds=.25;o.nodes=4096;
+            o.adaptive=o.compact=o.portfolio=o.packed_records=o.fast_state=o.bucket_lower=o.grouped_open=o.reserve_records=o.packed_reclaim_single_pass=true;
+            o.packed_index=2;o.packed_reclaim_percent=20;
+            int m=0;while(neighbor(blank(b),m)<0)++m;
+            o.initial_path=std::string(1,LABEL[m])+LABEL[m^1]+p;
+            auto seeded=solve(b,h,o);
+            if(!seeded.found||!seeded.optimal||int(seeded.path.size())!=d||seeded.lower!=d||!replay(b,seeded.path))throw std::logic_error("seeded exact oracle");
+            o.initial_path="X";bool rejected=false;
+            try{(void)solve(b,h,o);}catch(const std::invalid_argument&){rejected=true;}
+            if(!rejected)throw std::logic_error("invalid initial witness accepted");
+            ++seeded_checks;
+        }
         for(unsigned mode:{1u,2u,3u,4u,5u,6u,7u,8u}){BeamStats ts;LayerBeam ranked(b,h,ts,mode);std::string p2;bool found2=false;ranked.pass(512,1,Clock::now()+std::chrono::seconds(2),p2,found2,h(b));if(!found2||int(p2.size())!=d||!replay(b,p2)||(mode>=6?ts.rank_evaluations>ts.enqueued:ts.rank_evaluations!=ts.enqueued)||(mode!=2&&ts.rank_higher_kept!=ts.diversity_reserved))throw std::logic_error("ranked beam audit");}
         ++checked;}
+    std::cout<<"PASS "<<seeded_checks<<" seeded exact and invalid witness checks\n";
     std::cout<<"PASS "<<checked<<" exact sampled states, BFS "<<q.size()<<'\n';
 }
 void run(const Case& c,const Heuristic& h,const std::string& mode,int seconds=5){
     auto start=Clock::now(),deadline=start+std::chrono::seconds(seconds);
-    auto total_end=deadline;int seed_budget=mode=="seed2"?2:mode=="seed5"?5:0;
+    auto total_end=deadline;bool adaptive_seed=mode=="adaptfast"||mode=="adaptgap";
+    int seed_budget=mode=="seed2"?2:(mode=="seed5"||adaptive_seed)?5:0;
+    unsigned failed_passes=0,switch_reason=0;
+    auto last_gain=start;
     if(seed_budget)deadline=std::min(total_end,start+std::chrono::seconds(seed_budget));
     Result r;r.lower=h(c.b);BeamStats st;
     if(mode=="hybrid"){
@@ -103,8 +121,19 @@ void run(const Case& c,const Heuristic& h,const std::string& mode,int seconds=5)
         if(mode=="mix3wideearly"&&i>=3)width=65536;
         bool use_diverse=mix && i%2==1;
         if(use_diverse||mode=="diverse3"||mode=="diverse12")++diverse_passes;else ++core_passes;
-        (use_diverse?diverse:beam).pass(width,0x24c0ffeeULL+uint64_t(i)*0x9e3779b97f4a7c15ULL,deadline,r.path,r.found,r.lower);
+        bool improved=(use_diverse?diverse:beam).pass(width,0x24c0ffeeULL+uint64_t(i)*0x9e3779b97f4a7c15ULL,deadline,r.path,r.found,r.lower);
+        if(improved){last_gain=Clock::now();failed_passes=0;}else if(r.found)++failed_passes;
+        if(adaptive_seed&&r.found){
+            auto now=Clock::now();
+            double elapsed=std::chrono::duration<double>(now-start).count();
+            double stall=std::chrono::duration<double>(now-last_gain).count();
+            int gap=int(r.path.size())-r.lower;
+            // Switch at completed pass boundaries; max seed budget remains 5s.
+            if(elapsed>=1.0&&mode=="adaptgap"&&gap<=4){switch_reason=1;break;}
+            if(elapsed>=1.0&&failed_passes>=1&&stall>=(mode=="adaptfast"?.65:1.25)){switch_reason=2;break;}
+        }
     }
+    if(adaptive_seed&&!switch_reason)switch_reason=r.found&&int(r.path.size())==r.lower?3:4;
     int beam_seed=r.found?int(r.path.size()):-1;double beam_seconds=std::chrono::duration<double>(Clock::now()-start).count();
     uint64_t warm_exp=0;size_t warm_peak=0;
     if(seed_budget&&(!r.found||int(r.path.size())>r.lower)&&total_end-Clock::now()>std::chrono::milliseconds(100)){
@@ -123,15 +152,15 @@ void run(const Case& c,const Heuristic& h,const std::string& mode,int seconds=5)
     if(r.found&&(!replay(c.b,r.path)||int(r.path.size())<r.lower||(c.known>=0&&int(r.path.size())<c.known)))throw std::logic_error("invalid result");
     std::cout<<c.id<<','<<r.found<<','<<r.optimal<<','<<r.lower<<','<<(r.found?int(r.path.size()):-1)<<','<<r.expanded<<','<<std::fixed<<std::setprecision(6)<<r.seconds<<','<<std::max({r.peak_nodes,st.peak_records,warm_peak})<<','<<r.path<<',';
     for(int i=0;i<N;++i)std::cout<<(i?" ":"")<<int(c.b[i]);
-    std::cout<<','<<c.known<<','<<seed_length<<','<<seed_seconds<<','<<seed_exp<<','<<st.expanded<<','<<st.legal<<','<<st.inverse<<','<<st.duplicate<<','<<st.bound<<','<<st.enqueued<<','<<st.dropped<<','<<st.passes<<','<<st.layers<<','<<st.improvements<<','<<st.peak_records<<','<<st.rank_evaluations<<','<<st.rank_truncations<<','<<st.rank_higher_kept<<','<<st.diversity_reserved<<','<<st.diversity_layers<<','<<core_passes<<','<<diverse_passes<<','<<beam_seed<<','<<beam_seconds<<','<<warm_exp<<'\n';
+    std::cout<<','<<c.known<<','<<seed_length<<','<<seed_seconds<<','<<seed_exp<<','<<st.expanded<<','<<st.legal<<','<<st.inverse<<','<<st.duplicate<<','<<st.bound<<','<<st.enqueued<<','<<st.dropped<<','<<st.passes<<','<<st.layers<<','<<st.improvements<<','<<st.peak_records<<','<<st.rank_evaluations<<','<<st.rank_truncations<<','<<st.rank_higher_kept<<','<<st.diversity_reserved<<','<<st.diversity_layers<<','<<core_passes<<','<<diverse_passes<<','<<beam_seed<<','<<beam_seconds<<','<<warm_exp<<','<<switch_reason<<'\n';
 }
 int main(int argc,char** argv){try{
     if(argc==2&&std::string(argv[1])=="audit"){audit();return 0;}
     if(argc!=6&&argc!=7)throw std::invalid_argument("usage: layer_beam DB CORPUS beam|hybrid offset count");
     Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);h.fast_lines=true;h.lazy_partitions=true;
-    std::string mode=argv[3];if(mode!="beam"&&mode!="hybrid"&&mode!="ranktie"&&mode!="rankglobal"&&mode!="rankv2"&&mode!="chain3"&&mode!="chain4"&&mode!="cutoff4"&&mode!="diverse3"&&mode!="diverse12"&&mode!="mix3"&&mode!="mix3cycle"&&mode!="mix3cap8"&&mode!="mix3wide"&&mode!="mix3wideearly"&&mode!="seed2"&&mode!="seed5")throw std::invalid_argument("mode");
+    std::string mode=argv[3];if(mode!="beam"&&mode!="hybrid"&&mode!="ranktie"&&mode!="rankglobal"&&mode!="rankv2"&&mode!="chain3"&&mode!="chain4"&&mode!="cutoff4"&&mode!="diverse3"&&mode!="diverse12"&&mode!="mix3"&&mode!="mix3cycle"&&mode!="mix3cap8"&&mode!="mix3wide"&&mode!="mix3wideearly"&&mode!="seed2"&&mode!="seed5"&&mode!="adaptfast"&&mode!="adaptgap")throw std::invalid_argument("mode");
     auto cases=read(argv[2]);size_t start=std::stoul(argv[4]),n=std::stoul(argv[5]);if(start>cases.size()||n>cases.size()-start)throw std::invalid_argument("range");
-    std::cout<<"case,found,optimal,lower,length,expanded,seconds,peak_nodes,path,board,known_optimal,seed_length,seed_seconds,seed_expanded,beam_expanded,beam_legal,beam_inverse,beam_duplicate,beam_bound,beam_enqueued,beam_dropped,beam_passes,beam_layers,beam_improvements,beam_peak_records,rank_evaluations,rank_truncations,rank_higher_kept,diversity_reserved,diversity_layers,core_passes,diverse_passes,beam_seed,beam_seconds,warm_exp\n";
+    std::cout<<"case,found,optimal,lower,length,expanded,seconds,peak_nodes,path,board,known_optimal,seed_length,seed_seconds,seed_expanded,beam_expanded,beam_legal,beam_inverse,beam_duplicate,beam_bound,beam_enqueued,beam_dropped,beam_passes,beam_layers,beam_improvements,beam_peak_records,rank_evaluations,rank_truncations,rank_higher_kept,diversity_reserved,diversity_layers,core_passes,diverse_passes,beam_seed,beam_seconds,warm_exp,switch_reason\n";
     int seconds=argc==7?std::stoi(argv[6]):5;if(seconds!=5&&seconds!=10&&seconds!=30)throw std::invalid_argument("seconds");
     for(size_t i=start;i<start+n;++i)run(cases[i],h,mode,seconds);
     return 0;

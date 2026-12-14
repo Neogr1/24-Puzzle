@@ -1,6 +1,7 @@
 #pragma once
 #include "incremental.hpp"
 #include "ranked_beam_node.hpp"
+#include "rank_keep.hpp"
 #include "beam_rank_v2.hpp"
 #include "beam_chain_rank.hpp"
 #include <chrono>
@@ -11,6 +12,8 @@ namespace p24 {
 struct BeamStats {
     uint64_t expanded=0,legal=0,inverse=0,duplicate=0,bound=0,enqueued=0,dropped=0,passes=0,layers=0,improvements=0;
     size_t peak_records=0;
+    uint64_t arena_reclaims=0,arena_reclaimed=0,arena_scanned=0,arena_cap_hits=0;
+    double arena_seconds=0;
     uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0;
 };
 class LayerBeam {
@@ -30,8 +33,8 @@ class LayerBeam {
 public:
     LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
-    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower){
-        if(!width||width>262144)throw std::invalid_argument("beam width");
+    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower,unsigned reclaim_interval=0){
+        if(!width||width>(reclaim_interval?524288:262144))throw std::invalid_argument("beam width");
         ++stats.passes;
         int upper=found?int(best.size()):std::numeric_limits<int>::max();
         if(upper==lower)return false;
@@ -48,6 +51,7 @@ public:
         nodes.emplace_back(pack(start),NONE,unsigned(h(start)),unsigned(blank(start)),255);
         const Key target=pack(goal());
         size_t begin=0,end=1;
+        int last_reclaim=-1;
         for(int depth=0;depth<180&&begin<end&&depth<upper;++depth){
             if(Clock::now()>=deadline)return false;
             ++stats.layers;candidates.clear();raw_scores.clear();std::fill(slots.begin(),slots.end(),NONE);
@@ -123,7 +127,38 @@ public:
                 if(rank_mode)for(size_t j=0;j<width;++j)stats.rank_higher_kept+=candidates[j].h()>cutoff;
                 stats.dropped+=candidates.size()-width;candidates.resize(width);
             }
-            if(candidates.size()>record_cap-nodes.size())return false;
+            // Retain exactly the ancestor closure of the next live layer.
+            // No rank, candidate order, depth, or board is changed.
+            if(reclaim_interval&&((depth-last_reclaim>=int(reclaim_interval)&&nodes.size()>=width*reclaim_interval)||candidates.size()>record_cap-nodes.size())){
+                auto stamp=Clock::now();
+                RankKeep keep(nodes.size());
+                for(const auto& n:candidates){
+                    if(n.parent>=nodes.size())throw std::logic_error("candidate ancestor");
+                    keep.mark(n.parent);
+                }
+                for(size_t i=nodes.size();i-->0;)if(keep.has(i)&&nodes[i].parent!=NONE){
+                    if(nodes[i].parent>=i)throw std::logic_error("ancestor order");
+                    keep.mark(nodes[i].parent);
+                }
+                const size_t old=nodes.size(),retained=keep.seal();
+                // Mark/compact atomically: every surviving path remains valid.
+                uint32_t dest=0;
+                for(size_t i=0;i<old;++i)if(keep.has(i)){
+                    auto n=nodes[i];
+                    if(n.parent!=NONE){
+                        n.parent=keep.rank(n.parent);
+                        if(n.parent>=dest)throw std::logic_error("reclaim ancestor order");
+                    }
+                    nodes[dest++]=n;
+                }
+                if(dest!=retained)throw std::logic_error("reclaim count");
+                for(auto& n:candidates)n.parent=keep.rank(n.parent);
+                nodes.resize(retained);
+                ++stats.arena_reclaims;stats.arena_reclaimed+=old-retained;stats.arena_scanned+=old;
+                stats.arena_seconds+=std::chrono::duration<double>(Clock::now()-stamp).count();
+                last_reclaim=depth;
+            }
+            if(candidates.size()>record_cap-nodes.size()){++stats.arena_cap_hits;return false;}
             begin=nodes.size();nodes.insert(nodes.end(),candidates.begin(),candidates.end());end=nodes.size();
         }
         return false;

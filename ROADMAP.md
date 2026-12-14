@@ -166,3 +166,5 @@
 - 2026-12-14: 5초 Hybrid1984회 완료, Guard100 public496 exact365, extra0.589, worst4, >5s0, W/T/L48/425/23 vs Warm2; 5s 후보 유지. Adaptive Hybrid750회 완료, AdaptGap4/145/1, Seed5 4/144/2 vs Warm2, 87 seeded oracle 통과. [Cycle Filter450회](https://github.com/Neogr1/24-Puzzle/actions/runs/49234536834), [SRS Axis Diversity600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49234765415) 등록. 제품 유지.
 
 - 2026-12-14: Cycle Filter450회 완료, Cycle18/20 W/T/L6/139/5,4/136/10 vs Guard100; 처리량 감소, 미채택. SRS Axis Diversity600회 완료, Adapt6/7 W/T/L1/147/2,1/143/6 vs Adapt0, 미채택. [Seed5 Phase A 전체 공개992회](https://github.com/Neogr1/24-Puzzle/actions/runs/49244378521), [30초 Beam Escalation750회](https://github.com/Neogr1/24-Puzzle/actions/runs/49244320633) 등록. 제품 유지.
+
+- 2026-12-14: [Beam Frontier Transfer 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49247582645) 등록. Wide→Warm2 전환 시 단일 incumbent 외에 깊이별 유망 prefix를 일반 OPEN에 삽입하고 root OPEN 유지. Seed5/SpineSeed/Frontier8/Frontier32, 30s. 기존 대규모 Phase A 및 Width Escalation은 runner 대기로 지연; 17:48 KST jobs 기준 Escalation 5/20 완료,14 실행,1 대기; Seed5 full 3 실행/17 대기; Transfer1 실행/19 대기. 제품 유지.

@@ -142,3 +142,6 @@ See [reverse-corner research](vector-persistent-beam.md#reverse-corner-pdb-and-o
 
 ## Reverse Bridge result
 Run49288445794 completed22:08:52 KST, artifact16751734922. All450 solved,1494 reverse lower-bound oracle states, sampled bridge conversion/loop erasure and seeded witness checks, CI replay passed. Rev8/RevForce/RevBridge Korf exact35/35/34, extra0.680/0.680/0.760, worst4; Own means102.260/102.240/102.240. Combined W/T/L1/148/1 and3/143/4 against Rev8. Attempts110/150/150, direct reverse improvements27/33/34, direct moves gained62/80/82. Forced bridges40/91, rejected7/20, cycle moves removed80/160. Increased coverage without meaningful final quality advantage; keep Rev8 candidate, bridge arms not adopted. Independent artifact replay pending. Hyperparameter tuning now proceeds separately, without bridge variants.
+
+## Witness route union
+See [checkpoint selection and route-union pilot](vector-persistent-beam.md#checkpoint-selection-and-route-union-pilot). Merge multiple complete valid move sequences into a graph of exact board states, add reversible legal edges, BFS for shortest concatenated witness. Unlike a single seam splice, permits repeated switching or loop removal, exact only within union graph. New run49319135785, direct gains before/after forward phase measured separately. Build/results pending.

@@ -11,7 +11,7 @@
 
 ## 현재 기준
 
-- 5초 최신 연구 후보: Guard100, DeepCubeA496 exact365/496(73.59%), mean extra0.589, worst4, mean4.948s, max4.980s, peak RSS615.773MiB, 496/496 solved. [paired run49208710223](https://github.com/Neogr1/24-Puzzle/actions/runs/49208710223). 최종 목표 exact≥492/496, 현재127개 추가 최적 길이 일치 필요; 평균 초과 0.02까지 큰 개선 필요. Phase A 30s 중간 관문 미달, Phase B 전환 보류. 30s 전체 공개 코퍼스 최신 관측 최고 Warm2 442/496(89.11%), extra0.226, worst4; Seed5 441/496(88.91%), extra0.230, 전체 우위 미확인. Wide256 full496 exact438/496(88.31%), extra0.238, matched Warm2 exact437/496, extra0.246; low-memory candidate, historical best442/496 유지. 웹 기본값 유지.
+- 5초 최신 연구 후보: Guard100, DeepCubeA496 exact365/496(73.59%), mean extra0.589, worst4, mean4.948s, max4.980s, peak RSS615.773MiB, 496/496 solved. [paired run49208710223](https://github.com/Neogr1/24-Puzzle/actions/runs/49208710223). 최종 목표 exact≥492/496, 현재127개 추가 최적 길이 일치 필요; 평균 초과 0.02까지 큰 개선 필요. Phase A 30s 중간 관문 미달, Phase B 전환 보류. 30s 전체 공개 코퍼스 최신 관측 최고 Rev8 454/496(91.53%), extra0.177, worst4, [paired run49288509047](https://github.com/Neogr1/24-Puzzle/actions/runs/49288509047); 이전 Warm2 최고442/496(89.11%), extra0.226; Seed5 441/496(88.91%), extra0.230, 전체 우위 미확인. Wide256 full496 exact438/496(88.31%), extra0.238, matched Warm2 exact437/496, extra0.246; low-memory candidate, historical best Rev8 454/496 갱신. 웹 기본값 유지.
 - 5초 역사적 기준: Warm2 32M, DeepCubeA496 exact360/496(72.58%), mean extra0.673387, mean error0.704371%, worst8, mean4.527656s, RSS829.648MiB. [동일 예산 비교](benchmarks/warm2_full_5s_summary.csv).
 - 연구 보고: 매회 최신 최고와 신규 후보의 동일 코퍼스/예산 비교, 평균/최악 오차, exact, 시간, RSS, 분기율, W/T/L, 목표 격차를 기록. 실행 Job은 한국 시간 종료 예상 시각을 구분해 보고하고, 미측정 후보는 추정 성능을 사실로 제시하지 않는다. 미세 최적화보다 큰 개선 가능성이 있는 탐색 구조/휴리스틱을 우선한다.
 
@@ -180,3 +180,5 @@
 - 2026-12-14: Ancestor Reclaim450회 완료, 세 모델 전체150/150 해 길이 동률, Reclaim256 peak RSS 약790→616MiB, Reclaim512 폭 도달108/150. Reverse Portfolio450회 완료, Rev8/25 W/T/L15/133/2,19/121/10 vs Seed5, Korf extra0.92→0.76/0.76, Own102.50→102.28/102.36. Rev8 신규30s 후보. Sparse reverse Pathmax450회 완료, RevCorner/RevNear W/T/L3/140/7,4/141/5 vs Wide256, 처리량 감소로 미채택. [Reverse Bridge450회](https://github.com/Neogr1/24-Puzzle/actions/runs/49288445794), [Rev8 full992회](https://github.com/Neogr1/24-Puzzle/actions/runs/49288509047) 등록. 기존 최고 full496 exact442/496 및 제품 유지.
 
 - 2026-12-14: Reverse Bridge450회 완료, RevForce/RevBridge W/T/L1/148/1,3/143/4 vs Rev8, 전체 성능 우위 미확인, 보류. [Rev8 hyperparameter screening/confirmation](https://github.com/Neogr1/24-Puzzle/actions/runs/49295857617) 등록: 6개 변수,17개 single-factor 설정×100 개발 입력=1700, 동결 후보 최대4개×별도100개=최대400, 총 최대2100회. 22:20 KST Rev8 full19/20 완료, tuning17 실행/3 대기. 제품 유지.
+
+- 2026-12-15: Rev8 full992회 완료, Warm2/Rev8 exact437/454, extra0.246/0.177, W/T/L21/471/4; 전체 최고91.53% 갱신. Hyperparameter2100회 완료: window4 단독 개발 Δ-0.06/확인 Δ-0.02, W/T/L1/99/0; seed3 확인 동률, 조합은 Δ+0.06. [Reverse Checkpoint/Route Union750회](https://github.com/Neogr1/24-Puzzle/actions/runs/49319135785) 등록. 00:15 KST 17 실행/3 대기. 제품 유지.

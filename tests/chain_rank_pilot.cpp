@@ -83,9 +83,11 @@ void audit(){
 void run(const Case& c,const Heuristic& h,const std::string& mode){
     auto start=Clock::now(),deadline=start+std::chrono::seconds(5);
     int repair_ms=(mode=="wide100"||mode=="guard100")?100:mode=="wide500"?500:0;
-    int guard_ms=(mode=="guard0"||mode=="guard100")?20:0;
+    int seed_budget=mode=="seed1g"?1:mode=="seed2g"?2:0;
+    int guard_ms=seed_budget?100:(mode=="guard0"||mode=="guard100")?20:0;
     deadline-=std::chrono::milliseconds(guard_ms);
     auto total_end=deadline;deadline-=std::chrono::milliseconds(repair_ms);
+    if(seed_budget)deadline=std::min(total_end,start+std::chrono::seconds(seed_budget));
     Result r;r.lower=h(c.b);BeamStats st;
     if(mode=="hybrid"){
         Options o;o.seconds=1.;o.nodes=32000000;o.adaptive=o.compact=o.portfolio=o.packed_records=o.fast_state=o.bucket_lower=o.grouped_open=o.reserve_records=o.packed_reclaim_single_pass=true;
@@ -108,6 +110,18 @@ void run(const Case& c,const Heuristic& h,const std::string& mode){
         if(use_diverse||mode=="diverse3"||mode=="diverse12")++diverse_passes;else ++core_passes;
         (use_diverse?diverse:beam).pass(width,0x24c0ffeeULL+uint64_t(i)*0x9e3779b97f4a7c15ULL,deadline,r.path,r.found,r.lower);
     }
+    int beam_seed=r.found?int(r.path.size()):-1;
+    double beam_seconds=std::chrono::duration<double>(Clock::now()-start).count();
+    uint64_t warm_exp=0;
+    if(seed_budget&&(!r.found||int(r.path.size())>r.lower)&&total_end-Clock::now()>std::chrono::milliseconds(100)){
+        Options o;o.seconds=std::chrono::duration<double>(total_end-Clock::now()).count();o.nodes=32000000;
+        o.adaptive=o.compact=o.portfolio=o.packed_records=o.fast_state=o.bucket_lower=o.grouped_open=o.reserve_records=o.packed_reclaim_single_pass=true;
+        o.packed_index=2;o.packed_reclaim_percent=20;o.post_weight=1.4;o.post_weight_until=std::min(2.,o.seconds*.4);o.branch_stats=true;
+        if(r.found)o.initial_path=r.path;
+        auto next=solve(c.b,h,o);
+        if(r.found&&(!next.found||next.path.size()>r.path.size()))throw std::logic_error("lost seed");
+        warm_exp=next.expanded;r=std::move(next);
+    }
     int repair_initial=r.found?int(r.path.size()):-1;
     p24::srs::TargetStats repair;double repair_seconds=0;
     if(repair_ms&&r.found&&repair_initial>r.lower&&Clock::now()<total_end){
@@ -120,22 +134,22 @@ void run(const Case& c,const Heuristic& h,const std::string& mode){
         if(!replay(c.b,path)||int(path.size())<r.lower||path.size()>r.path.size())throw std::logic_error("repair witness");
         r.path=std::move(path);repair_seconds=std::chrono::duration<double>(Clock::now()-stamp).count();
     }
-    r.seconds=std::chrono::duration<double>(Clock::now()-start).count();r.optimal=r.found&&int(r.path.size())==r.lower;r.expanded=seed_exp+st.expanded;
+    r.seconds=std::chrono::duration<double>(Clock::now()-start).count();r.optimal=r.found&&int(r.path.size())==r.lower;r.expanded=seed_exp+st.expanded+warm_exp;
     if(core_passes+diverse_passes!=st.passes)throw std::logic_error("pass accounting");
     if(st.rank_higher_kept!=st.diversity_reserved||st.diversity_layers>st.rank_truncations)throw std::logic_error("diversity accounting");
     if(st.legal!=st.inverse+st.duplicate+st.bound+st.enqueued)throw std::logic_error("branch accounting");
     if(r.found&&(!replay(c.b,r.path)||int(r.path.size())<r.lower||(c.known>=0&&int(r.path.size())<c.known)))throw std::logic_error("invalid result");
     std::cout<<c.id<<','<<r.found<<','<<r.optimal<<','<<r.lower<<','<<(r.found?int(r.path.size()):-1)<<','<<r.expanded<<','<<std::fixed<<std::setprecision(6)<<r.seconds<<','<<std::max(r.peak_nodes,st.peak_records)<<','<<r.path<<',';
     for(int i=0;i<N;++i)std::cout<<(i?" ":"")<<int(c.b[i]);
-    std::cout<<','<<c.known<<','<<seed_length<<','<<seed_seconds<<','<<seed_exp<<','<<st.expanded<<','<<st.legal<<','<<st.inverse<<','<<st.duplicate<<','<<st.bound<<','<<st.enqueued<<','<<st.dropped<<','<<st.passes<<','<<st.layers<<','<<st.improvements<<','<<st.peak_records<<','<<st.rank_evaluations<<','<<st.rank_truncations<<','<<st.rank_higher_kept<<','<<st.diversity_reserved<<','<<st.diversity_layers<<','<<core_passes<<','<<diverse_passes<<','<<repair_initial<<','<<(r.found?repair_initial-int(r.path.size()):0)<<','<<repair_seconds<<','<<repair.nodes<<'\n';
+    std::cout<<','<<c.known<<','<<seed_length<<','<<seed_seconds<<','<<seed_exp<<','<<st.expanded<<','<<st.legal<<','<<st.inverse<<','<<st.duplicate<<','<<st.bound<<','<<st.enqueued<<','<<st.dropped<<','<<st.passes<<','<<st.layers<<','<<st.improvements<<','<<st.peak_records<<','<<st.rank_evaluations<<','<<st.rank_truncations<<','<<st.rank_higher_kept<<','<<st.diversity_reserved<<','<<st.diversity_layers<<','<<core_passes<<','<<diverse_passes<<','<<repair_initial<<','<<(r.found?repair_initial-int(r.path.size()):0)<<','<<repair_seconds<<','<<repair.nodes<<','<<beam_seed<<','<<beam_seconds<<','<<warm_exp<<'\n';
 }
 int main(int argc,char** argv){try{
     if(argc==2&&std::string(argv[1])=="audit"){audit();return 0;}
     if(argc!=6)throw std::invalid_argument("usage: layer_beam DB CORPUS beam|hybrid offset count");
     Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);h.fast_lines=true;h.lazy_partitions=true;
-    std::string mode=argv[3];if(mode!="beam"&&mode!="hybrid"&&mode!="ranktie"&&mode!="rankglobal"&&mode!="rankv2"&&mode!="chain3"&&mode!="chain4"&&mode!="cutoff4"&&mode!="diverse3"&&mode!="diverse12"&&mode!="mix3"&&mode!="mix3cycle"&&mode!="mix3cap8"&&mode!="mix3wide"&&mode!="mix3wideearly"&&mode!="wide100"&&mode!="wide500"&&mode!="guard0"&&mode!="guard100")throw std::invalid_argument("mode");
+    std::string mode=argv[3];if(mode!="beam"&&mode!="hybrid"&&mode!="ranktie"&&mode!="rankglobal"&&mode!="rankv2"&&mode!="chain3"&&mode!="chain4"&&mode!="cutoff4"&&mode!="diverse3"&&mode!="diverse12"&&mode!="mix3"&&mode!="mix3cycle"&&mode!="mix3cap8"&&mode!="mix3wide"&&mode!="mix3wideearly"&&mode!="wide100"&&mode!="wide500"&&mode!="guard0"&&mode!="guard100"&&mode!="seed1g"&&mode!="seed2g")throw std::invalid_argument("mode");
     auto cases=read(argv[2]);size_t start=std::stoul(argv[4]),n=std::stoul(argv[5]);if(start>cases.size()||n>cases.size()-start)throw std::invalid_argument("range");
-    std::cout<<"case,found,optimal,lower,length,expanded,seconds,peak_nodes,path,board,known_optimal,seed_length,seed_seconds,seed_expanded,beam_expanded,beam_legal,beam_inverse,beam_duplicate,beam_bound,beam_enqueued,beam_dropped,beam_passes,beam_layers,beam_improvements,beam_peak_records,rank_evaluations,rank_truncations,rank_higher_kept,diversity_reserved,diversity_layers,core_passes,diverse_passes,repair_initial,repair_gain,repair_seconds,repair_nodes\n";
+    std::cout<<"case,found,optimal,lower,length,expanded,seconds,peak_nodes,path,board,known_optimal,seed_length,seed_seconds,seed_expanded,beam_expanded,beam_legal,beam_inverse,beam_duplicate,beam_bound,beam_enqueued,beam_dropped,beam_passes,beam_layers,beam_improvements,beam_peak_records,rank_evaluations,rank_truncations,rank_higher_kept,diversity_reserved,diversity_layers,core_passes,diverse_passes,repair_initial,repair_gain,repair_seconds,repair_nodes,beam_seed,beam_seconds,warm_exp\n";
     for(size_t i=start;i<start+n;++i)run(cases[i],h,mode);
     return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

@@ -1,5 +1,6 @@
 #pragma once
 #include "incremental.hpp"
+#include "ranked_beam_node.hpp"
 #include "branch_stats.hpp"
 #include "search_record.hpp"
 #include "dense_index.hpp"
@@ -195,6 +196,51 @@ public:
             }
         }
         return added;
+    }
+    // Import a parent-ordered retained beam tree, re-evaluating h and
+    // verifying each imported edge. Keep ordinary root coverage.
+    // A record may be closed ONLY when every legal successor already has
+    // a witness with g <= parent.g+1; all other records remain OPEN.
+    template<class TimePoint>
+    std::pair<size_t,size_t> import_tree(const std::vector<RankedBeamNode>& tree,int upper,TimePoint deadline,bool cover){
+        if(!PackedRecords||!compact||!bucket_lower||!grouped_open||tracker||dual_lazy_window>=0||records.size()!=1)
+            throw std::logic_error("tree import requires fresh packed workspace");
+        if(tree.empty())return {};
+        if(tree.front().key!=pack(start)||tree.front().parent!=NONE||tree.front().z()!=unsigned(blank(start)))
+            throw std::logic_error("tree root");
+        std::vector<uint32_t> map(tree.size(),NONE);map[0]=0;
+        auto now=std::chrono::steady_clock::now();
+        auto insertion_end=cover?now+(deadline-now)*3/4:deadline;
+        size_t added=0,closed=0;
+        for(size_t i=1;i<tree.size();++i){
+            if((i&255)==0&&std::chrono::steady_clock::now()>=insertion_end)break;
+            if(records.size()+4>=cap)break;
+            const auto& n=tree[i];if(n.parent>=i||n.move()>=4)throw std::logic_error("tree parent");
+            uint32_t parent=map[n.parent];if(parent==NONE)continue;
+            const auto& r=records[parent];Board b=unpack(r.key());int z=blank(b),q=neighbor(z,n.move());
+            if(q<0||unsigned(q)!=n.z())throw std::logic_error("tree move");
+            std::swap(b[z],b[q]);
+            if(pack(b)!=n.key)throw std::logic_error("tree edge");
+            unsigned g=r.g()+1;auto old=lookup(n.key);
+            if(old!=NONE&&records[old].g()<=g){map[i]=old;continue;}
+            int hv=heuristic(b);
+            if(uint64_t(g)+hv>=uint64_t(upper))continue;
+            add(n.key,parent,g,hv,uint8_t(n.move()),uint8_t(q));
+            map[i]=uint32_t(records.size()-1);++added;
+        }
+        if(cover)for(uint32_t id=1;id<records.size();++id){
+            if((id&255)==0&&std::chrono::steady_clock::now()>=deadline)break;
+            const auto& r=records[id];
+            if(!r.open()||lookup(r.key())!=id||r.h()==0)continue;
+            Board b=unpack(r.key());int z=blank(b);bool covered=true;
+            for(int m=0;m<4;++m){
+                int q=neighbor(z,m);if(q<0)continue;
+                auto k=moved_key(r.key(),z,q,b[q]);auto child=lookup(k);
+                if(child==NONE||records[child].g()>r.g()+1){covered=false;break;}
+            }
+            if(covered){close(id);++closed;}
+        }
+        return {added,closed};
     }
     // Keep every improving live frontier node and its immutable parent chain.
     // Forget only closed/stale nodes not needed by those chains. Forgetting a

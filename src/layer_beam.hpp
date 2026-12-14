@@ -58,7 +58,7 @@ class LayerBeam {
 public:
     LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
-    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower,BeamTransfer* transfer=nullptr){
+    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower,BeamTransfer* transfer=nullptr,std::vector<RankedBeamNode>* tree=nullptr){
         if(!width||width>65536)throw std::invalid_argument("beam width");
         ++stats.passes;
         int upper=found?int(best.size()):std::numeric_limits<int>::max();
@@ -72,13 +72,20 @@ public:
         std::vector<uint32_t> slots(size,NONE);
         nodes.emplace_back(pack(start),NONE,unsigned(h(start)),unsigned(blank(start)),255);
         const Key target=pack(goal());
+        auto finish=[&](bool v){
+            if(tree&&nodes.size()>tree->size()){
+                if(nodes.size()>1500000)nodes.resize(1500000);
+                tree->swap(nodes);
+            }
+            return v;
+        };
         size_t begin=0,end=1;
         for(int depth=0;depth<180&&begin<end&&depth<upper;++depth){
-            if(Clock::now()>=deadline)return false;
+            if(Clock::now()>=deadline)return finish(false);
             ++stats.layers;candidates.clear();raw_scores.clear();std::fill(slots.begin(),slots.end(),NONE);
             bool improved=false;
             for(size_t i=begin;i<end;++i){
-                if((stats.expanded&127)==0&&Clock::now()>=deadline)return improved;
+                if((stats.expanded&127)==0&&Clock::now()>=deadline)return finish(improved);
                 auto r=nodes[i];if(depth+int(r.h())>=upper)continue;
                 Board b=unpack(r.key);inc.reset(b);++stats.expanded;
                 double tile_sum=rank_mode>=4?chain_sum(b,chain_mode):rank_mode==3?rank_v2_sum(b):0.;
@@ -102,7 +109,7 @@ public:
                     slots[slot]=uint32_t(candidates.size());candidates.emplace_back(k,uint32_t(i),unsigned(v),unsigned(q),unsigned(m),rank);
                 }
                 stats.peak_records=std::max(stats.peak_records,nodes.size()+candidates.size());
-                if(improved)return true; // finish accounting for the expanded parent
+                if(improved)return finish(true); // finish accounting for the expanded parent
             }
             stats.peak_records=std::max(stats.peak_records,nodes.size()+candidates.size());
             if(candidates.empty())break;
@@ -161,7 +168,7 @@ public:
             }
             begin=nodes.size();nodes.insert(nodes.end(),candidates.begin(),candidates.end());end=nodes.size();
         }
-        return false;
+        return finish(false);
     }
 };
 }

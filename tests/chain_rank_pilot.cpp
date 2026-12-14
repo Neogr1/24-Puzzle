@@ -85,7 +85,19 @@ void audit(){
             o.initial_prefixes={o.initial_path,p};
             auto seeded=solve(b,h,o);
             if(!seeded.found||!seeded.optimal||int(seeded.path.size())!=d||seeded.lower!=d||!replay(b,seeded.path))throw std::logic_error("seeded exact oracle");
-            o.initial_prefixes.clear();o.initial_path="X";bool rejected=false;
+            o.initial_prefixes.clear();
+            std::vector<RankedBeamNode> witness_tree;
+            BeamStats audit_stats;LayerBeam audit_beam(b,h,audit_stats);
+            std::string witness;bool witness_found=false;
+            audit_beam.pass(512,1,Clock::now()+std::chrono::seconds(1),witness,witness_found,h(b),nullptr,&witness_tree);
+            if(!witness_found||witness_tree.empty())throw std::logic_error("tree audit capture");
+            for(bool cover:{false,true}){
+                o.initial_tree=&witness_tree;o.tree_cover=cover;
+                auto imported=solve(b,h,o);
+                if(!imported.found||!imported.optimal||int(imported.path.size())!=d||imported.lower!=d||!replay(b,imported.path)||imported.imported_closed>imported.imported_nodes)
+                    throw std::logic_error("tree import exact oracle");
+            }
+            o.initial_tree=nullptr;o.initial_path="X";bool rejected=false;
             try{(void)solve(b,h,o);}catch(const std::invalid_argument&){rejected=true;}
             if(!rejected)throw std::logic_error("invalid initial witness accepted");
             ++seeded_checks;
@@ -100,8 +112,10 @@ void run(const Case& c,const Heuristic& h,const std::string& mode,int seconds=5)
     auto total_end=deadline;bool adaptive_seed=mode=="adaptfast"||mode=="adaptgap";
     unsigned transfer_quota=mode=="frontier8"?8:mode=="frontier32"?32:0;
     bool spine_seed=mode=="spineseed";
+    bool tree_seed=mode=="treeopen"||mode=="treecover";
+    std::vector<RankedBeamNode> tree;
     BeamTransfer transfer(transfer_quota);
-    int seed_budget=mode=="seed2"?2:(mode=="seed5"||adaptive_seed||transfer_quota||spine_seed)?5:0;
+    int seed_budget=mode=="seed2"?2:(mode=="seed5"||adaptive_seed||transfer_quota||spine_seed||tree_seed)?5:0;
     unsigned failed_passes=0,switch_reason=0;
     auto last_gain=start;
     if(seed_budget)deadline=std::min(total_end,start+std::chrono::seconds(seed_budget));
@@ -125,7 +139,7 @@ void run(const Case& c,const Heuristic& h,const std::string& mode,int seconds=5)
         if(mode=="mix3wideearly"&&i>=3)width=65536;
         bool use_diverse=mix && i%2==1;
         if(use_diverse||mode=="diverse3"||mode=="diverse12")++diverse_passes;else ++core_passes;
-        bool improved=(use_diverse?diverse:beam).pass(width,0x24c0ffeeULL+uint64_t(i)*0x9e3779b97f4a7c15ULL,deadline,r.path,r.found,r.lower,transfer_quota?&transfer:nullptr);
+        bool improved=(use_diverse?diverse:beam).pass(width,0x24c0ffeeULL+uint64_t(i)*0x9e3779b97f4a7c15ULL,deadline,r.path,r.found,r.lower,transfer_quota?&transfer:nullptr,tree_seed&&i>=2&&i<=4?&tree:nullptr);
         if(improved){last_gain=Clock::now();failed_passes=0;}else if(r.found)++failed_passes;
         if(adaptive_seed&&r.found){
             auto now=Clock::now();
@@ -139,7 +153,7 @@ void run(const Case& c,const Heuristic& h,const std::string& mode,int seconds=5)
     }
     if(adaptive_seed&&!switch_reason)switch_reason=r.found&&int(r.path.size())==r.lower?3:4;
     int beam_seed=r.found?int(r.path.size()):-1;double beam_seconds=std::chrono::duration<double>(Clock::now()-start).count();
-    uint64_t warm_exp=0,imported_nodes=0;size_t warm_peak=0,prefix_count=0;double import_seconds=0;
+    uint64_t warm_exp=0,imported_nodes=0,imported_closed=0;size_t warm_peak=0,prefix_count=0;double import_seconds=0;
     if(seed_budget&&(!r.found||int(r.path.size())>r.lower)&&total_end-Clock::now()>std::chrono::milliseconds(100)){
         Options o;o.seconds=std::chrono::duration<double>(total_end-Clock::now()).count();o.nodes=32000000;
         o.adaptive=o.compact=o.portfolio=o.packed_records=o.fast_state=o.bucket_lower=o.grouped_open=o.reserve_records=o.packed_reclaim_single_pass=true;
@@ -148,9 +162,10 @@ void run(const Case& c,const Heuristic& h,const std::string& mode,int seconds=5)
             if(spine_seed)o.initial_prefixes.push_back(r.path);
             if(transfer_quota)o.initial_prefixes=transfer.take(int(r.path.size()));
             prefix_count=o.initial_prefixes.size();
+            if(tree_seed&&!tree.empty()){o.initial_tree=&tree;o.tree_cover=mode=="treecover";}
         }
         auto next=solve(c.b,h,o);
-        imported_nodes=next.imported_nodes;import_seconds=next.import_seconds;
+        imported_nodes=next.imported_nodes;imported_closed=next.imported_closed;import_seconds=next.import_seconds;
         if(r.found&&(!next.found||next.path.size()>r.path.size()))throw std::logic_error("lost seed");
         warm_exp=next.expanded;warm_peak=next.peak_nodes;r=std::move(next);
     }
@@ -161,15 +176,15 @@ void run(const Case& c,const Heuristic& h,const std::string& mode,int seconds=5)
     if(r.found&&(!replay(c.b,r.path)||int(r.path.size())<r.lower||(c.known>=0&&int(r.path.size())<c.known)))throw std::logic_error("invalid result");
     std::cout<<c.id<<','<<r.found<<','<<r.optimal<<','<<r.lower<<','<<(r.found?int(r.path.size()):-1)<<','<<r.expanded<<','<<std::fixed<<std::setprecision(6)<<r.seconds<<','<<std::max({r.peak_nodes,st.peak_records,warm_peak})<<','<<r.path<<',';
     for(int i=0;i<N;++i)std::cout<<(i?" ":"")<<int(c.b[i]);
-    std::cout<<','<<c.known<<','<<seed_length<<','<<seed_seconds<<','<<seed_exp<<','<<st.expanded<<','<<st.legal<<','<<st.inverse<<','<<st.duplicate<<','<<st.bound<<','<<st.enqueued<<','<<st.dropped<<','<<st.passes<<','<<st.layers<<','<<st.improvements<<','<<st.peak_records<<','<<st.rank_evaluations<<','<<st.rank_truncations<<','<<st.rank_higher_kept<<','<<st.diversity_reserved<<','<<st.diversity_layers<<','<<core_passes<<','<<diverse_passes<<','<<beam_seed<<','<<beam_seconds<<','<<warm_exp<<','<<switch_reason<<','<<prefix_count<<','<<imported_nodes<<','<<import_seconds<<'\n';
+    std::cout<<','<<c.known<<','<<seed_length<<','<<seed_seconds<<','<<seed_exp<<','<<st.expanded<<','<<st.legal<<','<<st.inverse<<','<<st.duplicate<<','<<st.bound<<','<<st.enqueued<<','<<st.dropped<<','<<st.passes<<','<<st.layers<<','<<st.improvements<<','<<st.peak_records<<','<<st.rank_evaluations<<','<<st.rank_truncations<<','<<st.rank_higher_kept<<','<<st.diversity_reserved<<','<<st.diversity_layers<<','<<core_passes<<','<<diverse_passes<<','<<beam_seed<<','<<beam_seconds<<','<<warm_exp<<','<<switch_reason<<','<<prefix_count<<','<<imported_nodes<<','<<import_seconds<<','<<tree.size()<<','<<imported_closed<<'\n';
 }
 int main(int argc,char** argv){try{
     if(argc==2&&std::string(argv[1])=="audit"){audit();return 0;}
     if(argc!=6&&argc!=7)throw std::invalid_argument("usage: layer_beam DB CORPUS beam|hybrid offset count");
     Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);h.fast_lines=true;h.lazy_partitions=true;
-    std::string mode=argv[3];if(mode!="beam"&&mode!="hybrid"&&mode!="ranktie"&&mode!="rankglobal"&&mode!="rankv2"&&mode!="chain3"&&mode!="chain4"&&mode!="cutoff4"&&mode!="diverse3"&&mode!="diverse12"&&mode!="mix3"&&mode!="mix3cycle"&&mode!="mix3cap8"&&mode!="mix3wide"&&mode!="mix3wideearly"&&mode!="seed2"&&mode!="seed5"&&mode!="adaptfast"&&mode!="adaptgap"&&mode!="spineseed"&&mode!="frontier8"&&mode!="frontier32")throw std::invalid_argument("mode");
+    std::string mode=argv[3];if(mode!="beam"&&mode!="hybrid"&&mode!="ranktie"&&mode!="rankglobal"&&mode!="rankv2"&&mode!="chain3"&&mode!="chain4"&&mode!="cutoff4"&&mode!="diverse3"&&mode!="diverse12"&&mode!="mix3"&&mode!="mix3cycle"&&mode!="mix3cap8"&&mode!="mix3wide"&&mode!="mix3wideearly"&&mode!="seed2"&&mode!="seed5"&&mode!="adaptfast"&&mode!="adaptgap"&&mode!="spineseed"&&mode!="frontier8"&&mode!="frontier32"&&mode!="treeopen"&&mode!="treecover")throw std::invalid_argument("mode");
     auto cases=read(argv[2]);size_t start=std::stoul(argv[4]),n=std::stoul(argv[5]);if(start>cases.size()||n>cases.size()-start)throw std::invalid_argument("range");
-    std::cout<<"case,found,optimal,lower,length,expanded,seconds,peak_nodes,path,board,known_optimal,seed_length,seed_seconds,seed_expanded,beam_expanded,beam_legal,beam_inverse,beam_duplicate,beam_bound,beam_enqueued,beam_dropped,beam_passes,beam_layers,beam_improvements,beam_peak_records,rank_evaluations,rank_truncations,rank_higher_kept,diversity_reserved,diversity_layers,core_passes,diverse_passes,beam_seed,beam_seconds,warm_exp,switch_reason,prefix_count,imported_nodes,import_seconds\n";
+    std::cout<<"case,found,optimal,lower,length,expanded,seconds,peak_nodes,path,board,known_optimal,seed_length,seed_seconds,seed_expanded,beam_expanded,beam_legal,beam_inverse,beam_duplicate,beam_bound,beam_enqueued,beam_dropped,beam_passes,beam_layers,beam_improvements,beam_peak_records,rank_evaluations,rank_truncations,rank_higher_kept,diversity_reserved,diversity_layers,core_passes,diverse_passes,beam_seed,beam_seconds,warm_exp,switch_reason,prefix_count,imported_nodes,import_seconds,tree_nodes,imported_closed\n";
     int seconds=argc==7?std::stoi(argv[6]):5;if(seconds!=5&&seconds!=10&&seconds!=30)throw std::invalid_argument("seconds");
     for(size_t i=start;i<start+n;++i)run(cases[i],h,mode,seconds);
     return 0;

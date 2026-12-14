@@ -82,7 +82,9 @@ void audit(){
 }
 void run(const Case& c,const Heuristic& h,const std::string& mode){
     auto start=Clock::now(),deadline=start+std::chrono::seconds(5);
-    int repair_ms=mode=="wide100"?100:mode=="wide500"?500:0;
+    int repair_ms=(mode=="wide100"||mode=="guard100")?100:mode=="wide500"?500:0;
+    int guard_ms=(mode=="guard0"||mode=="guard100")?20:0;
+    deadline-=std::chrono::milliseconds(guard_ms);
     auto total_end=deadline;deadline-=std::chrono::milliseconds(repair_ms);
     Result r;r.lower=h(c.b);BeamStats st;
     if(mode=="hybrid"){
@@ -91,7 +93,7 @@ void run(const Case& c,const Heuristic& h,const std::string& mode){
         r=solve(c.b,h,o);
     }
     const int seed_length=r.found?int(r.path.size()):-1;const double seed_seconds=r.seconds;const uint64_t seed_exp=r.expanded;
-    bool mix=mode=="mix3"||mode=="mix3cycle"||mode=="mix3cap8"||mode=="mix3wide"||mode=="mix3wideearly"||repair_ms;
+    bool mix=mode=="mix3"||mode=="mix3cycle"||mode=="mix3cap8"||mode=="mix3wide"||mode=="mix3wideearly"||repair_ms||guard_ms;
     LayerBeam beam(c.b,h,st,mode=="ranktie"?1:mode=="rankglobal"?2:mode=="rankv2"?3:mode=="chain3"?4:mode=="chain4"?5:mode=="cutoff4"?6:mode=="diverse3"?7:mode=="diverse12"?8:mix?6:0);
     LayerBeam diverse(c.b,h,st,7);
     unsigned diverse_passes=0,core_passes=0;
@@ -100,7 +102,7 @@ void run(const Case& c,const Heuristic& h,const std::string& mode){
         size_t width=widths[std::min<size_t>(i,widths.size()-1)];
         if(mode=="mix3cap8")width=std::min<size_t>(width,8192);
         if(mode=="mix3cycle"&&i>=3){static constexpr std::array<size_t,4> cycle{2048,8192,2048,32768};width=cycle[(i-3)%4];}
-        if((mode=="mix3wide"||repair_ms)&&i>=4)width=65536;
+        if((mode=="mix3wide"||repair_ms||guard_ms)&&i>=4)width=65536;
         if(mode=="mix3wideearly"&&i>=3)width=65536;
         bool use_diverse=mix && i%2==1;
         if(use_diverse||mode=="diverse3"||mode=="diverse12")++diverse_passes;else ++core_passes;
@@ -131,7 +133,7 @@ int main(int argc,char** argv){try{
     if(argc==2&&std::string(argv[1])=="audit"){audit();return 0;}
     if(argc!=6)throw std::invalid_argument("usage: layer_beam DB CORPUS beam|hybrid offset count");
     Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);h.fast_lines=true;h.lazy_partitions=true;
-    std::string mode=argv[3];if(mode!="beam"&&mode!="hybrid"&&mode!="ranktie"&&mode!="rankglobal"&&mode!="rankv2"&&mode!="chain3"&&mode!="chain4"&&mode!="cutoff4"&&mode!="diverse3"&&mode!="diverse12"&&mode!="mix3"&&mode!="mix3cycle"&&mode!="mix3cap8"&&mode!="mix3wide"&&mode!="mix3wideearly"&&mode!="wide100"&&mode!="wide500")throw std::invalid_argument("mode");
+    std::string mode=argv[3];if(mode!="beam"&&mode!="hybrid"&&mode!="ranktie"&&mode!="rankglobal"&&mode!="rankv2"&&mode!="chain3"&&mode!="chain4"&&mode!="cutoff4"&&mode!="diverse3"&&mode!="diverse12"&&mode!="mix3"&&mode!="mix3cycle"&&mode!="mix3cap8"&&mode!="mix3wide"&&mode!="mix3wideearly"&&mode!="wide100"&&mode!="wide500"&&mode!="guard0"&&mode!="guard100")throw std::invalid_argument("mode");
     auto cases=read(argv[2]);size_t start=std::stoul(argv[4]),n=std::stoul(argv[5]);if(start>cases.size()||n>cases.size()-start)throw std::invalid_argument("range");
     std::cout<<"case,found,optimal,lower,length,expanded,seconds,peak_nodes,path,board,known_optimal,seed_length,seed_seconds,seed_expanded,beam_expanded,beam_legal,beam_inverse,beam_duplicate,beam_bound,beam_enqueued,beam_dropped,beam_passes,beam_layers,beam_improvements,beam_peak_records,rank_evaluations,rank_truncations,rank_higher_kept,diversity_reserved,diversity_layers,core_passes,diverse_passes,repair_initial,repair_gain,repair_seconds,repair_nodes\n";
     for(size_t i=start;i<start+n;++i)run(cases[i],h,mode);

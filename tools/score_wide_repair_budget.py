@@ -2,7 +2,7 @@ import csv,json,sys
 from pathlib import Path
 from score_quality import read_corpus,load_rows
 root=Path(sys.argv[1]);cases,_=read_corpus(sys.argv[2])
-modes=('mix3wide','wide100','wide500')
+modes=('mix3wide','wide100','guard0','guard100')
 rows={m:load_rows(root,m,cases) for m in modes}
 def q(r):return r['length'] if r['found'] else float('inf')
 out={}
@@ -12,6 +12,6 @@ for m in modes:
     for r in raw:
         gain=int(r['repair_gain']);assert gain>=0 and gain%2==0
         if int(r['found']):assert int(r['repair_initial'])-int(r['length'])==gain
-        if m=='mix3wide':assert gain==0 and float(r['repair_seconds'])==0
+        if m in ('mix3wide','guard0'):assert gain==0 and float(r['repair_seconds'])==0
     out[m]={'wtl':[sum(q(rows[m][i])<q(rows['mix3wide'][i]) for i in cases),sum(q(rows[m][i])==q(rows['mix3wide'][i]) for i in cases),sum(q(rows[m][i])>q(rows['mix3wide'][i]) for i in cases)],'direct_improved':sum(int(r['repair_gain'])>0 for r in raw),'direct_gain':sum(int(r['repair_gain']) for r in raw),'mean_repair_seconds':sum(float(r['repair_seconds']) for r in raw)/len(raw),'max_repair_seconds':max(float(r['repair_seconds']) for r in raw),'repair_nodes':sum(int(r['repair_nodes']) for r in raw),'over_5s':sum(float(r['seconds'])>5 for r in raw)}
 print(json.dumps(out,indent=2))

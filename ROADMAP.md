@@ -170,3 +170,5 @@
 - 2026-12-14: [Beam Frontier Transfer 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49247582645) 등록. Wide→Warm2 전환 시 단일 incumbent 외에 깊이별 유망 prefix를 일반 OPEN에 삽입하고 root OPEN 유지. Seed5/SpineSeed/Frontier8/Frontier32, 30s. 기존 대규모 Phase A 및 Width Escalation은 runner 대기로 지연; 17:48 KST jobs 기준 Escalation 5/20 완료,14 실행,1 대기; Seed5 full 3 실행/17 대기; Transfer1 실행/19 대기. 제품 유지.
 
 - 2026-12-14: Escalating Width750회 완료, Wide256 Korf extra0.84/Own102.38, Wide65k 1.32/102.74, Warm2 0.88/102.54; Wide256 유력 30s 후보. Seed5 전체992회 완료 Warm2/Seed5 exact442/441, extra0.226/0.230, W/T/L2/491/3. Frontier Transfer600회 완료 SpineSeed/Frontier8/32 W/T/L2/148/0,1/146/3,3/144/3. [Tree Transplant600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49268277554), [Wide256 full992회](https://github.com/Neogr1/24-Puzzle/actions/runs/49268352541) 등록. 제품 유지.
+
+- 2026-12-14: [Beam Ancestor Reclaim450회](https://github.com/Neogr1/24-Puzzle/actions/runs/49272051894) 등록. 살아 있는 다음 layer의 ancestor closure만 보존하며 parent ID 재매핑; Wide256/Reclaim256/Reclaim512 동일30s 비교. 20:07 KST Tree Transplant19/20 shards 완료, Wide256 full19 실행/1 대기, 신규 실험 대기. 제품 유지.

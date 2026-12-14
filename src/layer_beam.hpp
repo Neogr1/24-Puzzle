@@ -31,13 +31,16 @@ public:
     LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
     bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower){
-        if(!width||width>65536)throw std::invalid_argument("beam width");
+        if(!width||width>262144)throw std::invalid_argument("beam width");
         ++stats.passes;
         int upper=found?int(best.size()):std::numeric_limits<int>::max();
         if(upper==lower)return false;
         if(start==goal()){best.clear();found=true;return true;}
         std::vector<Node> nodes,candidates;
-        nodes.reserve(width*32+1);candidates.reserve(width*4);
+        // Large passes have a fixed retained-record cap, so vector growth
+        // cannot double an already large path arena.
+        const size_t record_cap=width>65536?24000000:SIZE_MAX;
+        nodes.reserve(width>65536?std::min(record_cap,width*180+1):width*32+1);candidates.reserve(width*4);
         const bool deferred=rank_mode>=6;const unsigned chain_mode=deferred?5:rank_mode;
         std::vector<double> raw_scores;if(deferred)raw_scores.reserve(width*4);
         size_t size=1;while(size<width*8)size*=2;
@@ -120,6 +123,7 @@ public:
                 if(rank_mode)for(size_t j=0;j<width;++j)stats.rank_higher_kept+=candidates[j].h()>cutoff;
                 stats.dropped+=candidates.size()-width;candidates.resize(width);
             }
+            if(candidates.size()>record_cap-nodes.size())return false;
             begin=nodes.size();nodes.insert(nodes.end(),candidates.begin(),candidates.end());end=nodes.size();
         }
         return false;

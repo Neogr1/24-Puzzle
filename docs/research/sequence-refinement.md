@@ -133,3 +133,6 @@ Run49185230734 completed09:53:54 KST, artifact16706629270. All600 solved, audits
 
 ## Axis diversity results
 Run49234765415 completed16:35:03 KST artifact16727640886. All600 solved, 266 BFS witnesses,32929 axis delta checks and CI replay passed. Mix3/Adapt0/Adapt6/Adapt7 Korf exact21/19/19/17, extra1.52/1.72/1.68/1.76, worst4/6/4/4; Own103.10/103.14/103.18/103.24. Adapt6/7 W/T/L1/147/2,1/143/6 vs Adapt0; reserved17,848,762 /67,296,645 candidates. No adoption, neither outperformed Mix3. Directional allocation experiments (hard, soft, diversity) insufficient so far; independent sequence search remains exploratory. Independent artifact replay not performed.
+
+## Corner-normalized reverse suffix search
+See [reverse-corner research](vector-persistent-beam.md#reverse-corner-pdb-and-opposite-direction-portfolio). Rather than strict/equal short-word rewriting, use a full reverse packed search over the conditional suffix beginning at an early corner-blank checkpoint. Uses relabeling to reuse ordinary 6666 PDB and incumbent, preserves original prefix. Rev8/Rev25 versus Seed5, run49274589300 pending. No assumption conditional suffix is globally optimal, no production change.

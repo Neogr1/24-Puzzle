@@ -172,3 +172,5 @@
 - 2026-12-14: Escalating Width750회 완료, Wide256 Korf extra0.84/Own102.38, Wide65k 1.32/102.74, Warm2 0.88/102.54; Wide256 유력 30s 후보. Seed5 전체992회 완료 Warm2/Seed5 exact442/441, extra0.226/0.230, W/T/L2/491/3. Frontier Transfer600회 완료 SpineSeed/Frontier8/32 W/T/L2/148/0,1/146/3,3/144/3. [Tree Transplant600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49268277554), [Wide256 full992회](https://github.com/Neogr1/24-Puzzle/actions/runs/49268352541) 등록. 제품 유지.
 
 - 2026-12-14: [Beam Ancestor Reclaim450회](https://github.com/Neogr1/24-Puzzle/actions/runs/49272051894) 등록. 살아 있는 다음 layer의 ancestor closure만 보존하며 parent ID 재매핑; Wide256/Reclaim256/Reclaim512 동일30s 비교. 20:07 KST Tree Transplant19/20 shards 완료, Wide256 full19 실행/1 대기, 신규 실험 대기. 제품 유지.
+
+- 2026-12-14: [Reverse-Corner PDB/Portfolio450회](https://github.com/Neogr1/24-Puzzle/actions/runs/49274589300) 등록. 모서리 blank 기준 역방향 회전+타일 재번호화, 임의 상태의 모서리 이동 비용 차감 하한 및 incumbent의 초기 corner 이후 접미 역방향 탐색 비교. Seed5/Rev8/Rev25 30s. 20:21 KST Tree Transplant20/20 shard 완료(summary 대기), Wide256 full1 완료/19 실행, Ancestor Reclaim1 실행/19 대기. 제품 유지.

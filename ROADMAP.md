@@ -182,3 +182,5 @@
 - 2026-12-14: Reverse Bridge450회 완료, RevForce/RevBridge W/T/L1/148/1,3/143/4 vs Rev8, 전체 성능 우위 미확인, 보류. [Rev8 hyperparameter screening/confirmation](https://github.com/Neogr1/24-Puzzle/actions/runs/49295857617) 등록: 6개 변수,17개 single-factor 설정×100 개발 입력=1700, 동결 후보 최대4개×별도100개=최대400, 총 최대2100회. 22:20 KST Rev8 full19/20 완료, tuning17 실행/3 대기. 제품 유지.
 
 - 2026-12-15: Rev8 full992회 완료, Warm2/Rev8 exact437/454, extra0.246/0.177, W/T/L21/471/4; 전체 최고91.53% 갱신. Hyperparameter2100회 완료: window4 단독 개발 Δ-0.06/확인 Δ-0.02, W/T/L1/99/0; seed3 확인 동률, 조합은 Δ+0.06. [Reverse Checkpoint/Route Union750회](https://github.com/Neogr1/24-Puzzle/actions/runs/49319135785) 등록. 00:15 KST 17 실행/3 대기. 제품 유지.
+
+- 2026-12-15: Checkpoint/Route Union750회 완료. RevWindow4/RevSelect/RevSplice/RevBoth W/T/L2/146/2,3/144/3,3/144/3,3/144/3 vs Rev8. Route Union 직접 gain0/300, 미채택. [Reverse Beam Meeting600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49338831284), [Rev8 Uniform Confirmation600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49339023796) 등록. 01:46 KST 신규 Meeting18 실행/2 대기, uniform20 대기. 30초 전체 최고 Rev8 454/496(91.53%), 제품 유지.

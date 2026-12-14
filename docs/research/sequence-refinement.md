@@ -145,3 +145,6 @@ Run49288445794 completed22:08:52 KST, artifact16751734922. All450 solved,1494 re
 
 ## Witness route union
 See [checkpoint selection and route-union pilot](vector-persistent-beam.md#checkpoint-selection-and-route-union-pilot). Merge multiple complete valid move sequences into a graph of exact board states, add reversible legal edges, BFS for shortest concatenated witness. Unlike a single seam splice, permits repeated switching or loop removal, exact only within union graph. New run49319135785, direct gains before/after forward phase measured separately. Build/results pending.
+
+## Partial reverse path meetings
+Route Union run49319135785 had no direct shortening in300 applied cases. Follow-up [Reverse Beam Meeting](vector-persistent-beam.md#checkpoint-and-route-union-results-reverse-beam-meeting) matches generated reverse states to any exact board along the original witness, so partial reverse exploration can yield a shorter complete path even without reaching the fixed checkpoint. Full replay, conditional certificate distinction and direct gain metrics retained. Run49338831284 pending.

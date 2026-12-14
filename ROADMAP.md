@@ -161,3 +161,5 @@
 - 2026-12-14: Seeded Warm2 600회 완료, Seed2/5 W/T/L4/146/0,7/143/0 vs Warm2; 30s 유력 후보. SRS Soft Axis600회 완료, 0.25 penalty 모두 동률 vs Adapt0, 1.0 W/T/L2/145/3, 미채택. [Wide deadline+holdout 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49185230734), [Seeded Warm2 holdout 800회](https://github.com/Neogr1/24-Puzzle/actions/runs/49185276157) 등록. 제품 유지.
 
 - 2026-12-14: Deadline holdout600회 완료, Guard100 0/150 >5s, W/T/L1/149/0 vs Wide. Seeded holdout800회 완료, Seed2/5 4/196/0,9/191/0 vs Warm2. Guard100 및 Seed5 유력 후보, 정식 모델 유지. [Adaptive Hybrid 750회](https://github.com/Neogr1/24-Puzzle/actions/runs/49208571102), [5초 Seeded 1984회](https://github.com/Neogr1/24-Puzzle/actions/runs/49208710223) 등록.
+
+- 2026-12-14: 5초 Hybrid1984회 완료, Guard100 public496 exact365, extra0.589, worst4, >5s0, W/T/L48/425/23 vs Warm2; 5s 후보 유지. Adaptive Hybrid750회 완료, AdaptGap4/145/1, Seed5 4/144/2 vs Warm2, 87 seeded oracle 통과. [Cycle Filter450회](https://github.com/Neogr1/24-Puzzle/actions/runs/49234536834), [SRS Axis Diversity600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49234765415) 등록. 제품 유지.

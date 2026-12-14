@@ -1,5 +1,6 @@
 #pragma once
 #include "puzzle.hpp"
+#include <unordered_map>
 namespace p24::reverse_corner {
 inline bool corner(int p){return (p/5==0||p/5==4)&&(p%5==0||p%5==4);}
 inline int rotate(int p,unsigned k){while(k--)p=(p%5)*5+4-p/5;return p;}
@@ -48,6 +49,62 @@ template<class H> int lower(const Board& b,const H& h){
     return best;
 }
 struct Checkpoint{Board board;size_t cut;bool found;};
+// Union graph of legal witness walks. The shortest path may switch
+// between witnesses more than once, or traverse an edge in reverse.
+inline std::string route_union(const Board& start,const std::vector<std::string>& words){
+    struct Node {std::array<size_t,4> next;Node(){next.fill(SIZE_MAX);}};
+    std::unordered_map<Key,size_t,Hash> ids;
+    std::vector<Node> nodes;
+    auto id=[&](const Board& b){
+        auto [it,inserted]=ids.emplace(pack(b),nodes.size());
+        if(inserted)nodes.emplace_back();
+        return it->second;
+    };
+    const auto root=id(start);
+    for(const auto& word:words){
+        auto b=start;auto u=root;
+        for(char ch:word){
+            int m=move_id(ch);step(b,m);auto v=id(b);
+            nodes[u].next[m]=v;nodes[v].next[m^1]=u;u=v;
+        }
+        if(b!=goal())throw std::logic_error("route union witness");
+    }
+    const auto target=ids.at(pack(goal()));
+    std::vector<size_t> parent(nodes.size(),SIZE_MAX),queue{root};
+    std::vector<uint8_t> move(nodes.size());
+    parent[root]=root;
+    for(size_t i=0;i<queue.size()&&parent[target]==SIZE_MAX;++i){
+        auto u=queue[i];
+        for(int m=0;m<4;++m){
+            auto v=nodes[u].next[m];
+            if(v==SIZE_MAX||parent[v]!=SIZE_MAX)continue;
+            parent[v]=u;move[v]=uint8_t(m);queue.push_back(v);
+        }
+    }
+    if(parent[target]==SIZE_MAX)throw std::logic_error("route union disconnected");
+    std::string out;
+    for(auto u=target;u!=root;u=parent[u])out+=LABEL[move[u]];
+    std::reverse(out.begin(),out.end());
+    if(!replay(start,out))throw std::logic_error("route union replay");
+    return out;
+}
+template<class H> Checkpoint select(const Board& start,const std::string& path,size_t cap,const H& h,unsigned& tested,int& chosen_slack){
+    auto b=start;Checkpoint best{start,0,false};chosen_slack=-1;
+    for(size_t i=0;i<=path.size()&&i<=cap;++i){
+        if(corner(blank(b))){
+            ++tested;
+            int slack=int(path.size()-i)-h(normalize(b).board);
+            if(slack<0)throw std::logic_error("reverse checkpoint bound");
+            // No shortening possible when suffix lower equals its witness.
+            // Prefer tighter positive gap; ties prefer the earlier cut.
+            if(slack>0&&(!best.found||slack<chosen_slack)){
+                best={b,i,true};chosen_slack=slack;
+            }
+        }
+        if(i<path.size()&&i<cap)step(b,move_id(path[i]));
+    }
+    return best;
+}
 inline Checkpoint first(const Board& start,const std::string& path,size_t cap=12){
     auto b=start;
     for(size_t i=0;i<=path.size()&&i<=cap;++i){

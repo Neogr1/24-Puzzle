@@ -6,12 +6,38 @@
 #include <chrono>
 #include <limits>
 #include <numeric>
+#include <unordered_map>
 #include <stdexcept>
 namespace p24 {
 struct BeamStats {
     uint64_t expanded=0,legal=0,inverse=0,duplicate=0,bound=0,enqueued=0,dropped=0,passes=0,layers=0,improvements=0;
     size_t peak_records=0;
     uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0;
+};
+// Known forward witness states represented in the search coordinate system.
+// Lookup is exact; the small filter merely rejects absent keys.
+struct BeamMeet {
+    std::unordered_map<Key,size_t,Hash> prefix;
+    std::array<uint64_t,1024> filter{};
+    size_t upper=0,best_cut=0;
+    uint64_t probes=0,hits=0,improvements=0;
+    std::string reverse_word;
+    explicit BeamMeet(size_t limit):upper(limit){}
+    void add(Key k,size_t cut){
+        auto [it,new_key]=prefix.emplace(k,cut);
+        if(!new_key)it->second=std::min(it->second,cut);
+        auto h=Hash{}(k)&65535u;filter[h/64]|=uint64_t(1)<<(h%64);
+    }
+    template<class Make> void offer(Key k,size_t depth,Make make){
+        if(depth>=upper)return;
+        ++probes;
+        auto h=Hash{}(k)&65535u;if(!(filter[h/64]&(uint64_t(1)<<(h%64))))return;
+        auto it=prefix.find(k);if(it==prefix.end())return;
+        ++hits;
+        if(depth+it->second>=upper)return;
+        auto p=make();if(p.size()!=depth)throw std::logic_error("meeting depth");
+        upper=depth+it->second;best_cut=it->second;reverse_word=std::move(p);++improvements;
+    }
 };
 class LayerBeam {
     using Node=RankedBeamNode;
@@ -30,7 +56,7 @@ class LayerBeam {
 public:
     LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
-    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower){
+    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower,BeamMeet* meeting=nullptr){
         if(!width||width>65536)throw std::invalid_argument("beam width");
         ++stats.passes;
         int upper=found?int(best.size()):std::numeric_limits<int>::max();
@@ -59,6 +85,12 @@ public:
                     int q=neighbor(int(r.z()),m);if(q<0)continue;++stats.legal;
                     if(r.move()!=255&&unsigned(m)==(r.move()^1)){++stats.inverse;continue;}
                     int tile=b[q];Key k=moved_key(r.key,int(r.z()),q,tile);
+                    // Check before conditional target pruning: even a node
+                    // unable to shorten the fixed suffix can shorten the
+                    // original full solution by meeting at another cut.
+                    if(meeting)meeting->offer(k,size_t(depth+1),[&]{
+                        auto p=path(nodes,uint32_t(i));p+=LABEL[m];return p;
+                    });
                     size_t slot=Hash{}(k)&(size-1);
                     while(slots[slot]!=NONE&&candidates[slots[slot]].key!=k)slot=(slot+1)&(size-1);
                     if(slots[slot]!=NONE){++stats.duplicate;continue;}

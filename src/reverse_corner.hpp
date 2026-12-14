@@ -11,6 +11,12 @@ inline int move_rotate(int m,unsigned k){
 inline int move_id(char ch){int m=int(std::find(LABEL,LABEL+4,ch)-LABEL);if(m>=4)throw std::invalid_argument("move");return m;}
 inline void step(Board& b,int m){int z=blank(b),q=neighbor(z,m);if(q<0)throw std::logic_error("illegal corner step");std::swap(b[z],b[q]);}
 struct Problem{Board board;unsigned rotation;};
+inline Board transform(const Board& board,const Board& target,unsigned k){
+    Board label{},out{};
+    for(int p=0;p<N;++p)label[target[p]]=uint8_t(rotate(p,k));
+    for(int p=0;p<N;++p)out[rotate(p,k)]=label[board[p]];
+    return out;
+}
 inline Problem normalize(const Board& target){
     if(!valid(target)||!corner(blank(target)))throw std::invalid_argument("reverse corner target");
     unsigned k=0;while(rotate(blank(target),k)!=BLANK){if(++k==4)throw std::logic_error("corner rotation");}

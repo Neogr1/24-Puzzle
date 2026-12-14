@@ -11,6 +11,7 @@ namespace p24 {
 struct BeamStats {
     uint64_t expanded=0,legal=0,inverse=0,duplicate=0,bound=0,enqueued=0,dropped=0,passes=0,layers=0,improvements=0;
     size_t peak_records=0;
+    uint64_t repeat_queries=0,repeat_pruned=0,repeat_writes=0,repeat_collisions=0;
     uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0;
 };
 class LayerBeam {
@@ -30,12 +31,20 @@ class LayerBeam {
 public:
     LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
-    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower){
+    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower,unsigned repeat_bits=0){
+        if(repeat_bits&&repeat_bits!=18&&repeat_bits!=20)throw std::invalid_argument("repeat bits");
         if(!width||width>65536)throw std::invalid_argument("beam width");
         ++stats.passes;
         int upper=found?int(best.size()):std::numeric_limits<int>::max();
         if(upper==lower)return false;
         if(start==goal()){best.clear();found=true;return true;}
+        // Exact key verification; direct-mapped replacements lose only
+        // opportunities to detect repeats. Only expanded boards are stored.
+        // Earlier expansion may have dropped successors, so this is a
+        // heuristic beam restriction, never a certificate of exhaustion.
+        struct Repeat {Key key{};uint16_t depth_plus_one=0;};
+        std::vector<Repeat> visited(repeat_bits?size_t(1)<<repeat_bits:0);
+        auto index=[&](Key k){return Hash{}(k)&(visited.size()-1);};
         std::vector<Node> nodes,candidates;
         nodes.reserve(width*32+1);candidates.reserve(width*4);
         const bool deferred=rank_mode>=6;const unsigned chain_mode=deferred?5:rank_mode;
@@ -52,6 +61,13 @@ public:
             for(size_t i=begin;i<end;++i){
                 if((stats.expanded&127)==0&&Clock::now()>=deadline)return improved;
                 auto r=nodes[i];if(depth+int(r.h())>=upper)continue;
+                if(repeat_bits){
+                    auto& e=visited[index(r.key)];
+                    if(e.depth_plus_one&&e.key!=r.key)++stats.repeat_collisions;
+                    if(!e.depth_plus_one||e.key!=r.key||e.depth_plus_one>depth+1){
+                        e={r.key,uint16_t(depth+1)};++stats.repeat_writes;
+                    }
+                }
                 Board b=unpack(r.key);inc.reset(b);++stats.expanded;
                 double tile_sum=rank_mode>=4?chain_sum(b,chain_mode):rank_mode==3?rank_v2_sum(b):0.;
                 int misplaced=0;if(rank_mode&&rank_mode<3)for(int p=0;p<N;++p)misplaced+=b[p]!=BLANK&&b[p]!=p;
@@ -59,6 +75,12 @@ public:
                     int q=neighbor(int(r.z()),m);if(q<0)continue;++stats.legal;
                     if(r.move()!=255&&unsigned(m)==(r.move()^1)){++stats.inverse;continue;}
                     int tile=b[q];Key k=moved_key(r.key,int(r.z()),q,tile);
+                    if(repeat_bits){
+                        ++stats.repeat_queries;const auto& e=visited[index(k)];
+                        if(e.depth_plus_one&&e.key==k&&int(e.depth_plus_one)-1<depth+1){
+                            ++stats.duplicate;++stats.repeat_pruned;continue;
+                        }
+                    }
                     size_t slot=Hash{}(k)&(size-1);
                     while(slots[slot]!=NONE&&candidates[slots[slot]].key!=k)slot=(slot+1)&(size-1);
                     if(slots[slot]!=NONE){++stats.duplicate;continue;}

@@ -11,7 +11,7 @@
 
 ## 현재 기준
 
-- 5초 최신 연구 후보: Guard100, DeepCubeA496 exact365/496(73.59%), mean extra0.589, worst4, mean4.948s, max4.980s, peak RSS615.773MiB, 496/496 solved. [paired run49208710223](https://github.com/Neogr1/24-Puzzle/actions/runs/49208710223). 최종 목표 exact≥492/496, 현재127개 추가 최적 길이 일치 필요; 평균 초과 0.02까지 큰 개선 필요. Phase A 30s 중간 관문 미달, Phase B 전환 보류. 30s 전체 공개 코퍼스 역사적 최고 Warm2 440/496(88.71%); Seed5 전체 검증 중. 웹 기본값 유지.
+- 5초 최신 연구 후보: Guard100, DeepCubeA496 exact365/496(73.59%), mean extra0.589, worst4, mean4.948s, max4.980s, peak RSS615.773MiB, 496/496 solved. [paired run49208710223](https://github.com/Neogr1/24-Puzzle/actions/runs/49208710223). 최종 목표 exact≥492/496, 현재127개 추가 최적 길이 일치 필요; 평균 초과 0.02까지 큰 개선 필요. Phase A 30s 중간 관문 미달, Phase B 전환 보류. 30s 전체 공개 코퍼스 최신 관측 최고 Warm2 442/496(89.11%), extra0.226, worst4; Seed5 441/496(88.91%), extra0.230, 전체 우위 미확인. Wide256 Korf50/Own100 유력 후보, 전체 검증 중. 웹 기본값 유지.
 - 5초 역사적 기준: Warm2 32M, DeepCubeA496 exact360/496(72.58%), mean extra0.673387, mean error0.704371%, worst8, mean4.527656s, RSS829.648MiB. [동일 예산 비교](benchmarks/warm2_full_5s_summary.csv).
 - 연구 보고: 매회 최신 최고와 신규 후보의 동일 코퍼스/예산 비교, 평균/최악 오차, exact, 시간, RSS, 분기율, W/T/L, 목표 격차를 기록. 실행 Job은 한국 시간 종료 예상 시각을 구분해 보고하고, 미측정 후보는 추정 성능을 사실로 제시하지 않는다. 미세 최적화보다 큰 개선 가능성이 있는 탐색 구조/휴리스틱을 우선한다.
 
@@ -168,3 +168,5 @@
 - 2026-12-14: Cycle Filter450회 완료, Cycle18/20 W/T/L6/139/5,4/136/10 vs Guard100; 처리량 감소, 미채택. SRS Axis Diversity600회 완료, Adapt6/7 W/T/L1/147/2,1/143/6 vs Adapt0, 미채택. [Seed5 Phase A 전체 공개992회](https://github.com/Neogr1/24-Puzzle/actions/runs/49244378521), [30초 Beam Escalation750회](https://github.com/Neogr1/24-Puzzle/actions/runs/49244320633) 등록. 제품 유지.
 
 - 2026-12-14: [Beam Frontier Transfer 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49247582645) 등록. Wide→Warm2 전환 시 단일 incumbent 외에 깊이별 유망 prefix를 일반 OPEN에 삽입하고 root OPEN 유지. Seed5/SpineSeed/Frontier8/Frontier32, 30s. 기존 대규모 Phase A 및 Width Escalation은 runner 대기로 지연; 17:48 KST jobs 기준 Escalation 5/20 완료,14 실행,1 대기; Seed5 full 3 실행/17 대기; Transfer1 실행/19 대기. 제품 유지.
+
+- 2026-12-14: Escalating Width750회 완료, Wide256 Korf extra0.84/Own102.38, Wide65k 1.32/102.74, Warm2 0.88/102.54; Wide256 유력 30s 후보. Seed5 전체992회 완료 Warm2/Seed5 exact442/441, extra0.226/0.230, W/T/L2/491/3. Frontier Transfer600회 완료 SpineSeed/Frontier8/32 W/T/L2/148/0,1/146/3,3/144/3. [Tree Transplant600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49268277554), [Wide256 full992회](https://github.com/Neogr1/24-Puzzle/actions/runs/49268352541) 등록. 제품 유지.

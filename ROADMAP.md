@@ -11,7 +11,8 @@
 
 ## 현재 기준
 
-- 5초 연구 최고 기준: Warm2 32M, DeepCubeA496 exact360/496(72.58%), mean extra0.673387, mean error0.704371%, worst8, mean4.527656s, RSS829.648MiB. [동일 예산 비교](benchmarks/warm2_full_5s_summary.csv).
+- 5초 최신 연구 후보: Guard100, DeepCubeA496 exact365/496(73.59%), mean extra0.589, worst4, mean4.948s, max4.980s, peak RSS615.773MiB, 496/496 solved. [paired run49208710223](https://github.com/Neogr1/24-Puzzle/actions/runs/49208710223). 최종 목표 exact≥492/496, 현재127개 추가 최적 길이 일치 필요; 평균 초과 0.02까지 큰 개선 필요. Phase A 30s 중간 관문 미달, Phase B 전환 보류. 30s 전체 공개 코퍼스 역사적 최고 Warm2 440/496(88.71%); Seed5 전체 검증 중. 웹 기본값 유지.
+- 5초 역사적 기준: Warm2 32M, DeepCubeA496 exact360/496(72.58%), mean extra0.673387, mean error0.704371%, worst8, mean4.527656s, RSS829.648MiB. [동일 예산 비교](benchmarks/warm2_full_5s_summary.csv).
 - 연구 보고: 매회 최신 최고와 신규 후보의 동일 코퍼스/예산 비교, 평균/최악 오차, exact, 시간, RSS, 분기율, W/T/L, 목표 격차를 기록. 실행 Job은 한국 시간 종료 예상 시각을 구분해 보고하고, 미측정 후보는 추정 성능을 사실로 제시하지 않는다. 미세 최적화보다 큰 개선 가능성이 있는 탐색 구조/휴리스틱을 우선한다.
 
 - 웹 기본 선택: Warm2 32M/5초, 이전 Grouped 5M 및 최신 Packed/Dense/Reclaim/Single20/Beam 계열 선택 가능. 코퍼스/5·10·30초 분리, 최신 CSV 및 코퍼스 Docker 포함. API/옵션 단위 테스트 및 CMake/CTest 통과, Docker HTTP 통합 8개 모델 실제 실행 및 재생 검증 성공 ([run48788380074](https://github.com/Neogr1/24-Puzzle/actions/runs/48788380074)).
@@ -163,3 +164,5 @@
 - 2026-12-14: Deadline holdout600회 완료, Guard100 0/150 >5s, W/T/L1/149/0 vs Wide. Seeded holdout800회 완료, Seed2/5 4/196/0,9/191/0 vs Warm2. Guard100 및 Seed5 유력 후보, 정식 모델 유지. [Adaptive Hybrid 750회](https://github.com/Neogr1/24-Puzzle/actions/runs/49208571102), [5초 Seeded 1984회](https://github.com/Neogr1/24-Puzzle/actions/runs/49208710223) 등록.
 
 - 2026-12-14: 5초 Hybrid1984회 완료, Guard100 public496 exact365, extra0.589, worst4, >5s0, W/T/L48/425/23 vs Warm2; 5s 후보 유지. Adaptive Hybrid750회 완료, AdaptGap4/145/1, Seed5 4/144/2 vs Warm2, 87 seeded oracle 통과. [Cycle Filter450회](https://github.com/Neogr1/24-Puzzle/actions/runs/49234536834), [SRS Axis Diversity600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49234765415) 등록. 제품 유지.
+
+- 2026-12-14: Cycle Filter450회 완료, Cycle18/20 W/T/L6/139/5,4/136/10 vs Guard100; 처리량 감소, 미채택. SRS Axis Diversity600회 완료, Adapt6/7 W/T/L1/147/2,1/143/6 vs Adapt0, 미채택. [Seed5 Phase A 전체 공개992회](https://github.com/Neogr1/24-Puzzle/actions/runs/49244378521), [30초 Beam Escalation750회](https://github.com/Neogr1/24-Puzzle/actions/runs/49244320633) 등록. 제품 유지.

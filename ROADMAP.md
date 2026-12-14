@@ -159,3 +159,5 @@
 - 2026-12-14: Wide+Repair 1788회 완료, Wide100 W/T/L4/592/0, Wide500 7/584/5. Wide100 유력 5초 후보, 정식 모델 유지. Wide 시간 확장600회 완료, 30s Warm2 우위(Korf extra0.92 vs1.32). [Wide-seeded Warm2 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49178947747), [SRS Soft Axis 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49179008893) 등록.
 
 - 2026-12-14: Seeded Warm2 600회 완료, Seed2/5 W/T/L4/146/0,7/143/0 vs Warm2; 30s 유력 후보. SRS Soft Axis600회 완료, 0.25 penalty 모두 동률 vs Adapt0, 1.0 W/T/L2/145/3, 미채택. [Wide deadline+holdout 600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49185230734), [Seeded Warm2 holdout 800회](https://github.com/Neogr1/24-Puzzle/actions/runs/49185276157) 등록. 제품 유지.
+
+- 2026-12-14: Deadline holdout600회 완료, Guard100 0/150 >5s, W/T/L1/149/0 vs Wide. Seeded holdout800회 완료, Seed2/5 4/196/0,9/191/0 vs Warm2. Guard100 및 Seed5 유력 후보, 정식 모델 유지. [Adaptive Hybrid 750회](https://github.com/Neogr1/24-Puzzle/actions/runs/49208571102), [5초 Seeded 1984회](https://github.com/Neogr1/24-Puzzle/actions/runs/49208710223) 등록.

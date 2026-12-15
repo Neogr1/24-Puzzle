@@ -4,6 +4,7 @@
 #include "beam_rank_v2.hpp"
 #include "beam_chain_rank.hpp"
 #include <chrono>
+#include <type_traits>
 #include <limits>
 #include <numeric>
 #include <stdexcept>
@@ -30,7 +31,8 @@ class LayerBeam {
 public:
     LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
-    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower){
+    template<class Observer=std::nullptr_t>
+    bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower,Observer observe=nullptr){
         if(!width||width>65536)throw std::invalid_argument("beam width");
         ++stats.passes;
         int upper=found?int(best.size()):std::numeric_limits<int>::max();
@@ -118,6 +120,7 @@ public:
                     stats.diversity_reserved+=quota;++stats.diversity_layers;
                 }
                 if(rank_mode)for(size_t j=0;j<width;++j)stats.rank_higher_kept+=candidates[j].h()>cutoff;
+                if constexpr(!std::is_same_v<Observer,std::nullptr_t>)observe(depth+1,candidates,width,cutoff);
                 stats.dropped+=candidates.size()-width;candidates.resize(width);
             }
             begin=nodes.size();nodes.insert(nodes.end(),candidates.begin(),candidates.end());end=nodes.size();

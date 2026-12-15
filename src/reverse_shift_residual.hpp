@@ -1,6 +1,7 @@
 #pragma once
 #include "pdb.hpp"
 #include "reverse_corner.hpp"
+#include "reverse_integer_cover.hpp"
 #include <map>
 namespace p24::reverse_residual {
 // All values are in EXTRA MOVE PAIRS above each actual tile's MD.
@@ -11,7 +12,8 @@ namespace p24::reverse_residual {
 // is admissible, even when different shifted partitions overlap.
 struct Constraint {uint32_t mask;int pairs;};
 struct Value {
-    int base=0, scalar=0, group=0, disjoint=0, fractional=0;
+    int base=0, scalar=0, group=0, disjoint=0, fractional=0, integer=0;
+    uint64_t integer_visits=0,integer_unknown=0;
     uint64_t constraints=0, lookups=0, cover_visits=0;
 };
 inline int packing(const std::vector<Constraint>& sorted,uint64_t& visits){
@@ -134,6 +136,50 @@ struct Evaluator {
         out.constraints=rows.size();
         out.disjoint=std::max(out.group,md0+2*packing(rows,out.cover_visits));
         out.fractional=std::max(out.disjoint,md0+2*fractional(rows));
+        out.integer=out.fractional;
+        // Add independent row/column conflict constraints. A reversed
+        // pair in its shared goal line forces at least one of its tiles
+        // to spend a perpendicular detour pair. Whole-line LIS removal
+        // yields the corresponding stronger cardinality constraint.
+        if(all_corners){
+            std::map<uint32_t,int> demands;
+            for(auto r:rows)demands[r.mask]=r.pairs;
+            for(int axis=0;axis<2;++axis)for(int l=0;l<5;++l){
+                int tiles[5],seq[5],n=0,len=0;uint32_t mask=0;
+                for(int j=0;j<5;++j){
+                    int t=b[axis?5*j+l:5*l+j];
+                    if(t==BLANK||(axis?t%5:t/5)!=l)continue;
+                    tiles[n++]=t;mask|=1u<<t;
+                    auto it=std::lower_bound(seq,seq+len,t);if(it==seq+len)++len;*it=t;
+                }
+                if(n>len)demands[mask]=std::max(demands[mask],n-len);
+                for(int i=0;i<n;++i)for(int j=i+1;j<n;++j)if(tiles[i]>tiles[j]){
+                    uint32_t m=(1u<<tiles[i])|(1u<<tiles[j]);demands[m]=std::max(demands[m],1);
+                }
+            }
+            std::vector<IntegerCover::Row> input;
+            for(auto [m,d]:demands)if(d>0){
+                if(witness_cost){
+                    int actual=0;for(uint32_t x=m;x;x&=x-1){
+                        int t=std::countr_zero(x);
+                        actual+=((*witness_cost)[t]-md(pos[t],t))/2;
+                    }
+                    if(actual<d)throw std::logic_error("integer witness constraint");
+                }
+                input.push_back({m,d});
+            }
+            IntegerCover proof(std::move(input));
+            int budget=(out.fractional-md0)/2;
+            // Even a capped proof is safe: only exhaustive infeasibility
+            // increases the bound. Limit work to at most two extra pairs.
+            for(int round=0;round<2;++round){
+                auto status=proof.check(budget,5000);
+                out.integer_visits+=proof.visits;
+                if(status==IntegerCover::Status::unknown){++out.integer_unknown;break;}
+                if(status==IntegerCover::Status::feasible)break;
+                ++budget;out.integer=md0+2*budget;
+            }
+        }
         return out;
     }
 };

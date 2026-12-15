@@ -35,6 +35,29 @@ std::vector<Item> uniform(){
     }
     return q;
 }
+// Independent small exhaustive allocation oracle, including forced
+// infeasibility, overlapping groups, repeated demand and cap behavior.
+void integer_audit(){
+    using C=reverse_residual::IntegerCover;
+    uint32_t state=0xaeb72d51;
+    auto rng=[&](){state^=state<<13;state^=state>>17;state^=state<<5;return state;};
+    unsigned checks=0;
+    for(int trial=0;trial<2000;++trial){
+        std::vector<C::Row> rows;
+        for(unsigned i=0,n=1+rng()%8;i<n;++i)rows.push_back({1+rng()%63,int(1+rng()%3)});
+        int budget=int(rng()%7);
+        auto brute=[&](auto&& self,int t,int left,std::array<int,6>& x)->bool{
+            if(t==6){for(auto r:rows){int sum=0;for(int i=0;i<6;++i)if(r.mask>>i&1)sum+=x[i];if(sum<r.demand)return false;}return true;}
+            for(int n=0;n<=left;++n){x[t]=n;if(self(self,t+1,left-n,x))return true;}return false;
+        };
+        std::array<int,6> x{};bool exact=brute(brute,0,budget,x);
+        C solver(rows);auto status=solver.check(budget,100000);
+        if(status==C::Status::unknown||(status==C::Status::feasible)!=exact)throw std::logic_error("integer cover oracle");
+        if(solver.check(budget,0)!=C::Status::unknown)throw std::logic_error("integer cap oracle");
+        ++checks;
+    }
+    std::cerr<<"PASS "<<checks<<" exhaustive integer cover and cap checks\n";
+}
 void run(const char* name,const std::vector<Item>& q,const Heuristic& h,const reverse_residual::Evaluator& e,bool witness){
     int64_t checksum=0;
     for(size_t i=0;i<q.size();++i){
@@ -44,18 +67,19 @@ void run(const char* name,const std::vector<Item>& q,const Heuristic& h,const re
         auto all=e.eval(a.b,true,witness?&a.cost:nullptr);auto ta=Clock::now();
         if(near.base!=base||all.base!=base||all.scalar!=std::max(base,scalar)||
             near.disjoint>all.disjoint||
-            (a.d>=0&&(near.fractional>a.d||all.fractional>a.d)))throw std::logic_error("bound audit");
-        checksum+=all.fractional;
+            (a.d>=0&&(near.fractional>a.d||all.integer>a.d)))throw std::logic_error("bound audit");
+        checksum+=all.integer;
         auto ns=[](auto x,auto y){return std::chrono::duration_cast<std::chrono::nanoseconds>(y-x).count();};
-        std::cout<<name<<','<<i<<','<<a.d<<','<<base<<','<<all.scalar<<','<<near.group<<','<<near.disjoint<<','<<near.fractional<<','<<all.group<<','<<all.disjoint<<','<<all.fractional<<','<<near.constraints<<','<<all.constraints<<','<<near.lookups<<','<<all.lookups<<','<<near.cover_visits<<','<<all.cover_visits<<','<<ns(t,tb)<<','<<ns(tb,ts)<<','<<ns(ts,tn)<<','<<ns(tn,ta)<<'\n';
+        std::cout<<name<<','<<i<<','<<a.d<<','<<base<<','<<all.scalar<<','<<near.group<<','<<near.disjoint<<','<<near.fractional<<','<<all.group<<','<<all.disjoint<<','<<all.fractional<<','<<all.integer<<','<<all.integer_visits<<','<<all.integer_unknown<<','<<near.constraints<<','<<all.constraints<<','<<near.lookups<<','<<all.lookups<<','<<near.cover_visits<<','<<all.cover_visits<<','<<ns(t,tb)<<','<<ns(tb,ts)<<','<<ns(ts,tn)<<','<<ns(tn,ta)<<'\n';
     }
     std::cerr<<"PASS "<<name<<" "<<q.size()<<" states, checksum "<<checksum<<"\n";
 }
 int main(int argc,char** argv){try{
     if(argc!=2)throw std::invalid_argument("usage: audit DB");
+    integer_audit();
     Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);h.fast_lines=true;h.lazy_partitions=true;
     reverse_residual::Evaluator e(h.pdbs[0]);
-    std::cout<<"suite,case,known,base,scalar,near_group,near_disjoint,near_fractional,all_group,all_disjoint,all_fractional,near_constraints,all_constraints,near_lookups,all_lookups,near_cover_visits,all_cover_visits,base_ns,scalar_ns,near_ns,all_ns\n";
+    std::cout<<"suite,case,known,base,scalar,near_group,near_disjoint,near_fractional,all_group,all_disjoint,all_fractional,all_integer,integer_visits,integer_unknown,near_constraints,all_constraints,near_lookups,all_lookups,near_cover_visits,all_cover_visits,base_ns,scalar_ns,near_ns,all_ns\n";
     run("bfs10",bfs(),h,e,true);
     run("korf50",read("benchmarks/korf50.txt"),h,e,false);
     run("own100",read("benchmarks/own_uniform100.txt"),h,e,false);

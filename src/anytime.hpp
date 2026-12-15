@@ -11,6 +11,8 @@
 #include "residual_order.hpp"
 #include "restart_bound.hpp"
 #include "threshold_lookahead.hpp"
+#include "reverse_shift_residual.hpp"
+#include <optional>
 #include "reverse_frontier.hpp"
 #include "root_pattern_tracker.hpp"
 #include <chrono>
@@ -61,6 +63,8 @@ template<bool PackedRecords=false,bool WideRecords=false> class AnytimeWorkspace
     unsigned rank_stride=0,rank_model=0;uint64_t rank_ticks=0;
     RestartBoundCache<Key,Hash>* bound_cache=nullptr;
     unsigned bound_window=0,look_depth=0;uint64_t look_ticks=0;
+    unsigned reverse_cover_stride=0;uint64_t reverse_cover_ticks=0;
+    std::optional<reverse_residual::Evaluator> reverse_cover;
     std::vector<uint8_t> dual_checked;
     std::unordered_map<Key,uint32_t,Hash> best_g;
     Queue weighted_open, admissible_open;
@@ -165,6 +169,13 @@ public:
         else best_g.reserve(std::min<size_t>(cap,1000000));
         RootPatternTracker::Packed tracked=tracker?tracker->root():RootPatternTracker::Packed{};
         add(pack(start),NONE,0,std::max(h(start),RootPatternTracker::sum(tracked)),255,uint8_t(blank(start)),tracked);
+    }
+    void enable_reverse_cover(unsigned stride){
+        if(!stride)return;
+        if(!PackedRecords||!compact||!fast_state||!bucket_lower||!grouped_open||tracker||dual_lazy_window>=0||bound_cache||
+            heuristic.pdbs.size()!=1||!heuristic.symmetry||heuristic.dynamic_partitions||heuristic.line_fusion||heuristic.dual_mixed)
+            throw std::invalid_argument("reverse cover gate requires plain packed symmetric 6666");
+        reverse_cover.emplace(heuristic.pdbs[0]);reverse_cover_stride=stride;
     }
     // Keep every improving live frontier node and its immutable parent chain.
     // Forget only closed/stale nodes not needed by those chains. Forgetting a
@@ -331,6 +342,24 @@ public:
             uint32_t id=open_top();
             Record r=records[id];
             if(r.g()+r.h()>=static_cast<uint32_t>(upper)){open_pop();close(id);continue;}
+            // Sparse, proof-only evaluation at the last admissible f layer.
+            // A successful proof closes the node with a stronger state
+            // bound; lower-g arrivals can still reopen it. A failed proof
+            // does not alter ordering or the frontier.
+            if(reverse_cover_stride&&result.found&&uint64_t(upper)-r.g()-r.h()==2){
+                ++result.reverse_cover_eligible;
+                if(++reverse_cover_ticks%reverse_cover_stride==0){
+                    ++result.reverse_cover_evaluated;
+                    auto stamp=std::chrono::steady_clock::now();
+                    auto v=reverse_cover->eval(unpack(r.key()),false,nullptr,upper-int(r.g()));
+                    result.reverse_cover_ns+=std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now()-stamp).count();
+                    result.reverse_cover_lookups+=v.lookups;
+                    if(uint64_t(r.g())+v.fractional>=uint64_t(upper)){
+                        ++result.reverse_cover_pruned;
+                        open_pop();close(id);records[id].set_h(uint16_t(v.fractional));continue;
+                    }
+                }
+            }
             // Only proof of the strict improvement threshold is needed.
             // A failed/unsampled proof changes neither h nor OPEN.
             if(look_depth&&result.found&&uint64_t(upper)-r.g()-r.h()<=2){

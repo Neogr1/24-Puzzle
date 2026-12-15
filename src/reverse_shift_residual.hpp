@@ -2,6 +2,7 @@
 #include "pdb.hpp"
 #include "reverse_corner.hpp"
 #include <map>
+#include <climits>
 namespace p24::reverse_residual {
 // All values are in EXTRA MOVE PAIRS above each actual tile's MD.
 // For a group G from shifted target c, reverse-normalized PDB supplies
@@ -56,7 +57,7 @@ struct Evaluator {
     explicit Evaluator(const Pdb& p):pdb(p){
         if(!p.zero_mode||p.groups!=partition("6666"))throw std::invalid_argument("requires exact zero-aware 6666");
     }
-    Value eval(const Board& b,bool all_corners,const std::array<int,25>* witness_cost=nullptr)const{
+    Value eval(const Board& b,bool all_corners,const std::array<int,25>* witness_cost=nullptr,int target=INT_MAX)const{
         Value out;
         const int md0=manhattan(b),lc=line_conflict(b),z=blank(b);
         Board pos{};for(int i=0;i<N;++i)pos[b[i]]=i;
@@ -85,6 +86,7 @@ struct Evaluator {
             out.base=std::max(out.base,sum);
         }
         out.scalar=out.group=out.base;
+        if(out.base>=target){out.disjoint=out.fractional=out.base;return out;}
         int near=100;for(int corner:{0,4,20,24})near=std::min(near,md(z,corner));
         for(int corner:{0,4,20,24}){
             int cost=md(z,corner);
@@ -125,6 +127,7 @@ struct Evaluator {
                     out.group=std::max(out.group,corrected);
                 }
                 out.scalar=std::max(out.scalar,raw_max-cost);
+                if(std::max(out.scalar,out.group)>=target){out.group=std::max(out.scalar,out.group);out.disjoint=out.fractional=out.group;return out;}
             }
         }
         out.group=std::max(out.group,out.scalar);
@@ -133,7 +136,7 @@ struct Evaluator {
         std::sort(rows.begin(),rows.end(),[](auto a,auto b){return a.pairs!=b.pairs?a.pairs>b.pairs:a.mask<b.mask;});
         out.constraints=rows.size();
         out.disjoint=std::max(out.group,md0+2*packing(rows,out.cover_visits));
-        out.fractional=std::max(out.disjoint,md0+2*fractional(rows));
+        out.fractional=out.disjoint>=target?out.disjoint:std::max(out.disjoint,md0+2*fractional(rows));
         return out;
     }
 };

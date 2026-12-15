@@ -41,3 +41,5 @@
 ## Maintenance
 
 Keep README short: setup, recommended model, current measured baseline, environment and navigation. Update result CSVs, the relevant experiment document and ROADMAP when runs finish; update both README model tables when a reference or recommendation changes. Keep web presets, research candidates, and public-corpus champions distinct. Verify Docker COPY inputs against web/catalog.py and the API's supported flags. Do not label an unmerged research driver as a web model; include run/commit, corpus, flags, time/record budget, hardware, validity checks and decision. Record new experimental work in the corresponding topic document, not README. Update roadmap status and next actions, not a running log. Preserve previous results and PDB artifacts. Keep English and Korean guides aligned. Update the corresponding algorithm internals document when the implementation or its parameters change.
+
+- [Shifted reverse PDB residual cover and integer feasibility](research/reverse-shift-residual.md): actual 6666 audit and threshold gate research.

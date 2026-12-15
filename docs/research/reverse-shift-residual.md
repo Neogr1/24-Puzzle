@@ -1,0 +1,33 @@
+# Shifted reverse residual cover and integer feasibility
+
+2026-12-15. Goal: improve the information content of existing exact zero-aware 6666 without generating new large tables. This extends prior gated dual PDB, target-landmark cover, and fixed-two-partition detour closure; no literature novelty claim.
+
+## Derivation
+
+Let original tile i require m_i = MD_i(b)+2x_i moves, x_i nonnegative integer. For a valid bridge from original b to a corner-blank board c, let B_i be the number of moves of tile i on that bridge. Reverse-normalize c by rotation and tile relabeling so that c is the canonical goal and the original goal is the transformed start. Each exact six-tile abstract PDB distance D_G is a lower bound on movement of the corresponding ORIGINAL numbered tiles G. Concatenating inverse bridge with any solution b->goal gives D_G <= sum_{i in G}(B_i+m_i). Hence sum_{i in G} x_i >= max(0,ceil((D_G-sum B_i-sum MD_i(b))/2)). Each group subtracts only its own bridge moves. Include both transpose orientations and direct regular partitions. Relabel masks back to actual numbered tiles, exclude blank. Same-mask constraints take max. No sum of overlapping costs without a valid capacity certificate.
+
+1. Group-corrected partitions: sum MD+pair residual within each disjoint four-group partition, max across partitions and scalar reverse bound/LC.
+2. Exact disjoint cover: enumerate up to four disjoint six-tile groups, sort descending residual, branch bound using remaining count times next value; uncovered tiles contribute MD.
+3. Fractional dual certificate: denominator 2/3/4, integer weights assigned greedily with eight starting offsets, total weight on each tile <= denominator. The ceiling of weighted demand / denominator is an admissible lower bound on the total integer pair count. This is a feasible dual heuristic, not an optimized LP; all-corner greedy fractional bound need not dominate near-only for every board. Max with exact disjoint bound.
+4. Integer feasibility: also add row/column inversion pair and full-line LIS-removal constraints on total detour pairs (relax axis-specific variables). Check if there exists an allocation x>=0 with sum x<=current pair budget satisfying every constraint. Branch on one additional pair in an unmet group; prune by max demand, greedy disjoint sum and total unmet demand / maximum active group coverage. Remove dominated/equal tile choices using active group membership: no upper bounds on x, so a superset covers every requirement of the dominated choice. Only exhaustive INFEASIBLE permits raising the bound by two moves. UNKNOWN on cap cannot raise. Max two feasibility checks, 5000 nodes/check. This solves a relaxation, not the original puzzle; a feasible allocation does not imply a realizable sequence. Adds prior LC constraints as well as multi-shift group constraints, so integer increment cannot be attributed solely to integer optimization.
+
+## Actual 6666 audit results
+
+[Fractional branch](https://github.com/Neogr1/24-Puzzle/tree/research/reverse-shift-residual-cover), commit d1975709f7bb4114d25495b70f9fb7c3c034aa56de744c9ef6da279829ff33fb, [run49568130877](https://github.com/Neogr1/24-Puzzle/actions/runs/49568130877), completed 23:52:02 KST, artifact16892814965. [Integer branch](https://github.com/Neogr1/24-Puzzle/tree/research/reverse-residual-integer), commit af534521ae27e79d01c2f484e6f336baa0d84d6e5528ff677fc1d38038c58214, [run49568504369](https://github.com/Neogr1/24-Puzzle/actions/runs/49568504369), completed 23:53:54 KST, artifact16893656954.
+
+| Suite | N | Baseline | Scalar reverse | Near fractional | All disjoint | All fractional | All integer | Integer raised vs base | Integer max gain |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| BFS depth<=10 |7936|9.2016|9.2314|9.2147|9.2334|9.2334|9.2334|122|4|
+| Korf50 |50|81.50|81.62|82.06|82.06|82.10|82.50|22|4|
+| Own100 |100|81.84|82.18|82.38|82.36|82.54|82.80|42|6|
+| New uniform1000 |1000|82.219|82.531|82.893|82.883|82.991|83.363|491|6|
+
+All group bounds audited against individual tile move counts of shortest BFS witnesses; final bounds checked against all BFS distances and known Korf optima, no violations observed. Integer solver compared to exhaustive six-variable allocation on 2000 synthetic instances, zero discrepancies; zero-cap UNKNOWN audited. No capped integer checks on measured boards. Uniform1000 xorshift32 seed0x93ba128d, unique within corpus, parity corrected; not claimed disjoint from all historical corpora, optima unknown. Integer additional gain relative to all fractional: Korf9/50 +0.400 mean, Own12/100 +0.260, uniform181/1000 +0.372, max extra4. Average integer visits Korf32.42, Own7.53, uniform12.027. These are root diagnostic results, not solve quality.
+
+Single pinned CPU CI timings, sequential full evaluations and cache order not randomized; baseline/near fractional/all fractional on uniform1000 ~2.160/8.125/15.933 us; in separate integer audit baseline/near/all integer ~2.634/8.116/21.389 us. Do not extrapolate directly to incremental child throughput. Peak RSS ~615.5MiB, load-inclusive wall17.56/17.87s. Independent artifact re-evaluation not performed. Large gain versus previous scalar reverse max, but per-node application costly.
+
+## Sparse threshold-gate solver pilot
+
+[Branch](https://github.com/Neogr1/24-Puzzle/tree/research/reverse-residual-threshold-gate), commit 38f95b5bf8a2ae32cdbd2205ec986379758156bcefd18fcf32760242a8c92fa1, [run49569078902](https://github.com/Neogr1/24-Puzzle/actions/runs/49569078902). Use NEAR fractional cover only (not integer audit model) on selected live OPEN candidates with incumbent-(g+h)==2. RevGate16/64 evaluate every 16th/64th eligible candidate, in both reverse and forward Warm2 phases of Rev8, same 5s initial Beam and max8s reverse, total nominal30s. Threshold-aware early exit after a proven group or disjoint bound. Only successful proof closes a record; update stored state h after removing old queue entry and lower bucket count. A lower-g arrival may reopen; failed proof leaves priorities unchanged. No speculative pruning. Record eligible/evaluated/pruned/lookup/time, W/T/L, quality, resource metrics. 450 trials Korf50+Own100,20 pinned shards. Build and proof-path integration tests pending. Actual integer bound stronger but slower, not yet integrated; consider near integer constraints or a gated escalation only after throughput/quality evidence. No automatic production promotion.
+
+Registered 23:55:46 KST, 17 running/3 queued at check. Current full public record Rev8 454/496 (91.53%); Phase A intermediate needs >=482/496 and mean extra<=0.08. No new full solver quality result yet.

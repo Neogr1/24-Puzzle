@@ -107,12 +107,18 @@ void audit(){
 void run(const Case& c,const Heuristic& h,const std::string& mode,int seconds=5){
     auto start=Clock::now(),deadline=start+std::chrono::seconds(seconds);
     auto total_end=deadline;bool adaptive_seed=mode=="adaptfast"||mode=="adaptgap";
-    bool reverse_mode=mode=="rev8"||mode=="rev25";
+    bool risk=mode=="risk5",short_rev=risk||mode=="short5";
+    bool reverse_mode=short_rev||mode=="rev8"||mode=="rev25";
     int seed_budget=mode=="seed2"?2:(mode=="seed5"||adaptive_seed||reverse_mode)?5:0;
     unsigned failed_passes=0,switch_reason=0;
     auto last_gain=start;
     if(seed_budget)deadline=std::min(total_end,start+std::chrono::seconds(seed_budget));
     Result r;r.lower=h(c.b);BeamStats st;
+    if(short_rev){
+        if(seconds!=5)throw std::invalid_argument("short reverse requires 5s");
+        total_end=start+std::chrono::milliseconds(4920);
+        deadline=start+std::chrono::milliseconds(risk?2450:1500);
+    }
     if(mode=="hybrid"){
         Options o;o.seconds=1.;o.nodes=32000000;o.adaptive=o.compact=o.portfolio=o.packed_records=o.fast_state=o.bucket_lower=o.grouped_open=o.reserve_records=o.packed_reclaim_single_pass=true;
         o.packed_index=2;o.packed_reclaim_percent=20;o.post_weight=1.4;o.post_weight_until=.4;o.branch_stats=true;
@@ -134,6 +140,12 @@ void run(const Case& c,const Heuristic& h,const std::string& mode,int seconds=5)
         if(use_diverse||mode=="diverse3"||mode=="diverse12")++diverse_passes;else ++core_passes;
         bool improved=(use_diverse?diverse:beam).pass(width,0x24c0ffeeULL+uint64_t(i)*0x9e3779b97f4a7c15ULL,deadline,r.path,r.found,r.lower);
         if(improved){last_gain=Clock::now();failed_passes=0;}else if(r.found)++failed_passes;
+        if(risk&&r.found&&i>=2){
+            // Reassess after completed passes. A loose bound favors broader beam coverage.
+            int gap=int(r.path.size())-r.lower;
+            switch_reason=gap<=14?1:gap<=20?2:3;
+            deadline=start+std::chrono::milliseconds(switch_reason==1?550:switch_reason==2?1500:2450);
+        }
         if(adaptive_seed&&r.found){
             auto now=Clock::now();
             double elapsed=std::chrono::duration<double>(now-start).count();
@@ -155,7 +167,9 @@ void run(const Case& c,const Heuristic& h,const std::string& mode,int seconds=5)
         if(cp.found){
             corner_cut=int(cp.cut);
             auto rp=reverse_corner::normalize(cp.board);
-            Options o;o.seconds=std::min(mode=="rev8"?8.:25.,std::chrono::duration<double>(total_end-Clock::now()).count());
+            double cap=short_rev?1.35:mode=="rev8"?8.:25.;
+            if(risk)cap=std::clamp(1.35+.18*(forward_lower-h(rp.board)-corner_cut),.35,2.1);
+            Options o;o.seconds=std::min(cap,std::chrono::duration<double>(total_end-Clock::now()).count());
             o.nodes=32000000;
             o.adaptive=o.compact=o.portfolio=o.packed_records=o.fast_state=o.bucket_lower=o.grouped_open=o.reserve_records=o.packed_reclaim_single_pass=true;
             o.packed_index=2;o.packed_reclaim_percent=20;o.post_weight=1.4;o.post_weight_until=std::min(2.,o.seconds*.4);o.branch_stats=true;
@@ -197,7 +211,7 @@ int main(int argc,char** argv){try{
     if(argc==2&&std::string(argv[1])=="audit"){audit();return 0;}
     if(argc!=6&&argc!=7)throw std::invalid_argument("usage: layer_beam DB CORPUS beam|hybrid offset count");
     Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);h.fast_lines=true;h.lazy_partitions=true;
-    std::string mode=argv[3];if(mode!="beam"&&mode!="hybrid"&&mode!="ranktie"&&mode!="rankglobal"&&mode!="rankv2"&&mode!="chain3"&&mode!="chain4"&&mode!="cutoff4"&&mode!="diverse3"&&mode!="diverse12"&&mode!="mix3"&&mode!="mix3cycle"&&mode!="mix3cap8"&&mode!="mix3wide"&&mode!="mix3wideearly"&&mode!="seed2"&&mode!="seed5"&&mode!="adaptfast"&&mode!="adaptgap"&&mode!="rev8"&&mode!="rev25")throw std::invalid_argument("mode");
+    std::string mode=argv[3];if(mode!="beam"&&mode!="hybrid"&&mode!="ranktie"&&mode!="rankglobal"&&mode!="rankv2"&&mode!="chain3"&&mode!="chain4"&&mode!="cutoff4"&&mode!="diverse3"&&mode!="diverse12"&&mode!="mix3"&&mode!="mix3cycle"&&mode!="mix3cap8"&&mode!="mix3wide"&&mode!="mix3wideearly"&&mode!="seed2"&&mode!="seed5"&&mode!="adaptfast"&&mode!="adaptgap"&&mode!="rev8"&&mode!="rev25"&&mode!="risk5"&&mode!="short5")throw std::invalid_argument("mode");
     auto cases=read(argv[2]);size_t start=std::stoul(argv[4]),n=std::stoul(argv[5]);if(start>cases.size()||n>cases.size()-start)throw std::invalid_argument("range");
     std::cout<<"case,found,optimal,lower,length,expanded,seconds,peak_nodes,path,board,known_optimal,seed_length,seed_seconds,seed_expanded,beam_expanded,beam_legal,beam_inverse,beam_duplicate,beam_bound,beam_enqueued,beam_dropped,beam_passes,beam_layers,beam_improvements,beam_peak_records,rank_evaluations,rank_truncations,rank_higher_kept,diversity_reserved,diversity_layers,core_passes,diverse_passes,beam_seed,beam_seconds,warm_exp,switch_reason,forward_lower,inverse_lower,corner_cut,reverse_gain,reverse_exp,reverse_seconds\n";
     int seconds=argc==7?std::stoi(argv[6]):5;if(seconds!=5&&seconds!=10&&seconds!=30)throw std::invalid_argument("seconds");

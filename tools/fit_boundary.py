@@ -6,8 +6,8 @@ from scipy.special import expit
 
 data = np.loadtxt(sys.argv[1])
 train = data[:, 0] <= 80
-x = data[train, 1:]
-test = data[~train, 1:]
+x = data[train, 1:-1]
+test = data[~train, 1:-1]
 
 def objective(w):
     z = x @ w
@@ -17,6 +17,6 @@ fit = minimize(objective, np.zeros(x.shape[1]), jac=True, method="BFGS", tol=1e-
 if not fit.success:
     raise RuntimeError(fit.message)
 print("train/validation pairs", len(x), len(test))
-for name, w in [("chain proxy", np.array([1,0,0,-.073033,-.106019,0])), ("policy", fit.x)]:
-    score = test @ w
-    print(name, w, "held-out preference", ((score < 0) + .5*(score == 0)).mean())
+print("weights", fit.x)
+for name, score in [("chain", data[~train, -1]), ("policy", test @ fit.x)]:
+    print(name, "held-out preference", ((score < 0) + .5*(score == 0)).mean())

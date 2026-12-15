@@ -5,8 +5,9 @@ using namespace p24;
 
 auto features(const RankedBeamNode& n){
     Board b=unpack(n.key);int z=n.z(),m=manhattan(b),l=line_conflict(b);
-    return std::array<double,6>{chain_base(chain_sum(b,5),m,l,n.h(),z),double(m),double(l),
-        double(downhill_degree(b,z)),double(downhill_path(b,z,1u<<z,4)),double(md(z,BLANK))};
+    return std::array<double,7>{chain_base(chain_sum(b,5),m,l,n.h(),z),double(m),double(l),
+        double(downhill_degree(b,z)),double(downhill_path(b,z,1u<<z,4)),double(md(z,BLANK)),
+        double(rank_v2_quantize(chain_score(b,z,chain_sum(b,5),m,l,n.h(),5)))};
 }
 int main(int argc,char** argv){
     if(argc!=2)return 2;
@@ -31,6 +32,7 @@ int main(int argc,char** argv){
             lost=size_t(it-nodes.begin())>=keep;
             if(it->h()!=cutoff)return;
             auto f=features(*it);
+            // Deterministic sample across the tail and head of the partitioned array.
             int count=0;
             for(size_t i=0;i<nodes.size()&&count<12;++i){
                 const auto& n=nodes[(i+nodes.size()-6)%nodes.size()];

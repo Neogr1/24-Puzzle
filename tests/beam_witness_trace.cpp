@@ -7,6 +7,8 @@ using namespace p24;
 int main(int argc,char** argv){
     if(argc!=2&&argc!=3)return 2;
     int mode=argc==3?std::stoi(argv[2]):6;
+    bool learned=mode==9||mode==10;
+    if(learned)mode-=3;
     if(mode<6||mode>8)return 2;
     Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);
     h.fast_lines=h.lazy_partitions=true;
@@ -23,7 +25,7 @@ int main(int argc,char** argv){
             std::swap(cur[z],cur[q]);keys.push_back(pack(cur));
         }
         for(int width:{512,2048,8192}){
-            BeamStats stats;LayerBeam beam(b,h,stats,mode);
+            BeamStats stats;LayerBeam beam(b,h,stats,mode,learned);
             int drop=0,delta=0;bool found=false;std::string best;
             auto trace=[&](int depth,const auto& nodes,size_t keep,unsigned cutoff){
                 if(drop||depth>=d)return;

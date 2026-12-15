@@ -73,6 +73,25 @@ void audit(){
     for(auto [b,d]:q){(void)d;chain_audit(b);}
     for(int i=0;i<10000;++i){for(int p=N-1;p>0;--p){rng^=rng<<13;rng^=rng>>7;rng^=rng<<17;std::swap(random[p],random[rng%unsigned(p+1)]);}chain_audit(random);}
     std::cout<<"PASS "<<chain_checks<<" chain delta evaluations and reference graph checks\n";
+    size_t policy_checks=0;
+    for(unsigned mode:{6u,7u}){
+        BeamStats stats;LayerBeam beam(q.back().first,h,stats,mode,true);
+        bool found=false;std::string best;
+        auto check=[&](int depth,const auto& nodes,size_t,unsigned){
+            for(const auto& n:nodes)if(n.rank()){
+                Board b=unpack(n.key);int z=blank(b),m=manhattan(b),l=line_conflict(b);
+                double raw=chain_base(chain_sum(b,5),m,l,n.h(),z);
+                double cost=depth<=40?64+1.90713762*raw+.80541730*m-.90332832*l+.05113979*md(z,BLANK)
+                    -.20066759*downhill_degree(b,z)-.42622578*downhill_path(b,z,1u<<z,4):chain_local(b,z,raw,5);
+                if(rank_v2_quantize(cost)!=n.rank())throw std::logic_error("boundary policy delta mismatch");
+                ++policy_checks;
+            }
+        };
+        beam.pass(8,1,Clock::now()+std::chrono::seconds(2),best,found,h(q.back().first),check);
+        if(found&&!replay(q.back().first,best))throw std::logic_error("policy replay");
+    }
+    if(!policy_checks)throw std::logic_error("no policy ranks checked");
+    std::cout<<"PASS "<<policy_checks<<" learned cutoff ranks vs full recomputation\n";
     size_t reverse_checks=0;
     for(const auto& [b,d]:q){if(reverse_corner::lower(b,h)>d)throw std::logic_error("reverse bound oracle");++reverse_checks;}
     size_t seeded_checks=0;

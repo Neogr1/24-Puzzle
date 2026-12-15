@@ -1,7 +1,7 @@
-name: Paired 5s reverse budget pilot
+name: Early boundary policy paired pilot
 on:
   push:
-    branches: ['research/rev-risk-budget']
+    branches: ['research/beam-boundary-policy']
     paths: ['.github/workflows/benchmark-rev-risk-budget.yml']
   workflow_dispatch:
 permissions:
@@ -26,7 +26,6 @@ jobs:
           path: db
           merge-multiple: true
       - run: dpkg -s zlib1g-dev time >/dev/null 2>&1 || sudo apt-get install -y zlib1g-dev time
-      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF && cmake --build build --target puzzle24 --parallel 2
       - run: g++ -std=c++20 -O3 -Wall -Wextra -Isrc tests/chain_rank_pilot.cpp -lz -o /tmp/layer_beam
       - run: |
           set -euo pipefail
@@ -44,18 +43,15 @@ jobs:
             taskset -c "$cpu" /tmp/layer_beam audit > results/beam_audit.txt
             cat results/beam_audit.txt
           fi
-          for suite in korf50 own_uniform100; do
-            case "$suite" in korf50) n=50;; own_uniform100) n=100;; esac
+          for suite in korf50 fresh_uniform100; do
+            case "$suite" in korf50) n=50;; fresh_uniform100) n=100;; esac
             begin=$((shard*n/20)); count=$(((shard+1)*n/20-begin))
             for budget in 5; do
             out="results/${suite}_${budget}s"; mkdir -p "$out"
-            modes=(warm2 short5 risk5)
+            modes=(risk5 policy5 dual5)
             for ((i=0;i<3;++i)); do
               mode=${modes[$(((i+shard)%3))]}
-              case "$mode" in
-                warm2) cmd=(./build/puzzle24 bench --pdb 6666 --branch-stats --adaptive --compact --portfolio --packed-pdb --zero-aware --component-zero --lazy-partitions --fast-state --bucket-lower --fast-lines --grouped-open --post-weight 1.4 --post-weight-until 2 --reserve-records --packed-records --packed-index 2 --packed-reclaim-percent 20 --packed-reclaim-single-pass --nodes 32000000 --seconds "$budget" --corpus "benchmarks/$suite.txt" --offset "$begin" --count "$count");;
-                short5|risk5) cmd=(/tmp/layer_beam db "benchmarks/$suite.txt" "$mode" "$begin" "$count" "$budget");;
-              esac
+              cmd=(/tmp/layer_beam db "benchmarks/$suite.txt" "$mode" "$begin" "$count" "$budget")
               /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "$out/${mode}_$shard.time" taskset -c "$cpu" "${cmd[@]}" > "$out/${mode}_$shard.csv"
             done
             done
@@ -78,10 +74,10 @@ jobs:
       - run: |
           set -euo pipefail
           cat results/beam_audit.txt > results/summary.md
-          for suite in korf50 own_uniform100; do
+          for suite in korf50 fresh_uniform100; do
             for budget in 5; do
             out="results/${suite}_${budget}s"
-            python3 tools/score_quality.py "$out" --corpus "$suite.txt" --budget "$budget" --modes warm2 short5 risk5 --json "$out/metrics.json" >> results/summary.md
+            python3 tools/score_quality.py "$out" --corpus "$suite.txt" --budget "$budget" --modes risk5 policy5 dual5 --json "$out/metrics.json" >> results/summary.md
             python3 tools/score_rev_risk.py "$out" "$suite.txt" >> results/summary.md
             echo >> results/summary.md
             done

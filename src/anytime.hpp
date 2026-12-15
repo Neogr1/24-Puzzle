@@ -12,6 +12,7 @@
 #include "restart_bound.hpp"
 #include "threshold_lookahead.hpp"
 #include "reverse_shift_residual.hpp"
+#include "reverse_fast_near.hpp"
 #include <optional>
 #include "reverse_frontier.hpp"
 #include "root_pattern_tracker.hpp"
@@ -65,6 +66,7 @@ template<bool PackedRecords=false,bool WideRecords=false> class AnytimeWorkspace
     unsigned bound_window=0,look_depth=0;uint64_t look_ticks=0;
     unsigned reverse_cover_stride=0,reverse_integer_cap=0;uint64_t reverse_cover_ticks=0;
     std::optional<reverse_residual::Evaluator> reverse_cover;
+    std::optional<reverse_residual::FastNear> fast_cover;
     std::vector<uint8_t> dual_checked;
     std::unordered_map<Key,uint32_t,Hash> best_g;
     Queue weighted_open, admissible_open;
@@ -170,12 +172,14 @@ public:
         RootPatternTracker::Packed tracked=tracker?tracker->root():RootPatternTracker::Packed{};
         add(pack(start),NONE,0,std::max(h(start),RootPatternTracker::sum(tracked)),255,uint8_t(blank(start)),tracked);
     }
-    void enable_reverse_cover(unsigned stride,unsigned integer_cap=0){
+    void enable_reverse_cover(unsigned stride,unsigned integer_cap=0,bool fast=false){
         if(!stride)return;
         if(!PackedRecords||!compact||!fast_state||!bucket_lower||!grouped_open||tracker||dual_lazy_window>=0||bound_cache||
             heuristic.pdbs.size()!=1||!heuristic.symmetry||heuristic.dynamic_partitions||heuristic.line_fusion||heuristic.dual_mixed)
             throw std::invalid_argument("reverse cover gate requires plain packed symmetric 6666");
-        reverse_cover.emplace(heuristic.pdbs[0]);reverse_cover_stride=stride;reverse_integer_cap=integer_cap;
+        if(fast){if(integer_cap)throw std::invalid_argument("fast fractional only");fast_cover.emplace(heuristic.pdbs[0]);}
+        else reverse_cover.emplace(heuristic.pdbs[0]);
+        reverse_cover_stride=stride;reverse_integer_cap=integer_cap;
     }
     // Keep every improving live frontier node and its immutable parent chain.
     // Forget only closed/stale nodes not needed by those chains. Forgetting a
@@ -351,7 +355,8 @@ public:
                 if(++reverse_cover_ticks%reverse_cover_stride==0){
                     ++result.reverse_cover_evaluated;
                     auto stamp=std::chrono::steady_clock::now();
-                    auto v=reverse_cover->eval(unpack(r.key()),false,nullptr,upper-int(r.g()),reverse_integer_cap);
+                    auto b=unpack(r.key());
+                    auto v=fast_cover?fast_cover->eval(b,upper-int(r.g())):reverse_cover->eval(b,false,nullptr,upper-int(r.g()),reverse_integer_cap);
                     result.reverse_cover_ns+=std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now()-stamp).count();
                     result.reverse_cover_lookups+=v.lookups;
                     result.reverse_integer_calls+=v.integer_calls;result.reverse_integer_visits+=v.integer_visits;

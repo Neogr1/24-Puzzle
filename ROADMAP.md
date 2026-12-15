@@ -186,3 +186,5 @@
 - 2026-12-15: Checkpoint/Route Union750회 완료. RevWindow4/RevSelect/RevSplice/RevBoth W/T/L2/146/2,3/144/3,3/144/3,3/144/3 vs Rev8. Route Union 직접 gain0/300, 미채택. [Reverse Beam Meeting600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49338831284), [Rev8 Uniform Confirmation600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49339023796) 등록. 01:46 KST 신규 Meeting18 실행/2 대기, uniform20 대기. 30초 전체 최고 Rev8 454/496(91.53%), 제품 유지.
 
 - 2026-12-15: Rev8 uniform confirmation600회 완료, Fresh/Holdout Warm2 102.50/104.82 → Rev8 102.34/104.60, W/T/L21/175/4 vs Warm2. Reverse Beam Meeting600회 완료, RevBeam8/RevMeet8/RevMeet2 W/T/L1/146/3,1/146/3,0/148/2 vs Rev8, direct meeting gain0, 미채택. [Reverse Multi-Checkpoint600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49349021144) 등록, 동일30s 예산 내 서로 다른 역방향 목표를 순차 탐색. 02:32 KST 13 실행/7 대기. 제품 유지.
+
+- 2026-12-15: Multi-Checkpoint600회 완료. RevShort4/RevMulti4/RevMulti6 W/T/L1/146/3,3/140/7,2/145/3 vs Rev8; 두 번째 reverse 목표의 직접 개선7/5건에도 전체 우위 없음. [Bidirectional Seed Portfolio600회](https://github.com/Neogr1/24-Puzzle/actions/runs/49553184167) 등록, 초기5s를 정방향/독립 역방향으로 분할, 이후 동일 Rev8 정제. 22:38 KST 16 실행/4 대기. 제품 유지.

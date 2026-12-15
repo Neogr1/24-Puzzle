@@ -2,7 +2,7 @@ import csv,json,sys
 from pathlib import Path
 from score_quality import read_corpus,load_rows
 root=Path(sys.argv[1]);cases,_=read_corpus(sys.argv[2])
-modes=('risk5','policy5','dual5')
+modes=tuple(sys.argv[3:] or ['risk5','policy5','dual5'])
 rows={m:load_rows(root,m,cases) for m in modes}
 def q(r):return r['length'] if r['found'] else float('inf')
 out={}

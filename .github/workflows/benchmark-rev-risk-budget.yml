@@ -1,4 +1,4 @@
-name: Early boundary policy paired pilot
+name: Equal-width early beam pairing
 on:
   push:
     branches: ['research/beam-boundary-policy']
@@ -48,7 +48,7 @@ jobs:
             begin=$((shard*n/20)); count=$(((shard+1)*n/20-begin))
             for budget in 5; do
             out="results/${suite}_${budget}s"; mkdir -p "$out"
-            modes=(risk5 policy5 dual5)
+            modes=(risk5 pairbase5 pair5)
             for ((i=0;i<3;++i)); do
               mode=${modes[$(((i+shard)%3))]}
               cmd=(/tmp/layer_beam db "benchmarks/$suite.txt" "$mode" "$begin" "$count" "$budget")
@@ -77,8 +77,8 @@ jobs:
           for suite in korf50 fresh_uniform100; do
             for budget in 5; do
             out="results/${suite}_${budget}s"
-            python3 tools/score_quality.py "$out" --corpus "$suite.txt" --budget "$budget" --modes risk5 policy5 dual5 --json "$out/metrics.json" >> results/summary.md
-            python3 tools/score_rev_risk.py "$out" "$suite.txt" >> results/summary.md
+            python3 tools/score_quality.py "$out" --corpus "$suite.txt" --budget "$budget" --modes risk5 pairbase5 pair5 --json "$out/metrics.json" >> results/summary.md
+            python3 tools/score_rev_risk.py "$out" "$suite.txt" risk5 pairbase5 pair5 >> results/summary.md
             echo >> results/summary.md
             done
           done

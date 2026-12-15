@@ -1,0 +1,4 @@
+passes,mean_length,mean_expanded,wins,ties,losses
+core+diverse,106.44,1578255.5,0,100,0
+core+policy,106.28,1579404.04,9,88,3
+core+policy_diverse,106.24,1579423.04,11,87,2

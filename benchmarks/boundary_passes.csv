@@ -1,0 +1,10 @@
+width,passes,cases,exact,total_extra,worst,wins,ties,losses
+512,core+diverse,454,71,1786,14,0,454,0
+512,core+policy,454,83,1606,14,74,365,15
+512,core+policy_diverse,454,85,1604,14,73,368,13
+2048,core+diverse,454,173,918,10,0,454,0
+2048,core+policy,454,174,866,10,38,398,18
+2048,core+policy_diverse,454,182,838,10,39,406,9
+8192,core+diverse,454,249,506,6,0,454,0
+8192,core+policy,454,260,476,6,24,421,9
+8192,core+policy_diverse,454,265,454,6,30,419,5

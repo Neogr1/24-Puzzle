@@ -43,6 +43,8 @@ public:
         nodes.reserve(width*32+1);candidates.reserve(width*4);
         const bool deferred=rank_mode>=6;const unsigned chain_mode=deferred?5:rank_mode;
         std::vector<double> raw_scores;if(deferred)raw_scores.reserve(width*4);
+        std::vector<std::array<uint8_t,2>> distances;
+        if constexpr(Blend)distances.reserve(width*4);
         size_t size=1;while(size<width*8)size*=2;
         std::vector<uint32_t> slots(size,NONE);
         nodes.emplace_back(pack(start),NONE,unsigned(h(start)),unsigned(blank(start)),255);
@@ -53,6 +55,7 @@ public:
             ++stats.layers;candidates.clear();raw_scores.clear();std::fill(slots.begin(),slots.end(),NONE);
             bool improved=false;
             const bool learned=boundary_policy&&depth<40;
+            if constexpr(Blend)distances.clear();
             for(size_t i=begin;i<end;++i){
                 if((stats.expanded&127)==0&&Clock::now()>=deadline)return improved;
                 auto r=nodes[i];if(depth+int(r.h())>=upper)continue;
@@ -78,6 +81,7 @@ public:
                         double raw=chain_base(tile_sum+table[tile][z]-table[tile][q],m,lc,v,q);
                         // Pairwise preference only. The shift keeps the packed score positive.
                         if(learned)raw=64+1.90713762*raw+.80541730*m-.90332832*lc+.05113979*md(q,BLANK);
+                        if constexpr(Blend)if(depth<40)distances.push_back({uint8_t(m),uint8_t(lc)});
                         raw_scores.push_back(raw);}else if(rank_mode){if(rank_mode>=4){std::swap(b[z],b[q]);const auto& table=chain_tiles[rank_mode-4];rank=rank_v2_quantize(chain_score(b,q,tile_sum+table[tile][z]-table[tile][q],inc.child_md(tile,q,z),lc,v,rank_mode));std::swap(b[z],b[q]);}else rank=rank_mode==3?rank_v2_quantize(rank_v2_score(tile_sum+rank_v2_tiles[tile][z]-rank_v2_tiles[tile][q],inc.child_md(tile,q,z),lc,v,q)):beam_rank(inc.child_md(tile,q,z),lc,v,misplaced+int(tile==q)-int(tile==z),q);++stats.rank_evaluations;}
                     slots[slot]=uint32_t(candidates.size());candidates.emplace_back(k,uint32_t(i),unsigned(v),unsigned(q),unsigned(m),rank);
                 }
@@ -112,18 +116,22 @@ public:
                             auto& n=candidates[j];
                             if(!((partial_boundary&&n.h()==cutoff)||(partial_explore&&n.h()==cutoff+2)))continue;
                             Board child=unpack(n.key);int blank_pos=int(n.z());
-                            double score=learned?raw_scores[j]-.20066759*downhill_degree(child,blank_pos)
+                            double score;
+                            if constexpr(Blend){
+                                if(depth<40){
+                                    auto [m,l]=distances[j];
+                                    int degree=downhill_degree(child,blank_pos);
+                                    int path4=downhill_path(child,blank_pos,1u<<blank_pos,4);
+                                    double raw=raw_scores[j];
+                                    double core=std::max(0.,raw+(.49426770838632905-.0730330678907805*degree
+                                        +.0004227221284849833*direct_chain(child,blank_pos)-.10601872597489809*path4));
+                                    double adjusted=raw+(.80541730*m-.90332832*l+.05113979*md(blank_pos,BLANK)
+                                        -.20066759*degree-.42622578*path4)/1.90713762;
+                                    score=16+.75*core+.25*adjusted;
+                                }else score=chain_local(child,blank_pos,raw_scores[j],5);
+                            }else score=learned?raw_scores[j]-.20066759*downhill_degree(child,blank_pos)
                                 -.42622578*downhill_path(child,blank_pos,1u<<blank_pos,4)
                                 :chain_local(child,blank_pos,raw_scores[j],5);
-                            if constexpr(Blend){
-                                // Reference implementation: rescale the learned cost to unit Chain-base weight.
-                                if(depth<40){
-                                    double adjusted=raw_scores[j]+(.80541730*manhattan(child)-.90332832*line_conflict(child)
-                                        +.05113979*md(blank_pos,BLANK)-.20066759*downhill_degree(child,blank_pos)
-                                        -.42622578*downhill_path(child,blank_pos,1u<<blank_pos,4))/1.90713762;
-                                    score=16+.75*score+.25*adjusted;
-                                }
-                            }
                             const unsigned rank=rank_v2_quantize(std::clamp(score,0.,127.98));
                             n.meta=(n.meta&((1u<<17)-1))|(rank<<17);++stats.rank_evaluations;
                         }

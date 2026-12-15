@@ -1,0 +1,140 @@
+#pragma once
+#include "pdb.hpp"
+#include "reverse_corner.hpp"
+#include <map>
+namespace p24::reverse_residual {
+// All values are in EXTRA MOVE PAIRS above each actual tile's MD.
+// For a group G from shifted target c, reverse-normalized PDB supplies
+// D_G(c,goal). For any path from b to goal, prepend the inverse bridge
+// c->b: D_G(c,goal) <= bridge_G + moves_G(b,goal).
+// Thus the per-group residual after subtracting bridge_G and MD_G(b)
+// is admissible, even when different shifted partitions overlap.
+struct Constraint {uint32_t mask;int pairs;};
+struct Value {
+    int base=0, scalar=0, group=0, disjoint=0, fractional=0;
+    uint64_t constraints=0, lookups=0, cover_visits=0;
+};
+inline int packing(const std::vector<Constraint>& sorted,uint64_t& visits){
+    int best=0;
+    auto dfs=[&](auto&& self,size_t i,uint32_t used,int sum,int left)->void{
+        ++visits;best=std::max(best,sum);
+        if(!left)return;
+        for(;i<sorted.size();++i){
+            auto a=sorted[i];
+            if(sum+left*a.pairs<=best)break;
+            if(!(used&a.mask))self(self,i+1,used|a.mask,sum+a.pairs,left-1);
+        }
+    };
+    dfs(dfs,0,0,0,4);return best;
+}
+// Construct certified fractional dual solutions with exact integer
+// capacities, no floating-point LP or uncertified rounding.
+// If sum weights on each tile <= denominator, ceil(weighted demand /
+// denominator) is a valid lower bound on total integer extra pairs.
+inline int fractional(const std::vector<Constraint>& rows){
+    int best=0;
+    for(int den:{2,3,4})for(int offset=0;offset<std::min<int>(8,rows.size());++offset){
+        std::array<int,24> capacity;capacity.fill(den);int weighted=0;
+        auto use=[&](const Constraint& r,int cap){
+            int w=cap;
+            for(uint32_t x=r.mask;x;x&=x-1)w=std::min(w,capacity[std::countr_zero(x)]);
+            for(uint32_t x=r.mask;x;x&=x-1)capacity[std::countr_zero(x)]-=w;
+            weighted+=w*r.pairs;
+        };
+        // Seed one unit on a different group, then round-robin one unit
+        // per group so overlap may be exploited rather than only packing.
+        use(rows[offset],1);
+        for(int pass=0;pass<den;++pass)
+            for(size_t i=0;i<rows.size();++i)use(rows[(i+offset)%rows.size()],1);
+        for(int x:capacity)if(x<0)throw std::logic_error("dual capacity");
+        best=std::max(best,(weighted+den-1)/den);
+    }
+    return best;
+}
+struct Evaluator {
+    const Pdb& pdb;
+    explicit Evaluator(const Pdb& p):pdb(p){
+        if(!p.zero_mode||p.groups!=partition("6666"))throw std::invalid_argument("requires exact zero-aware 6666");
+    }
+    Value eval(const Board& b,bool all_corners,const std::array<int,25>* witness_cost=nullptr)const{
+        Value out;
+        const int md0=manhattan(b),lc=line_conflict(b),z=blank(b);
+        Board pos{};for(int i=0;i<N;++i)pos[b[i]]=i;
+        std::map<uint32_t,int> unique;
+        auto add=[&](uint32_t mask,int moves){
+            if(std::popcount(mask)!=6||(mask>>BLANK))throw std::logic_error("actual tile group");
+            int md_g=0,actual=0;
+            for(uint32_t x=mask;x;x&=x-1){int t=std::countr_zero(x);md_g+=md(pos[t],t);if(witness_cost)actual+=(*witness_cost)[t];}
+            // The total moves of each tile have its Manhattan parity.
+            int demand=std::max(0,(moves-md_g+1)/2);
+            if(witness_cost&&md_g+2*demand>actual)throw std::logic_error("per-group witness violation");
+            auto& v=unique[mask];v=std::max(v,demand);return md_g+2*demand;
+        };
+        out.base=lc;
+        for(int s=0;s<2;++s){
+            int sum=0;
+            for(size_t g=0;g<pdb.groups.size();++g){
+                U64 id=0;int d=0;uint32_t mask=0;
+                for(int label:pdb.groups[g]){
+                    int t=s?transpose(label):label,at=s?transpose(pos[t]):pos[t];
+                    id=(id<<5)|at;d+=md(label,at);mask|=1u<<t;
+                }
+                int v=pdb.lookup(g,id,d,s?transpose(z):z);++out.lookups;
+                sum+=add(mask,v);
+            }
+            out.base=std::max(out.base,sum);
+        }
+        out.scalar=out.group=out.base;
+        int near=100;for(int corner:{0,4,20,24})near=std::min(near,md(z,corner));
+        for(int corner:{0,4,20,24}){
+            int cost=md(z,corner);
+            if(!all_corners&&cost!=near)continue;
+            Board previous{};
+            for(bool horizontal_first:{true,false}){
+                auto c=b;std::array<int,25> bridge{};
+                auto axis=[&](bool horizontal){
+                    while((horizontal?blank(c)%5:blank(c)/5)!=(horizontal?corner%5:corner/5)){
+                        int at=blank(c);
+                        int m=horizontal?(at%5<corner%5?1:0):(at/5<corner/5?3:2);
+                        int q=neighbor(at,m);++bridge[c[q]];reverse_corner::step(c,m);
+                    }
+                };
+                axis(horizontal_first);axis(!horizontal_first);
+                if(!horizontal_first&&c==previous)continue;
+                previous=c;
+                auto rp=reverse_corner::normalize(c);
+                Board inv_label{},rp_pos{};
+                for(int i=0;i<N;++i){
+                    inv_label[reverse_corner::rotate(i,rp.rotation)]=c[i];
+                    rp_pos[rp.board[i]]=i;
+                }
+                int raw_max=line_conflict(rp.board);
+                for(int s=0;s<2;++s){
+                    int raw=0,corrected=0;
+                    for(size_t g=0;g<pdb.groups.size();++g){
+                        U64 id=0;int d=0,penalty=0;uint32_t mask=0;
+                        for(int label:pdb.groups[g]){
+                            int t=s?transpose(label):label,at=s?transpose(rp_pos[t]):rp_pos[t];
+                            int actual=inv_label[t];id=(id<<5)|at;d+=md(label,at);
+                            mask|=1u<<actual;penalty+=bridge[actual];
+                        }
+                        int v=pdb.lookup(g,id,d,s?transpose(rp_pos[BLANK]):rp_pos[BLANK]);++out.lookups;
+                        raw+=v;corrected+=add(mask,v-penalty);
+                    }
+                    raw_max=std::max(raw_max,raw);
+                    out.group=std::max(out.group,corrected);
+                }
+                out.scalar=std::max(out.scalar,raw_max-cost);
+            }
+        }
+        out.group=std::max(out.group,out.scalar);
+        std::vector<Constraint> rows;
+        for(auto [m,d]:unique)if(d>0)rows.push_back({m,d});
+        std::sort(rows.begin(),rows.end(),[](auto a,auto b){return a.pairs!=b.pairs?a.pairs>b.pairs:a.mask<b.mask;});
+        out.constraints=rows.size();
+        out.disjoint=std::max(out.group,md0+2*packing(rows,out.cover_visits));
+        out.fractional=std::max(out.disjoint,md0+2*fractional(rows));
+        return out;
+    }
+};
+}

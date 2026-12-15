@@ -13,20 +13,23 @@ for path in sys.argv[1:]:
         for row in csv.DictReader(stream):
             ref, i, m = (int(row[k]) for k in ("reference", "case", "mode"))
             corpus = known if ref >= 0 else unknown
-            if ref != corpus[i][0] or not 0 <= m <= 3:
+            if ref != corpus[i][0] or not 0 <= m <= 4:
                 raise ValueError("unexpected reference or mode")
             key = ref >= 0, i, m
             if key in rows:
                 raise ValueError("duplicate case")
             rows[key] = tuple(int(row[k]) for k in ("length", "expanded", "peak_records"))
 
+schedules = [("wide",[0]), ("split",[1,2]), ("learned_split",[1,3])]
+if any(m == 4 for _,_,m in rows):
+    schedules.append(("blend25",[4]))
 out = csv.writer(sys.stdout, lineterminator="\n")
 out.writerow(["suite","schedule","cases","mean_length","exact","mean_expanded","peak_records","wins","ties","losses"])
 for labeled, count in [(False, 100), (True, 454)]:
     ids = sorted({i for flag,i,_ in rows if flag == labeled})
     if len(ids) != count:
         raise ValueError("missing boards")
-    for schedule, modes in [("wide",[0]), ("split",[1,2]), ("learned_split",[1,3])]:
+    for schedule, modes in schedules:
         lengths, work, peaks, diff = [], [], [], []
         for i in ids:
             passes = [rows[labeled,i,m] for m in modes]

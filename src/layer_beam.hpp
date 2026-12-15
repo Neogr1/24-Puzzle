@@ -32,7 +32,7 @@ class LayerBeam {
 public:
     LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0,bool policy=false):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode),boundary_policy(policy){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
-    template<class Observer=std::nullptr_t>
+    template<bool Blend=false,class Observer=std::nullptr_t>
     bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower,Observer observe=nullptr){
         if(!width||width>65536)throw std::invalid_argument("beam width");
         ++stats.passes;
@@ -115,6 +115,15 @@ public:
                             double score=learned?raw_scores[j]-.20066759*downhill_degree(child,blank_pos)
                                 -.42622578*downhill_path(child,blank_pos,1u<<blank_pos,4)
                                 :chain_local(child,blank_pos,raw_scores[j],5);
+                            if constexpr(Blend){
+                                // Reference implementation: rescale the learned cost to unit Chain-base weight.
+                                if(depth<40){
+                                    double adjusted=raw_scores[j]+(.80541730*manhattan(child)-.90332832*line_conflict(child)
+                                        +.05113979*md(blank_pos,BLANK)-.20066759*downhill_degree(child,blank_pos)
+                                        -.42622578*downhill_path(child,blank_pos,1u<<blank_pos,4))/1.90713762;
+                                    score=16+.75*score+.25*adjusted;
+                                }
+                            }
                             const unsigned rank=rank_v2_quantize(std::clamp(score,0.,127.98));
                             n.meta=(n.meta&((1u<<17)-1))|(rank<<17);++stats.rank_evaluations;
                         }

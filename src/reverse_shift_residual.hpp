@@ -2,6 +2,8 @@
 #include "pdb.hpp"
 #include "reverse_corner.hpp"
 #include "reverse_integer_cover.hpp"
+#include "reverse_axis_integer_cover.hpp"
+#include <chrono>
 #include <map>
 namespace p24::reverse_residual {
 // All values are in EXTRA MOVE PAIRS above each actual tile's MD.
@@ -14,6 +16,8 @@ struct Constraint {uint32_t mask;int pairs;};
 struct Value {
     int base=0, scalar=0, group=0, disjoint=0, fractional=0, integer=0;
     uint64_t integer_visits=0,integer_unknown=0;
+    int axis_integer=0,axis_inversion=0;
+    uint64_t axis_visits=0,axis_unknown=0,axis_ns=0,inv_visits=0,inv_unknown=0,inv_ns=0;
     uint64_t constraints=0, lookups=0, cover_visits=0;
 };
 inline int packing(const std::vector<Constraint>& sorted,uint64_t& visits){
@@ -58,7 +62,7 @@ struct Evaluator {
     explicit Evaluator(const Pdb& p):pdb(p){
         if(!p.zero_mode||p.groups!=partition("6666"))throw std::invalid_argument("requires exact zero-aware 6666");
     }
-    Value eval(const Board& b,bool all_corners,const std::array<int,25>* witness_cost=nullptr)const{
+    Value eval(const Board& b,bool all_corners,const std::array<int,25>* witness_cost=nullptr,const std::array<int,48>* axis_witness=nullptr)const{
         Value out;
         const int md0=manhattan(b),lc=line_conflict(b),z=blank(b);
         Board pos{};for(int i=0;i<N;++i)pos[b[i]]=i;
@@ -179,6 +183,81 @@ struct Evaluator {
                 if(status==IntegerCover::Status::feasible)break;
                 ++budget;out.integer=md0+2*budget;
             }
+        }
+        out.axis_integer=out.axis_inversion=out.integer;
+        if(all_corners){
+            // Low 24 bits: vertical pairs; high 24: horizontal pairs.
+            // A group total constrains both, but a row inversion requires
+            // vertical movement and a column inversion horizontal movement.
+            using C=AxisIntegerCover;
+            using Clock=std::chrono::steady_clock;
+            auto stamp=Clock::now();
+            std::map<uint64_t,int> demands;
+            auto add_axis=[&](uint64_t mask,int demand){
+                if(demand<=0)return;
+                if(axis_witness){
+                    int actual=0;
+                    for(uint64_t x=mask;x;x&=x-1){
+                        int bit=std::countr_zero(x),t=bit%24;
+                        int d=bit<24?std::abs(pos[t]/5-t/5):std::abs(pos[t]%5-t%5);
+                        int extra=(*axis_witness)[bit]-d;
+                        if(extra<0||(extra&1))throw std::logic_error("axis witness parity");
+                        actual+=extra/2;
+                    }
+                    if(actual<demand)throw std::logic_error("axis witness constraint");
+                }
+                demands[mask]=std::max(demands[mask],demand);
+            };
+            for(auto r:rows)add_axis(uint64_t(r.mask)|(uint64_t(r.mask)<<24),r.pairs);
+            for(int axis=0;axis<2;++axis)for(int l=0;l<5;++l){
+                int tiles[5],seq[5],n=0,len=0;uint64_t mask=0;
+                for(int j=0;j<5;++j){
+                    int t=b[axis?5*j+l:5*l+j];
+                    if(t==BLANK||(axis?t%5:t/5)!=l)continue;
+                    tiles[n++]=t;mask|=uint64_t(1)<<(t+24*axis);
+                    auto it=std::lower_bound(seq,seq+len,t);if(it==seq+len)++len;*it=t;
+                }
+                add_axis(mask,n-len);
+                for(int i=0;i<n;++i)for(int j=i+1;j<n;++j)if(tiles[i]>tiles[j])
+                    add_axis((uint64_t(1)<<(tiles[i]+24*axis))|(uint64_t(1)<<(tiles[j]+24*axis)),1);
+            }
+            auto prove=[&](int bound,uint64_t& visits,uint64_t& unknown){
+                std::vector<C::Row> input;
+                for(auto [m,d]:demands)input.push_back({m,d});
+                C proof(std::move(input));
+                int budget=(bound-md0)/2;
+                for(int round=0;round<2;++round){
+                    auto status=proof.check(budget,5000);visits+=proof.visits;
+                    if(status==C::Status::unknown){++unknown;break;}
+                    if(status==C::Status::feasible)break;
+                    ++budget;bound=md0+2*budget;
+                }
+                return bound;
+            };
+            out.axis_integer=prove(out.integer,out.axis_visits,out.axis_unknown);
+            auto after=Clock::now();out.axis_ns=std::chrono::duration_cast<std::chrono::nanoseconds>(after-stamp).count();
+            // In the row-major order of any tile subset, a horizontal
+            // move cannot change relative order; a vertical move can
+            // cross at most four numbered positions. Transpose for H.
+            // Therefore every subset supplies a directional move lower bound.
+            auto inversions=[&](uint32_t mask,int axis){
+                int inv=0,md_axis=0;uint32_t seen=0;
+                for(int p=0;p<N;++p){
+                    int at=axis?transpose(p):p,t=b[at];
+                    if(t==BLANK||!(mask&(1u<<t)))continue;
+                    int label=axis?transpose(t):t;
+                    inv+=std::popcount(seen&~((1u<<(label+1))-1));
+                    seen|=1u<<label;
+                    md_axis+=std::abs(p/5-label/5);
+                }
+                int bound=(inv+3)/4;
+                add_axis(uint64_t(mask)<<(24*axis),std::max(0,(bound-md_axis+1)/2));
+            };
+            // All original and transformed PDB groups, including zero residual.
+            for(auto [mask,demand]:unique){(void)demand;inversions(mask,0);inversions(mask,1);}
+            inversions((1u<<24)-1,0);inversions((1u<<24)-1,1);
+            out.axis_inversion=prove(out.axis_integer,out.inv_visits,out.inv_unknown);
+            out.inv_ns=std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now()-after).count();
         }
         return out;
     }

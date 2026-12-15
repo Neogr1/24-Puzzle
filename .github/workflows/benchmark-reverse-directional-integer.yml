@@ -1,0 +1,37 @@
+name: Reverse directional integer and subset inversion audit
+on:
+  push:
+    branches: ['research/reverse-directional-integer']
+    paths: ['.github/workflows/benchmark-reverse-directional-integer.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: dpkg -s zlib1g-dev time >/dev/null 2>&1 || sudo apt-get install -y zlib1g-dev time
+      - run: g++ -std=c++20 -O3 -Wall -Wextra -Isrc tests/reverse_shift_residual_audit.cpp -lz -o /tmp/reverse_residual
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          bash tools/capture_benchmark_env.sh > results/environment.txt
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o results/audit.time taskset -c "$cpu" /tmp/reverse_residual db > results/bounds.csv
+          python3 tools/score_reverse_shift_residual.py results/bounds.csv | tee -a "$GITHUB_STEP_SUMMARY"
+          cat results/audit.time | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: reverse-directional-integer-audit
+          path: results/
+          if-no-files-found: error

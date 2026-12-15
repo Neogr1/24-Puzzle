@@ -1,0 +1,44 @@
+name: Beam first-loss residual proof diagnostic
+on:
+  push:
+    branches: ['research/beam-boundary-proof-audit']
+    paths: ['.github/workflows/benchmark-beam-boundary-proof.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49288509047'
+          name: rev8-full-phase-a-results
+          path: witnesses
+      - run: dpkg -s zlib1g-dev time >/dev/null 2>&1 || sudo apt-get install -y zlib1g-dev time
+      - run: g++ -std=c++20 -O3 -Wall -Wextra -Isrc tests/beam_boundary_proof.cpp -lz -o /tmp/proof
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          python3 tools/export_rev8_witnesses.py witnesses/deepcubea496_30s > /tmp/witnesses.txt
+          test "$(wc -l < /tmp/witnesses.txt)" = 454
+          bash tools/capture_benchmark_env.sh > results/environment.txt
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o results/audit.time taskset -c "$cpu" /tmp/proof db < /tmp/witnesses.txt > results/proofs.csv
+          python3 tools/score_beam_boundary_proof.py results/proofs.csv | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: beam-boundary-proof-results
+          path: results/
+          if-no-files-found: error

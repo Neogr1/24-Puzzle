@@ -1,0 +1,7 @@
+suite,stage,cases,wins,ties,losses,net_moves_saved,control_total,candidate_total
+korf50,beam,50,2,47,1,4,5117,5113
+korf50,reverse,50,2,47,1,4,5101,5097
+korf50,final,50,0,49,1,-2,5077,5079
+fresh_uniform100,beam,100,3,94,3,0,10306,10306
+fresh_uniform100,reverse,100,1,97,2,-2,10270,10272
+fresh_uniform100,final,100,0,99,1,-2,10236,10238

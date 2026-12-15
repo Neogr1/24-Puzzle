@@ -1,6 +1,7 @@
 #pragma once
 #include "pdb.hpp"
 #include "reverse_corner.hpp"
+#include "reverse_integer_cover.hpp"
 #include <map>
 #include <climits>
 namespace p24::reverse_residual {
@@ -14,6 +15,7 @@ struct Constraint {uint32_t mask;int pairs;};
 struct Value {
     int base=0, scalar=0, group=0, disjoint=0, fractional=0;
     uint64_t constraints=0, lookups=0, cover_visits=0;
+    uint64_t integer_calls=0,integer_visits=0,integer_proved=0,integer_unknown=0;
 };
 inline int packing(const std::vector<Constraint>& sorted,uint64_t& visits){
     int best=0;
@@ -57,7 +59,7 @@ struct Evaluator {
     explicit Evaluator(const Pdb& p):pdb(p){
         if(!p.zero_mode||p.groups!=partition("6666"))throw std::invalid_argument("requires exact zero-aware 6666");
     }
-    Value eval(const Board& b,bool all_corners,const std::array<int,25>* witness_cost=nullptr,int target=INT_MAX)const{
+    Value eval(const Board& b,bool all_corners,const std::array<int,25>* witness_cost=nullptr,int target=INT_MAX,unsigned integer_cap=0)const{
         Value out;
         const int md0=manhattan(b),lc=line_conflict(b),z=blank(b);
         Board pos{};for(int i=0;i<N;++i)pos[b[i]]=i;
@@ -137,6 +139,36 @@ struct Evaluator {
         out.constraints=rows.size();
         out.disjoint=std::max(out.group,md0+2*packing(rows,out.cover_visits));
         out.fractional=out.disjoint>=target?out.disjoint:std::max(out.disjoint,md0+2*fractional(rows));
+        // Only prove that a strictly improving solution is impossible.
+        // Keep the fractional certificate on UNKNOWN or FEASIBLE.
+        if(integer_cap&&target!=INT_MAX&&out.fractional<target){
+            std::map<uint32_t,int> demands;
+            for(auto r:rows)demands[r.mask]=r.pairs;
+            for(int axis=0;axis<2;++axis)for(int l=0;l<5;++l){
+                int tiles[5],seq[5],n=0,len=0;uint32_t mask=0;
+                for(int j=0;j<5;++j){
+                    int t=b[axis?5*j+l:5*l+j];
+                    if(t==BLANK||(axis?t%5:t/5)!=l)continue;
+                    tiles[n++]=t;mask|=1u<<t;
+                    auto it=std::lower_bound(seq,seq+len,t);if(it==seq+len)++len;*it=t;
+                }
+                if(n>len)demands[mask]=std::max(demands[mask],n-len);
+                for(int i=0;i<n;++i)for(int j=i+1;j<n;++j)if(tiles[i]>tiles[j]){
+                    uint32_t m=(1u<<tiles[i])|(1u<<tiles[j]);demands[m]=std::max(demands[m],1);
+                }
+            }
+            std::vector<IntegerCover::Row> input;
+            for(auto [mask,demand]:demands)if(demand>0)input.push_back({mask,demand});
+            IntegerCover proof(std::move(input));
+            const int budget=(target-md0-1)/2;
+            ++out.integer_calls;
+            auto status=proof.check(budget,integer_cap);
+            out.integer_visits=proof.visits;
+            if(status==IntegerCover::Status::infeasible){
+                ++out.integer_proved;out.fractional=std::max(out.fractional,md0+2*(budget+1));
+            }
+            if(status==IntegerCover::Status::unknown)++out.integer_unknown;
+        }
         return out;
     }
 };

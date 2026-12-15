@@ -7,8 +7,8 @@ rows={m:load_rows(root,m,cases) for m in modes}
 def q(r):return r['length'] if r['found'] else float('inf')
 out={}
 for m in modes:
-    pairs=[(q(rows[m][i]),q(rows['risk5'][i])) for i in cases]
-    v={'wtl_vs_risk5':[sum(a<b for a,b in pairs),sum(a==b for a,b in pairs),sum(a>b for a,b in pairs)]}
+    pairs=[(q(rows[m][i]),q(rows[modes[0]][i])) for i in cases]
+    v={'wtl_vs_'+modes[0]:[sum(a<b for a,b in pairs),sum(a==b for a,b in pairs),sum(a>b for a,b in pairs)]}
     raw=[r for f in root.glob(m+'_*.csv') for r in csv.DictReader(f.open())]
     assert len(raw)==len(cases)
     v['seed_found']=sum(int(r['beam_seed'])>=0 for r in raw)
@@ -28,5 +28,11 @@ for m in modes:
     v['mean_forward_lower']=sum(int(r['forward_lower']) for r in raw)/len(raw)
     assert all(int(r['reverse_gain'])>=0 and int(r['reverse_gain'])%2==0 for r in raw)
     v['warm_expanded']=sum(int(r['warm_exp']) for r in raw)
+    if 'policy_passes' in raw[0]:
+        for field in ('policy_passes','policy_gain'):
+            v[field]=sum(int(r[field]) for r in raw)
+        v['policy_boards']=sum(int(r['policy_passes'])>0 for r in raw)
+        v['policy_improved']=sum(int(r['policy_gain'])>0 for r in raw)
+        assert all(0<=int(r['policy_passes'])<=int(r['beam_passes']) and int(r['policy_gain'])%2==0 for r in raw)
     out[m]=v
 print(json.dumps(out,indent=2))

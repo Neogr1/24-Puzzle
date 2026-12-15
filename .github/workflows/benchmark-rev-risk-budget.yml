@@ -1,7 +1,7 @@
-name: Equal-width early beam pairing
+name: Rev8 stalled beam policy 30s
 on:
   push:
-    branches: ['research/beam-boundary-policy']
+    branches: ['research/rev8-stall-policy']
     paths: ['.github/workflows/benchmark-rev-risk-budget.yml']
   workflow_dispatch:
 permissions:
@@ -46,11 +46,11 @@ jobs:
           for suite in korf50 fresh_uniform100; do
             case "$suite" in korf50) n=50;; fresh_uniform100) n=100;; esac
             begin=$((shard*n/20)); count=$(((shard+1)*n/20-begin))
-            for budget in 5; do
+            for budget in 30; do
             out="results/${suite}_${budget}s"; mkdir -p "$out"
-            modes=(risk5 pairbase5 pair5)
-            for ((i=0;i<3;++i)); do
-              mode=${modes[$(((i+shard)%3))]}
+            modes=(rev8 stall8)
+            for ((i=0;i<2;++i)); do
+              mode=${modes[$(((i+shard)%2))]}
               cmd=(/tmp/layer_beam db "benchmarks/$suite.txt" "$mode" "$begin" "$count" "$budget")
               /usr/bin/time -f 'peak_rss_kib=%M wall_seconds=%e' -o "$out/${mode}_$shard.time" taskset -c "$cpu" "${cmd[@]}" > "$out/${mode}_$shard.csv"
             done
@@ -58,7 +58,7 @@ jobs:
           done
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: rev-risk-budget-${{ matrix.shard }}
+          name: rev8-stall-${{ matrix.shard }}
           path: results/
           if-no-files-found: error
   summary:
@@ -68,22 +68,22 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: actions/download-artifact@v8.0.2
         with:
-          pattern: rev-risk-budget-*
+          pattern: rev8-stall-*
           path: results
           merge-multiple: true
       - run: |
           set -euo pipefail
           cat results/beam_audit.txt > results/summary.md
           for suite in korf50 fresh_uniform100; do
-            for budget in 5; do
+            for budget in 30; do
             out="results/${suite}_${budget}s"
-            python3 tools/score_quality.py "$out" --corpus "$suite.txt" --budget "$budget" --modes risk5 pairbase5 pair5 --json "$out/metrics.json" >> results/summary.md
-            python3 tools/score_rev_risk.py "$out" "$suite.txt" risk5 pairbase5 pair5 >> results/summary.md
+            python3 tools/score_quality.py "$out" --corpus "$suite.txt" --budget "$budget" --modes rev8 stall8 --json "$out/metrics.json" >> results/summary.md
+            python3 tools/score_rev_risk.py "$out" "$suite.txt" rev8 stall8 >> results/summary.md
             echo >> results/summary.md
             done
           done
           cat results/summary.md | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: rev-risk-budget-results
+          name: rev8-stall-results
           path: results/

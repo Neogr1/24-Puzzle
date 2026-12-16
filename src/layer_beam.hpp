@@ -9,9 +9,34 @@
 #include <numeric>
 #include <stdexcept>
 namespace p24 {
+// Rank-only conditional lookahead. The incoming inverse edge is excluded
+// because this beam will not expand it. Never write this value into state h.
+inline std::pair<int,int> boundary_look(Board b,int previous,unsigned depth,IncrementalHeuristic& inc,uint64_t& calls){
+    if(b==goal())return {0,1};
+    int z=blank(b),best=512,ways=0;inc.reset(b);
+    for(int m=0;m<4;++m){
+        int q=neighbor(z,m);if(q<0||q==previous)continue;
+        int t=b[q];std::swap(b[z],b[q]);int v=inc.after(b,t,q,z);++calls;
+        int score=1+v;
+        if(depth==2&&v!=0){
+            inc.move(b,t,q,z);
+            int second=512;
+            for(int a=0;a<4;++a){
+                int p=neighbor(q,a);if(p<0||p==z)continue;
+                int u=b[p];std::swap(b[q],b[p]);second=std::min(second,inc.after(b,u,p,q));++calls;
+                std::swap(b[q],b[p]);
+            }
+            std::swap(b[z],b[q]);inc.move(b,t,z,q);
+            score=std::max(score,2+second);
+        }else std::swap(b[z],b[q]);
+        if(score<best){best=score;ways=1;}else if(score==best)++ways;
+    }
+    return {best,ways};
+}
 struct BeamStats {
     uint64_t expanded=0,legal=0,inverse=0,duplicate=0,bound=0,enqueued=0,dropped=0,passes=0,layers=0,improvements=0;
     size_t peak_records=0;
+    uint64_t look_layers=0,look_candidates=0,look_evals=0,look_swaps=0,look_ns=0;
     uint64_t rank_evaluations=0,rank_truncations=0,rank_higher_kept=0,diversity_reserved=0,diversity_layers=0;
 };
 class LayerBeam {
@@ -23,6 +48,7 @@ class LayerBeam {
     BeamStats& stats;
     unsigned rank_mode=0;
     bool boundary_policy;
+    unsigned look_depth=0;
     using Clock=std::chrono::steady_clock;
     static uint64_t mix(uint64_t x){x^=x>>30;x*=0xbf58476d1ce4e5b9ULL;x^=x>>27;x*=0x94d049bb133111ebULL;return x^(x>>31);}
     static std::string path(const std::vector<Node>& nodes,uint32_t id){
@@ -30,7 +56,7 @@ class LayerBeam {
         std::reverse(p.begin(),p.end());return p;
     }
 public:
-    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0,bool policy=false):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode),boundary_policy(policy){if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
+    LayerBeam(const Board& b,const Heuristic& heuristic,BeamStats& s,unsigned mode=0,bool policy=false,unsigned look=0):start(b),h(heuristic),inc(h),stats(s),rank_mode(mode),boundary_policy(policy),look_depth(look){if(look>2||(look&&mode!=6))throw std::invalid_argument("look rank mode");if(mode>8||(mode&&(!h.fast_lines||h.line_fusion||h.dual_mixed||h.dynamic_partitions)))throw std::invalid_argument("beam rank mode");}
     // Incomplete search: a beam discard NEVER increases a certified lower bound.
     template<bool Blend=false,class Observer=std::nullptr_t>
     bool pass(size_t width,uint64_t salt,Clock::time_point deadline,std::string& best,bool& found,int lower,Observer observe=nullptr){
@@ -145,6 +171,52 @@ public:
                     if(size_t(last-first)<quota)throw std::logic_error("diversity quota");
                     if(size_t(last-first)>quota)std::nth_element(first,first+quota,last,better);
                     stats.diversity_reserved+=quota;++stats.diversity_layers;
+                }
+                // Reconsider only a narrow, same-h band at the core cutoff.
+                // No teacher label, no h modification, no change to beam width.
+                if(look_depth&&depth<40&&quota==0&&Clock::now()<deadline){
+                    auto stamp=Clock::now();
+                    std::vector<size_t> kept,dropped;
+                    for(size_t j=0;j<candidates.size();++j)if(candidates[j].h()==cutoff)
+                        (j<width?kept:dropped).push_back(j);
+                    size_t band=std::min({size_t(128),std::max(size_t(1),width/32),kept.size(),dropped.size()});
+                    if(band){
+                        auto prefer=[&](size_t a,size_t b){return better(candidates[a],candidates[b]);};
+                        auto worse=[&](size_t a,size_t b){return prefer(b,a);};
+                        if(kept.size()>band)std::nth_element(kept.begin(),kept.begin()+band,kept.end(),worse);
+                        if(dropped.size()>band)std::nth_element(dropped.begin(),dropped.begin()+band,dropped.end(),prefer);
+                        kept.resize(band);dropped.resize(band);
+                        struct Ranked {size_t i;int score,ways;};
+                        std::vector<Ranked> pool;pool.reserve(2*band);
+                        bool complete=true;
+                        for(auto* group:{&kept,&dropped}){
+                            for(size_t j:*group){
+                                if(Clock::now()>=deadline){complete=false;break;}
+                                auto& n=candidates[j];
+                                int prev=neighbor(n.z(),n.move()^1);
+                                auto [v,count]=boundary_look(unpack(n.key),prev,look_depth,inc,stats.look_evals);
+                                pool.push_back({j,v,count});++stats.look_candidates;
+                            }
+                            if(!complete)break;
+                        }
+                        if(complete){
+                            ++stats.look_layers;
+                            std::sort(pool.begin(),pool.end(),[&](auto a,auto b){
+                                if(a.score!=b.score)return a.score<b.score;
+                                if(a.ways!=b.ways)return a.ways>b.ways;
+                                return prefer(a.i,b.i);
+                            });
+                            std::vector<size_t> enter,leave;
+                            for(size_t j=0;j<pool.size();++j){
+                                if(j<band&&pool[j].i>=width)enter.push_back(pool[j].i);
+                                if(j>=band&&pool[j].i<width)leave.push_back(pool[j].i);
+                            }
+                            if(enter.size()!=leave.size())throw std::logic_error("look band");
+                            for(size_t j=0;j<enter.size();++j)std::swap(candidates[enter[j]],candidates[leave[j]]);
+                            stats.look_swaps+=enter.size();
+                        }
+                    }
+                    stats.look_ns+=std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now()-stamp).count();
                 }
                 if(rank_mode)for(size_t j=0;j<width;++j)stats.rank_higher_kept+=candidates[j].h()>cutoff;
                 if constexpr(!std::is_same_v<Observer,std::nullptr_t>)observe(depth+1,candidates,width,cutoff);

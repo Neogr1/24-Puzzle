@@ -1,0 +1,59 @@
+name: DFS scout sweep
+on:
+  push:
+    branches: ['research/paired-gap-dfs']
+    paths: ['.github/workflows/benchmark-dfs-tune.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        case: [229,318,156,272,443,183,198,205,343,153]
+        batch: [0,1]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: dpkg -s zlib1g-dev >/dev/null 2>&1 || sudo apt-get install -y zlib1g-dev
+      - run: g++ -std=c++20 -O3 -Isrc tests/dfs_tune.cpp -lz -o dfs_tune
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          bash tools/capture_benchmark_env.sh > results/environment.txt
+          git rev-parse HEAD > results/version.txt
+          ./dfs_tune db benchmarks/hard_seeded.txt ${{ matrix.case }} 360 450000000 ${{ matrix.batch }}
+          cat results/*.csv
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: tune-case-${{ matrix.case }}-${{ matrix.batch }}
+          path: results/
+          if-no-files-found: error
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: tune-case-*
+          path: results
+      - run: |
+          set -euo pipefail
+          test "$(find results -name "*.csv" | wc -l)" = 80
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: dfs-tune-results
+          path: results/
+

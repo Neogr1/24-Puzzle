@@ -62,6 +62,29 @@ def validate_pair(root, ids, budget, gate=6, earliest=30):
     for i,a,b in pairs:
         gap=int(a['pre_length'])-int(a['pre_lower'])
         print(f"| {i} | {a['reference']} | {a['split_at']} | {gap} | {a['length']} | {b['length']} | {a['certified']} | {b['certified']} |")
+    print()
+    print('| Seconds | Rev8 exact | Candidate exact | Rev8 extra | Candidate extra | Shorter | Same | Longer |')
+    print('|---:|---:|---:|---:|---:|---:|---:|---:|')
+    for t in sorted({s for s in [30,60,120,180,240,budget] if s<=budget}):
+        def excess(row):
+            values=[n for when,n in row['trace'] if when<=t]
+            return min(values)-int(row['reference']) if values else None
+        extra=[(excess(a),excess(b)) for _,a,b in pairs]
+        if any(x is None or y is None for x,y in extra):
+            print(f'| {t} | incomplete | incomplete | n/a | n/a | n/a | n/a | n/a |')
+            continue
+        x,y=zip(*extra)
+        print(f'| {t} | {x.count(0)} | {y.count(0)} | {sum(x)} | {sum(y)} | '
+              f'{sum(b<a for a,b in extra)} | {sum(b==a for a,b in extra)} | {sum(b>a for a,b in extra)} |')
+    print()
+    print('| Case | Rev8 first exact (s) | Candidate first exact (s) | Rev8 certified (s) | Candidate certified (s) |')
+    print('|---:|---:|---:|---:|---:|')
+    for i,a,b in pairs:
+        def first(r):
+            return next((f'{t:.3f}' for t,n in r['trace'] if n==int(r['reference'])), 'n/a')
+        def proof(r):
+            return f"{float(r['elapsed']):.3f}" if int(r['certified']) else 'n/a'
+        print(f'| {i} | {first(a)} | {first(b)} | {proof(a)} | {proof(b)} |')
     return pairs
 if __name__=='__main__':
     validate_pair(sys.argv[1],list(map(int,sys.argv[2].split(','))),int(sys.argv[3]),*map(int,sys.argv[4:]))

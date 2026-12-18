@@ -1,0 +1,59 @@
+name: Paired cold Rev8 and gap-triggered DFS
+on:
+  push:
+    branches: ['research/paired-gap-dfs']
+    paths: ['.github/workflows/benchmark-paired-gap.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        case: [343,183,198,205,41,351,424,172,272,318,364,443]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: dpkg -s zlib1g-dev >/dev/null 2>&1 || sudo apt-get install -y zlib1g-dev
+      - run: g++ -std=c++20 -O3 -Isrc tests/paired_gap.cpp -lz -o paired_gap
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          bash tools/capture_benchmark_env.sh > results/environment.txt
+          git rev-parse HEAD > results/version.txt
+          ./paired_gap db benchmarks/deepcubea496.txt ${{ matrix.case }} 300
+          python3 tools/score_paired_gap.py results ${{ matrix.case }} 300
+          cat results/*.csv
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: paired-gap-${{ matrix.case }}
+          path: results/
+          if-no-files-found: error
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: paired-gap-*
+          path: results
+      - run: |
+          set -euo pipefail
+          python3 tools/score_paired_gap.py results 343,183,198,205,41,351,424,172,272,318,364,443 300 | tee results/summary.md
+          cat results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: paired-comparison-results
+          path: results/

@@ -25,7 +25,7 @@ private:
     std::string current,answer;
     Clock::time_point deadline;
     uint64_t visits=0;
-    uint64_t expansions=0,cache_hits=0;
+    uint64_t expansions=0,cache_hits=0,heuristic_evals=0;
     size_t used=0;
     struct Child {int move,pos,tile,h;Key key;};
     Status dfs(Key key,int z,int prev,int g,int h,int bound){
@@ -42,7 +42,7 @@ private:
             if(prev>=0&&m==(prev^1))continue;
             int p=neighbor(z,m);if(p<0)continue;
             int tile=board[p];std::swap(board[z],board[p]);
-            int hv=evaluator.after(board,tile,p,z);
+            ++heuristic_evals;int hv=evaluator.after(board,tile,p,z);
             std::swap(board[z],board[p]);
             if(g+1+hv<=bound)children[count++]={m,p,tile,hv,moved_key(key,z,p,tile)};
         }
@@ -66,8 +66,9 @@ private:
         return Status::exhausted;
     }
 public:
-    BoundedPolisher(const Board& b,const Heuristic& h,size_t cap):start(b),board(b),heuristic(h),evaluator(h){
-        size_t slots=1;while(slots<=cap/2&&slots<(1u<<20))slots*=2;
+    BoundedPolisher(const Board& b,const Heuristic& h,size_t cap,size_t max_slots=(1u<<20)):start(b),board(b),heuristic(h),evaluator(h){
+        if(!max_slots||(max_slots&(max_slots-1)))throw std::invalid_argument("bounded table slots must be a power of two");
+        size_t slots=1;while(slots<=cap/2&&slots<max_slots)slots*=2;
         tt.resize(slots);evaluator.reset(board);
     }
     Status run(int bound,Clock::time_point end){
@@ -80,6 +81,7 @@ public:
     const std::string& path()const{return answer;}
     uint64_t expanded()const{return expansions;}
     uint64_t hits()const{return cache_hits;}
+    uint64_t evaluations()const{return heuristic_evals;}
     size_t records()const{return used;}
 };
 inline void test_bounded_polisher(){
@@ -110,3 +112,4 @@ inline void test_bounded_polisher(){
     std::cout<<"PASS bounded DFS exact distances, collision and timeout checks: "<<checked<<'\n';
 }
 }
+

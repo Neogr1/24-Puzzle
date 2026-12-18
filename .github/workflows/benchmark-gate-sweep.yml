@@ -1,0 +1,57 @@
+name: Rev8 vs DFS thresholds 6 and 8
+on:
+  push:
+    branches: ['research/paired-gap-dfs']
+    paths: ['.github/workflows/benchmark-gate-sweep.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        case: [4,153,156,229,272,318,364,420,443,6,48,73,1,10,17,18]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: dpkg -s zlib1g-dev >/dev/null 2>&1 || sudo apt-get install -y zlib1g-dev
+      - run: g++ -std=c++20 -O3 -Isrc tests/gate_sweep.cpp -lz -o gate_sweep
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          bash tools/capture_benchmark_env.sh > results/environment.txt
+          git rev-parse HEAD > results/version.txt
+          ./gate_sweep db benchmarks/deepcubea496.txt ${{ matrix.case }} 300
+          cat results/*.csv
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: threshold-case-${{ matrix.case }}
+          path: results/
+          if-no-files-found: error
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: threshold-case-*
+          path: results
+      - run: |
+          set -euo pipefail
+          test "$(find results -name "*.csv" | wc -l)" = 48
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: gate-sweep-results
+          path: results/

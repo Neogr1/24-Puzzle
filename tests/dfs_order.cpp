@@ -9,7 +9,7 @@
 #include <sstream>
 #include <random>
 using namespace p24;
-using D=RootBoundedDFS;
+using TrialSolver=RootBoundedDFS;
 void audit(const Heuristic& h){
     std::mt19937 rng(241218);
     for(int i=0;i<120;i++){
@@ -23,10 +23,10 @@ void audit(const Heuristic& h){
         auto st=ref.run(bound,Clock::now()+std::chrono::seconds(3));
         if(st==BoundedPolisher::Status::deadline)throw std::logic_error("reference timeout");
         for(int m=0;m<4;m++){
-            D d(b,h,256,m);
+            TrialSolver d(b,h,256,m);
             d.run(bound,Clock::now()+std::chrono::seconds(1),7);
             auto r=d.run(bound,Clock::now()+std::chrono::seconds(3));
-            if(r==D::Status::deadline||(r==D::Status::found)!=(st==BoundedPolisher::Status::found))
+            if(r==TrialSolver::Status::deadline||(r==TrialSolver::Status::found)!=(st==BoundedPolisher::Status::found))
                 throw std::logic_error("reachability");
         }
     }
@@ -54,15 +54,15 @@ int main(int argc,char**argv){
         int cpu=cpus[(id+m)%4];CPU_ZERO(&mask);CPU_SET(cpu,&mask);
         if(sched_setaffinity(0,sizeof(mask),&mask))return 5;
         auto start=Clock::now();
-        D d(b,h,1u<<23,m);
+        TrialSolver d(b,h,1u<<23,m);
         auto r=d.run(target,start+std::chrono::seconds(seconds),cap);
         double elapsed=std::chrono::duration<double>(Clock::now()-start).count();
-        if(r==D::Status::found&&(!replay(b,d.path())||int(d.path().size())<ref||int(d.path().size())>target))return 6;
+        if(r==TrialSolver::Status::found&&(!replay(b,d.path())||int(d.path().size())<ref||int(d.path().size())>target))return 6;
         std::ofstream o("results/"+std::to_string(id)+"_"+std::to_string(m)+".csv");
         o.exceptions(std::ios::badbit|std::ios::failbit);
         o<<"case,mode,ref,target,cpu,seconds,cap,status,elapsed,nodes,eval,hits,path\n";
         o<<id<<','<<m<<','<<ref<<','<<target<<','<<cpu<<','<<seconds<<','<<cap<<','
-         <<(r==D::Status::found?"found":r==D::Status::exhausted?"exhausted":d.expanded()>=cap?"cap":"timeout")
+         <<(r==TrialSolver::Status::found?"found":r==TrialSolver::Status::exhausted?"exhausted":d.expanded()>=cap?"cap":"timeout")
          <<','<<std::fixed<<std::setprecision(6)<<elapsed<<','<<d.expanded()<<','<<d.evaluations()<<','<<d.hits()<<','<<d.path()<<'\n';
         o.close();return 0;
     }

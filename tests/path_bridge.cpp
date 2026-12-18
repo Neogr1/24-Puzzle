@@ -56,7 +56,8 @@ struct Route{
     }
 };
 int main(int argc,char**argv){
-    if(argc!=4)return 1;
+    if(argc!=4&&argc!=5)return 1;
+    bool rev=argc==5&&string(argv[4])=="reverse";
     int k=stoi(argv[1]),gen=stoi(argv[3]);long long cap=stoll(argv[2]);
     if(k<2||k>64||cap<=0||gen<0||gen>1000)return 1;
     int id,d,t;string x,y;double sec;
@@ -73,7 +74,12 @@ int main(int argc,char**argv){
             for(int i=0;i<=u-k;i++){
                 int j=i+k+int(r.path.size())-u;
                 ++n;
-                bool ok=q.run(l.states.at(i),r.states.at(j),k-2,cap);
+                bool ok=rev?q.run(r.states.at(j),l.states.at(i),k-2,cap)
+                           :q.run(l.states.at(i),r.states.at(j),k-2,cap);
+                if(ok&&rev){
+                    reverse(q.path.begin(),q.path.end());
+                    for(char& c:q.path)c=labels[labels.find(c)^1];
+                }
                 nodes+=q.nodes;cuts+=q.cutoff;
                 if(ok&&index<0){
                     index=i;bridge=q.path;

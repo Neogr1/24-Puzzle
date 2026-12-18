@@ -30,10 +30,14 @@ private:
     // Bit 0 reverses the final move order. Bit 1 prefers the smaller
     // secondary PDB estimate. Neither changes the admissible bound.
     const int ordering;
+    int first_move[N]{};
+
     bool before(const Child& a,const Child& b) const {
         if(a.h!=b.h)return a.h<b.h;
+        if(ordering>=4 && first_move[a.tile]!=first_move[b.tile])
+            return ordering==4 ? first_move[a.tile]<first_move[b.tile] : first_move[a.tile]>first_move[b.tile];
         if(a.secondary!=b.secondary)return a.secondary<b.secondary;
-        return (ordering&1)?a.m>b.m:a.m<b.m;
+        return (ordering<4 && (ordering&1))?a.m>b.m:a.m<b.m;
     }
     const Board start;
     Board board;
@@ -120,10 +124,20 @@ private:
         return Status::exhausted;
     }
 public:
-    RootBoundedDFS(const Board& b,const Heuristic& h_,size_t slots,int order=0):h(h_),pdb(h_.pdbs.at(0)),ordering(order),start(b),board(b),tt(slots){
-        if(order<0||order>3||!slots||(slots&(slots-1))||h.pdbs.size()!=1||!h.symmetry||!pdb.zero_mode||!pdb.packed_mode||
+    RootBoundedDFS(const Board& b,const Heuristic& h_,size_t slots,int order=0,const std::string& seed={}):h(h_),pdb(h_.pdbs.at(0)),ordering(order),start(b),board(b),tt(slots){
+        if(order<0||order>5||!slots||(slots&(slots-1))||h.pdbs.size()!=1||!h.symmetry||!pdb.zero_mode||!pdb.packed_mode||
            pdb.groups!=partition("6666")||h.line_fusion||h.dynamic_partitions||h.dual_mixed)
             throw std::invalid_argument("requires symmetric packed zero-aware 6666");
+        if(order>=4){
+            if(!replay(start,seed))throw std::invalid_argument("invalid incumbent");
+            std::fill_n(first_move,N,std::numeric_limits<int>::max());
+            Board copy=start;int z=blank(copy),step=0;
+            for(char label:seed){
+                int m=int(std::find(LABEL,LABEL+4,label)-LABEL),p=neighbor(z,m);
+                int t=copy[p];first_move[t]=std::min(first_move[t],step++);
+                std::swap(copy[z],copy[p]);z=p;
+            }
+        }
         for(int j=0;j<4;++j)for(int k=0;k<6;++k){
             int t=pdb.groups[j][k];group[t]=j;shift[t]=5*(5-k);}
     }

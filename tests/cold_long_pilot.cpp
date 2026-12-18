@@ -104,13 +104,13 @@ template<class D>void polish(Outcome& out,const Board& b,D& d,Time end,Trace& tr
 }
 void run(const Case& c,const Heuristic& h,const std::string& mode,double budget,const std::string& output){
     Trace trace;auto end=trace.start+std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(budget));
-    auto seed_end=mode=="rev8long"?end:std::min(end,trace.start+std::chrono::seconds(30));
+    auto seed_end=mode=="rev8long"?end:std::min(end,trace.start+std::chrono::seconds(mode=="rev8edge60"?60:30));
     auto out=rev8(c.b,h,seed_end,trace);
     int stage_length=out.found?int(out.path.size()):-1;double stage_elapsed=trace.elapsed();
     if(mode!="rev8long"&&(!out.found||int(out.path.size())>out.lower)&&left(end)>.1){
         if(!out.found)merge_forward(out,c.b,h,end,trace);
         else if(mode=="rev8dfs"){BoundedPolisher d(c.b,h,32000000,1u<<23);polish(out,c.b,d,end,trace);}
-        else if(mode=="rev8edge"){EdgeExhaustionDFS d(c.b,h,1u<<23);polish(out,c.b,d,end,trace);}
+        else if(mode=="rev8edge"||mode=="rev8edge60"){EdgeExhaustionDFS d(c.b,h,1u<<23);polish(out,c.b,d,end,trace);}
         else throw std::logic_error("bad mode");
     }
     if(out.found&&(!replay(c.b,out.path)||out.lower>int(out.path.size())||(c.known>=0&&int(out.path.size())<c.known)))throw std::logic_error("bad final path");
@@ -132,7 +132,7 @@ int main(int argc,char**argv){try{
     }
     if(argc!=6)throw std::invalid_argument("db corpus budget case mode");
     double budget=std::stod(argv[3]);if(!std::isfinite(budget)||budget<=0)throw std::logic_error("bad budget");int id=std::stoi(argv[4]);std::string mode=argv[5];
-    if(mode!="rev8long"&&mode!="rev8dfs"&&mode!="rev8edge")throw std::logic_error("bad mode");
+    if(mode!="rev8long"&&mode!="rev8dfs"&&mode!="rev8edge"&&mode!="rev8edge60")throw std::logic_error("bad mode");
     auto cases=read_cases(argv[2]);auto c=std::find_if(cases.begin(),cases.end(),[&](const auto& v){return v.id==id;});if(c==cases.end())throw std::logic_error("bad case id");
     Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);h.fast_lines=true;h.lazy_partitions=true;
     run(*c,h,mode,budget,"results/"+std::to_string(id)+"_"+mode+"_"+argv[3]+".csv");

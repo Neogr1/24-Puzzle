@@ -1,4 +1,4 @@
-name: Single CPU time sharing after gap 6
+name: Corrected CPU time sharing after gap 6
 on:
   push:
     branches: ['research/paired-gap-dfs']
@@ -33,6 +33,7 @@ jobs:
           bash tools/capture_benchmark_env.sh > results/environment.txt
           git rev-parse HEAD > results/version.txt
           ./time_share db benchmarks/deepcubea496.txt ${{ matrix.case }} 300
+          python3 -c 'import csv,glob; d={r["mode"]:r for f in glob.glob("results/*.csv") for r in csv.DictReader(open(f))}; assert len(d)==6; assert float(d["rev"]["split_at"])<0 or (len({r["cpu"] for r in d.values()})==4 and all(d[p+"r"]["cpu"]==d[p+"d"]["cpu"] for p in ("r70","d80")))'
           cat results/*.csv
       - uses: actions/upload-artifact@v7.0.2
         with:

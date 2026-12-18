@@ -1,0 +1,58 @@
+name: DFS short lookahead
+on:
+  push:
+    branches: ['research/paired-gap-dfs']
+    paths: ['.github/workflows/benchmark-dfs-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        case: [229,318,156,272,443,183,198,205,343,153,364,420,97,99,121,178]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: dpkg -s zlib1g-dev >/dev/null 2>&1 || sudo apt-get install -y zlib1g-dev
+      - run: g++ -std=c++20 -O3 -Isrc tests/dfs_probe.cpp -lz -o dfs_probe
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          bash tools/capture_benchmark_env.sh > results/environment.txt
+          git rev-parse HEAD > results/version.txt
+          ./dfs_probe db benchmarks/hard_seeded.txt ${{ matrix.case }} 360 600000000
+          cat results/*.csv
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: probe-case-${{ matrix.case }}
+          path: results/
+          if-no-files-found: error
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: probe-case-*
+          path: results
+      - run: |
+          set -euo pipefail
+          test "$(find results -name "*.csv" | wc -l)" = 64
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: dfs-probe-results
+          path: results/
+

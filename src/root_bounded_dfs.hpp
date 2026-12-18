@@ -1,0 +1,154 @@
+#pragma once
+#include "incremental.hpp"
+#include <chrono>
+#include <vector>
+#include <limits>
+#include <algorithm>
+#include <string>
+namespace p24 {
+// One bounded reachability query from a fixed root. The table is reset on
+// every run. A visit is a best depth, never a reusable proof of exhaustion.
+class RootBoundedDFS {
+public:
+    using Clock=std::chrono::steady_clock;
+    enum class Status {found, exhausted, deadline};
+private:
+    struct Entry { Key key; uint32_t depth=UINT32_MAX; };
+    struct Group { U64 id=0; int md0=0, value=0; };
+    struct State {
+        Group groups[2][4]{};
+        int sums[2]{},md0=0;
+        LineCodes lines;
+    };
+    struct Child {
+        int m,p,tile,h;
+        Key key;
+        Group changed[2];
+    };
+    const Heuristic& h;
+    const Pdb& pdb;
+    const Board start;
+    Board board;
+    int group[25]{},shift[25]{};
+    std::vector<Entry> tt;
+    std::string current_path,answer;
+    uint64_t visits=0,nodes=0,prunes=0,evaluations_=0,lookups_=0,used=0;
+    Clock::time_point deadline;
+    uint64_t cap=UINT64_MAX;
+    bool fresh=true;
+    State init() const {
+        State s{};s.lines.reset(board);s.md0=manhattan(board);
+        int z=blank(board);
+        for(int a=0;a<2;++a){
+            for(int p=0;p<N;++p)if(board[p]!=BLANK){
+                int t=a?transpose(board[p]):board[p], q=a?transpose(p):p;
+                auto& x=s.groups[a][group[t]];x.id|=U64(q)<<shift[t];x.md0+=md(q,t);
+            }
+            for(int j=0;j<4;++j){
+                auto& x=s.groups[a][j];x.value=pdb.lookup(j,x.id,x.md0,a?transpose(z):z);s.sums[a]+=x.value;
+            }
+        }
+        if(std::max({s.md0+s.lines.value(),s.sums[0],s.sums[1]})!=h(board))throw std::logic_error("root mismatch");
+        return s;
+    }
+    // Store each surviving child's two changed pattern values. Descent and
+    // restoration use stack copies, avoiding all repeated PDB queries.
+    bool evaluate(const State& s,Child& c,int z,int limit){
+        ++evaluations_;
+        int delta=md(c.tile,z)-md(c.tile,c.p);
+        int v=s.md0+delta+s.lines.after(c.tile,c.p,z);
+        if(v>limit)return false;
+        int first=s.sums[1]>s.sums[0];
+        for(int k=0;k<2;++k){
+            int a=first^k,t=a?transpose(c.tile):c.tile;
+            int q=a?transpose(c.p):c.p,b=a?transpose(z):z,j=group[t];
+            auto& y=c.changed[a];auto& old=s.groups[a][j];
+            y.id=old.id+(U64(b-q)<<shift[t]);y.md0=old.md0+delta;
+            ++lookups_;y.value=pdb.lookup(j,y.id,y.md0,q);
+            v=std::max(v,s.sums[a]+y.value-old.value);
+            if(v>limit)return false;
+        }
+        c.h=v;return true;
+    }
+    static State descend(const State& parent,const Child& c,int z,const int* groups){
+        State next=parent;next.md0+=md(c.tile,z)-md(c.tile,c.p);next.lines.move(c.tile,c.p,z);
+        for(int a=0;a<2;++a){
+            auto& old=next.groups[a][groups[a?transpose(c.tile):c.tile]];
+            next.sums[a]+=c.changed[a].value-old.value;old=c.changed[a];
+        }
+        return next;
+    }
+    Status visit(const State& s,Key key,int z,int prev,int g,int bound){
+        if(nodes>=cap||((visits++&255)==0&&Clock::now()>=deadline))return Status::deadline;
+        if(!s.md0&&board==goal()){answer=current_path;return Status::found;}
+        // Exact-key dominance only. In a failed complete traversal, every
+        // reached shortest prefix has an expansion at no greater depth.
+        // The only skipped inverse points to an even shallower prefix.
+        auto& e=tt[Hash{}(key)&(tt.size()-1)];
+        if(e.depth<=unsigned(g)&&e.key==key){++prunes;return Status::exhausted;}
+        if(e.depth==UINT32_MAX)++used;
+        e={key,unsigned(g)};++nodes;
+        Child children[4];int count=0;
+        for(int m=0;m<4;++m){
+            if(prev>=0&&m==(prev^1))continue;
+            int p=neighbor(z,m);if(p<0)continue;
+            Child& c=children[count];c.m=m;c.p=p;c.tile=board[p];
+            if(!evaluate(s,c,z,bound-g-1))continue;
+            c.key=moved_key(key,z,p,c.tile);++count;
+        }
+        for(int i=1;i<count;++i){auto c=children[i];int j=i;
+            while(j&&children[j-1].h>c.h){children[j]=children[j-1];--j;}children[j]=c;}
+        for(int i=0;i<count;++i){
+            auto& c=children[i];
+            auto next=descend(s,c,z,group);
+            std::swap(board[z],board[c.p]);current_path+=LABEL[c.m];
+            auto st=visit(next,c.key,c.p,c.m,g+1,bound);
+            current_path.pop_back();std::swap(board[z],board[c.p]);
+            if(st!=Status::exhausted)return st;
+        }
+        return Status::exhausted;
+    }
+public:
+    RootBoundedDFS(const Board& b,const Heuristic& h_,size_t slots):h(h_),pdb(h_.pdbs.at(0)),start(b),board(b),tt(slots){
+        if(!slots||(slots&(slots-1))||h.pdbs.size()!=1||!h.symmetry||!pdb.zero_mode||!pdb.packed_mode||
+           pdb.groups!=partition("6666")||h.line_fusion||h.dynamic_partitions||h.dual_mixed)
+            throw std::invalid_argument("requires symmetric packed zero-aware 6666");
+        for(int j=0;j<4;++j)for(int k=0;k<6;++k){
+            int t=pdb.groups[j][k];group[t]=j;shift[t]=5*(5-k);}
+    }
+    Status run(int bound,Clock::time_point end,uint64_t max_nodes=UINT64_MAX){
+        if(bound<0||bound>512)throw std::invalid_argument("bad bound");
+        deadline=end;answer.clear();current_path.clear();visits=0;cap=max_nodes;used=0;
+        if(!fresh)std::fill(tt.begin(),tt.end(),Entry{});
+        fresh=false;
+        if(Clock::now()>=deadline)return Status::deadline;
+        if(h(start)>bound)return Status::exhausted;
+        auto s=init();auto status=visit(s,pack(start),blank(start),-1,0,bound);
+        if(board!=start||!current_path.empty()||(status==Status::found&&(!replay(start,answer)||int(answer.size())>bound)))
+            throw std::logic_error("bad DFS witness or restoration");
+        return status;
+    }
+    void audit_walk(int steps){
+        auto s=init();int z=blank(board);uint64_t seed=0x24abcde;
+        for(int i=0;i<steps;++i){
+            Child legal[4];int n=0;
+            for(int m=0;m<4;++m){
+                int p=neighbor(z,m);if(p<0)continue;
+                auto& c=legal[n++];c.m=m;c.p=p;c.tile=board[p];
+                auto b=board;std::swap(b[z],b[p]);int ref=h(b);
+                if(!evaluate(s,c,z,512)||c.h!=ref||evaluate(s,c,z,ref-1)||!evaluate(s,c,z,ref))
+                    throw std::logic_error("child bound mismatch");
+            }
+            seed^=seed<<13;seed^=seed>>7;seed^=seed<<17;
+            auto& c=legal[seed%n];s=descend(s,c,z,group);std::swap(board[z],board[c.p]);z=c.p;
+        }
+        board=start;
+    }
+    const std::string& path()const{return answer;}
+    uint64_t expanded()const{return nodes;}
+    uint64_t hits()const{return prunes;}
+    uint64_t records()const{return used;}
+    uint64_t evaluations()const{return evaluations_;}
+    uint64_t lookups()const{return lookups_;}
+};
+}

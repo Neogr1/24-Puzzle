@@ -93,16 +93,16 @@ private:
         }
         return next;
     }
-    int probe_mode=0;
+    int probe_mode=0,probe_depth=4,probe_bits=2;
     uint64_t probes=0,branch_nodes[4]{};
     std::string root_order;
-    // Count continuations with small f. Every two extra moves reduce weight by 4.
+    // Count continuations with small f. Two extra moves reduce weight by 2^probe_bits.
     // No table access or exclusion based on this score.
-    int scout(const State& s,int z,int prev,int rem,int depth,int base,int hv){
-        if(!depth||!s.md0)return 1<<std::clamp(base-hv,0,12);
+    int64_t scout(const State& s,int z,int prev,int rem,int depth,int base,int hv){
+        if(!depth||!s.md0)return int64_t{1}<<std::clamp((base-hv)*probe_bits/2,0,32);
         if(nodes>=cap||Clock::now()>=deadline)return -1;
         ++nodes;++probes;
-        int total=0;
+        int64_t total=0;
         for(int m=0;m<4;m++){
             if(m==(prev^1))continue;
             int p=neighbor(z,m);if(p<0)continue;
@@ -110,7 +110,7 @@ private:
             if(!evaluate(s,c,z,rem-1))continue;
             auto next=descend(s,c,z,group);
             std::swap(board[z],board[p]);
-            int sub=scout(next,p,m,rem-1,depth-1,base,c.h);
+            auto sub=scout(next,p,m,rem-1,depth-1,base,c.h);
             std::swap(board[z],board[p]);
             if(sub<0)return -1;
             total+=sub;
@@ -138,18 +138,18 @@ private:
         for(int i=1;i<count;++i){auto c=children[i];int j=i;
             while(j&&before(c,children[j-1])){children[j]=children[j-1];--j;}children[j]=c;}
         if(g<8&&probe_mode&&count>1){
-            int score[4]{},base=children[0].h+6;
+            int64_t score[4]{};int base=children[0].h+probe_depth+2;
             for(int i=0;i<count;i++){
                 auto& c=children[i];
                 auto next=descend(s,c,z,group);
                 std::swap(board[z],board[c.p]);
-                score[c.m]=scout(next,c.p,c.m,bound-g-1,4,base,c.h);
+                score[c.m]=scout(next,c.p,c.m,bound-g-1,probe_depth,base,c.h);
                 std::swap(board[z],board[c.p]);
                 if(score[c.m]<0)return Status::deadline;
             }
             auto rank=[&](const Child& c){
-                int v=score[c.m];
-                if(probe_mode==3)return v?v:100000000;
+                auto v=score[c.m];
+                if(probe_mode==3)return v?v:std::numeric_limits<int64_t>::max();
                 return -v;
             };
             for(int i=1;i<count;i++){
@@ -192,7 +192,9 @@ public:
         for(int j=0;j<4;++j)for(int k=0;k<6;++k){
             int t=pdb.groups[j][k];group[t]=j;shift[t]=5*(5-k);}
     }
-    void set_probe(int mode){
+    void set_probe(int mode,int depth=4,int bits=2){
+        if(depth<2||depth>6||bits<1||bits>4)throw std::invalid_argument("invalid scout parameters");
+        probe_depth=depth;probe_bits=bits;
         if(mode<0||mode>3)throw std::invalid_argument("bad probe mode");
         probe_mode=mode;
     }

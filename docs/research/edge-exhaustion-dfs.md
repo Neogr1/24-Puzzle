@@ -23,3 +23,29 @@ Same-capacity edge8m reduced mean first exact time by about 5.1%, and old 1M to 
 
 ## Cold validation protocol
 Source tests/cold_long_pilot.cpp uses the same Rev8 scheduling (5s beam, <=8s reverse, Warm2 remainder) without reading any archived path. It records trace at beam pass boundaries and completed search intervals, so times are conservative observations, not exact internal per-node timestamps. Preserves every valid global lower bound, unlike the old driver overwriting a partial reverse bound on forward stage return. This is a schedule-matched research implementation, not a bit-for-bit frozen executable. Compare rev8long (300s), rev8dfs (30s Rev8 then 8M original DFS), rev8edge (30s Rev8 then 8M edge DFS), all on the six original diagnostic cases. No test references used inside schedule. If initial path fails, fallback to forward search; if certified, stop early. PDB loading excluded. Use a fresh unseen corpus before any promotion.
+
+## Cold local smoke test (60s)
+Case 343 (reference 96). All three modes started from the board without supplied paths; independent replay accepted all outputs. First result reached 102 at roughly 0.04s and 100 at 0.7–1.0s. Rev8long reached 98 at 34.302s; both 30s switch models remained at 100 by 60s. This supports testing switch timing, not rejecting DFS for minutes-scale use. Add rev8edge60 (60s Rev8 then remaining 240s edge8m). Cold run 50216627736, 24 jobs (six original diagnostic cases x four arms). Edge run 50216047353, 40 jobs. Both launched, not yet completed. Local cold times are from three concurrent separately loaded PDB processes, so timing not an isolated benchmark.
+
+## Local raw result rows (independently checked)
+
+### result180
+```csv
+case,mode,budget,elapsed,reference,seed,length,lower,certified,expanded,peak_nodes,reclaims,restarts,cut,path,events,peak_rss_kib,phases,cache_hits,full_cache_hits,cache_writes,cache_replacements
+183,dfs8m,180,165.844246,91,93,91,91,1,238531602,8388608,0,0,0,DRULULURULDLDRDDRUUULDDLDRURURULURRDLLULDDRULDLDDRURRUUULLLDDDRRULDRRDLLURRURDDLURUULDLDRRD,0.000000:93;151.122996:91;,568668,dfs8m:165.843908;,13109018,0,0,0
+183,dfs,180,180.001591,91,93,91,79,0,266087562,1048576,0,0,0,DRULULURULDLDRDDRUUULDDLDRURURULURRDLLULDDRULDLDDRURRUUULLLDDDRRULDRRDLLURRURDDLURUULDLDRRD,0.000000:93;178.493672:91;,396636,dfs:180.001264;,12379926,0,0,0
+183,edge1m,180,167.123372,91,93,91,91,1,260505251,1048576,0,0,0,DRULULURULDLDRDDRUUULDDLDRURURULURRDLLULDDRULDLDDRURRUUULLLDDDRRULDRRDLLURRURDDLURUULDLDRRD,0.000000:93;166.353123:91;,396636,edge1m:167.122265;,25512348,3086848,260505239,235036199
+183,edge8m,180,143.821787,91,93,91,91,1,212896559,8388608,0,0,0,DRULULURULDLDRDDRUUULDDLDRURURULURRDLLULDDRULDLDDRURRUUULLLDDDRRULDRRDLLURRURDDLURUULDLDRRD,0.000000:93;143.122463:91;,568668,edge8m:143.820945;,24226956,2923342,212896550,180489218
+343,dfs8m,180,180.005229,96,98,96,78,0,244974102,8388608,0,0,0,RURRUULLLDRDRURDLUUULDRRULLLDRDDLDRRULDRRUULDRUUULLDDLDDRRRUUURULLDRRDDDLUURDLULURRULLDLDDLDRRRR,0.000000:98;148.678604:96;,568668,dfs8m:180.004638;,13988927,0,0,0
+343,dfs,180,180.002826,96,98,96,78,0,252129463,1048576,0,0,0,RURRUULLLDRDRURDLUUULDRRULLLDRDDLDRRULDRRUULDRUUULLDDLDDRRRUUURULLDRRDDDLUURDLULURRULLDLDDLDRRRR,0.000000:98;167.221132:96;,396636,dfs:180.001949;,12005817,0,0,0
+343,edge1m,180,180.001189,96,98,96,78,0,264257814,1048576,0,0,0,RURRUULLLDRDRURDLUUULDRRULLLDRDDLDRRULDRRUULDRUUULLDDLDDRRRUUURULLDRRDDDLUURDLULURRULLDLDDLDRRRR,0.000000:98;157.155743:96;,396636,edge1m:180.001035;,25411219,3114007,264257786,238284897
+343,edge8m,180,171.492186,96,98,96,96,1,242110123,8388608,0,0,0,RURRUULLLDRDRURDLUUULDRRULLLDRDDLDRRULDRRUULDRUUULLDDLDDRRRUUURULLDRRDDDLUURDLULURRULLDLDDLDRRRR,0.000000:98;141.446648:96;,568668,edge8m:171.491498;,28205533,3498313,242110114,204844246
+```
+
+### resultcold60
+```csv
+case,mode,budget,elapsed,reference,found,length,lower,certified,expanded,peak_nodes,path,events,peak_rss_kib,stage_length,stage_elapsed
+343,rev8dfs,60,60.028667,96,1,100,90,0,59129680,15638993,RRRUUULLLDDRRUUULDRRULLLDRDDDRUUULDLDDRRRULDRUUURULLLDRDDRUURULLDRRDDDLUUURULLDDLDRRURDLULLLDRURDDRR,0.044388:102;0.972138:100;,943940,100,30.016846
+343,rev8edge,60,60.005036,96,1,100,90,0,61620216,15545719,RRRUUULLLDDRRUUULDRRULLLDRDDDRUUULDLDDRRRULDRUUURULLLDRDDRUURULLDRRDDDLUUURULLDDLDRRURDLULLLDRURDDRR,0.046153:102;0.819339:100;,942188,100,30.012454
+343,rev8long,60,60.007895,96,1,98,92,0,29978741,31999998,RURRUULLLDRDRDRULUUULDRRULLLDRDDDRUURDLLLDRRRULURUULLDDDRULLDRRRUURULLDRRDDDLUURDLULURRULLDLDDRDRR,0.043109:102;0.705388:100;34.302357:98;,1398048,98,60.007323
+```

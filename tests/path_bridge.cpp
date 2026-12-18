@@ -60,8 +60,14 @@ int main(int argc,char**argv){
     bool rev=argc==5&&string(argv[4])=="reverse";
     int k=stoi(argv[1]),gen=stoi(argv[3]);long long cap=stoll(argv[2]);
     if(k<2||k>64||cap<=0||gen<0||gen>1000)return 1;
-    int id,d,t;string x,y;double sec;
     Search q;
+    if(argc==5&&!rev){
+        string perm=argv[4],copy=perm;
+        sort(copy.begin(),copy.end());
+        if(copy!="DLRU")return 6;
+        for(int j=0;j<4;j++)q.order[j]=labels.find(perm[j]);
+    }
+    int id,d,t;string x,y;double sec;
     cout<<"case,ref,U,k,policy,source_seconds,edits,windows,nodes,cuts,seconds,success,offset,bridge,solution,alternative\n";
     while(cin>>id>>d>>x>>y>>sec){
         Board b;for(int i=0;i<25;++i){if(!(cin>>t))return 2;b+=char(t);}

@@ -54,7 +54,7 @@ struct Trace{
             pid=fork();if(pid<0)throw std::runtime_error("fork");
             if(pid==0){
                 role=k;cpu_base=0;child=k%2;pid=1;kids.clear();
-                sibling_cpu=cores[(k+1)/2];pin_to(sibling_cpu);
+                sibling_cpu=cores[std::array<int,6>{0,1,2,2,3,3}[k]];pin_to(sibling_cpu);
                 int n=k==3?4:k==4?6:0;
                 if(n&&setpriority(PRIO_PROCESS,0,n))throw std::runtime_error("priority");
                 return child;

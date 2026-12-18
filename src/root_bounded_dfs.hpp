@@ -93,6 +93,8 @@ private:
         }
         return next;
     }
+    bool record_prefix=false;
+    std::string prefix_data;
     int probe_mode=0,probe_depth=4,probe_bits=2;
     uint64_t probes=0,branch_nodes[4]{};
     std::string root_order;
@@ -137,8 +139,9 @@ private:
         }
         for(int i=1;i<count;++i){auto c=children[i];int j=i;
             while(j&&before(c,children[j-1])){children[j]=children[j-1];--j;}children[j]=c;}
+        int64_t score[4]{};
         if(g<8&&probe_mode&&count>1){
-            int64_t score[4]{};int base=children[0].h+probe_depth+2;
+            int base=children[0].h+probe_depth+2;
             for(int i=0;i<count;i++){
                 auto& c=children[i];
                 auto next=descend(s,c,z,group);
@@ -147,6 +150,14 @@ private:
                 std::swap(board[z],board[c.p]);
                 if(score[c.m]<0)return Status::deadline;
             }
+            // Low contrast: leave the entire local baseline order intact.
+            int64_t high=-1,runner=-1;
+            for(int i=0;i<count;i++){
+                auto v=score[children[i].m];
+                if(v>high){runner=high;high=v;}
+                else if(v>runner)runner=v;
+            }
+            bool change=probe_mode!=4||high>=2*runner;
             auto rank=[&](const Child& c){
                 auto v=score[c.m];
                 if(probe_mode==3)return v?v:std::numeric_limits<int64_t>::max();
@@ -154,12 +165,20 @@ private:
             };
             for(int i=1;i<count;i++){
                 int j=i;auto c=children[i];
-                while(j && (probe_mode!=1||children[j-1].h==c.h) &&
+                while(change && j && (probe_mode!=1||children[j-1].h==c.h) &&
                       rank(c)<rank(children[j-1])){
                     children[j]=children[j-1];--j;
                 }
                 children[j]=c;
             }
+        }
+        if(g<5&&record_prefix){
+            prefix_data+=current_path+"=";
+            for(int i=0;i<count;i++){
+                auto& c=children[i];
+                prefix_data+=LABEL[c.m]+std::to_string(c.h)+"/"+std::to_string(score[c.m])+"|";
+            }
+            prefix_data+=";";
         }
         if(!g)for(int i=0;i<count;i++)root_order+=LABEL[children[i].m];
         for(int i=0;i<count;++i){
@@ -168,6 +187,7 @@ private:
             auto next=descend(s,c,z,group);
             std::swap(board[z],board[c.p]);current_path+=LABEL[c.m];
             auto st=visit(next,c.key,c.p,c.m,g+1,bound);
+            if(g<5&&record_prefix)prefix_data+=current_path+"#"+std::to_string(nodes-prior)+";";
             if(!g)branch_nodes[c.m]+=nodes-prior;
             current_path.pop_back();std::swap(board[z],board[c.p]);
             if(st!=Status::exhausted)return st;
@@ -192,10 +212,12 @@ public:
         for(int j=0;j<4;++j)for(int k=0;k<6;++k){
             int t=pdb.groups[j][k];group[t]=j;shift[t]=5*(5-k);}
     }
+    void trace_prefixes(){record_prefix=true;}
+    const std::string& prefixes()const{return prefix_data;}
     void set_probe(int mode,int depth=4,int bits=2){
         if(depth<2||depth>6||bits<1||bits>4)throw std::invalid_argument("invalid scout parameters");
         probe_depth=depth;probe_bits=bits;
-        if(mode<0||mode>3)throw std::invalid_argument("bad probe mode");
+        if(mode<0||mode>4)throw std::invalid_argument("bad probe mode");
         probe_mode=mode;
     }
     uint64_t probe_nodes()const{return probes;}
@@ -203,7 +225,7 @@ public:
     const std::string& first_order()const{return root_order;}
     Status run(int bound,Clock::time_point end,uint64_t max_nodes=UINT64_MAX){
         if(bound<0||bound>512)throw std::invalid_argument("bad bound");
-        root_order.clear();std::fill_n(branch_nodes,4,0);
+        prefix_data.clear();root_order.clear();std::fill_n(branch_nodes,4,0);
         deadline=end;answer.clear();current_path.clear();visits=0;cap=max_nodes;used=0;
         if(!fresh)std::fill(tt.begin(),tt.end(),Entry{});
         fresh=false;

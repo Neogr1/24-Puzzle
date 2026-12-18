@@ -93,6 +93,30 @@ private:
         }
         return next;
     }
+    int probe_mode=0;
+    uint64_t probes=0,branch_nodes[4]{};
+    std::string root_order;
+    // Count continuations with small f. Every two extra moves reduce weight by 4.
+    // No table access or exclusion based on this score.
+    int scout(const State& s,int z,int prev,int rem,int depth,int base,int hv){
+        if(!depth||!s.md0)return 1<<std::clamp(base-hv,0,12);
+        if(nodes>=cap||Clock::now()>=deadline)return -1;
+        ++nodes;++probes;
+        int total=0;
+        for(int m=0;m<4;m++){
+            if(m==(prev^1))continue;
+            int p=neighbor(z,m);if(p<0)continue;
+            Child c{};c.m=m;c.p=p;c.tile=board[p];
+            if(!evaluate(s,c,z,rem-1))continue;
+            auto next=descend(s,c,z,group);
+            std::swap(board[z],board[p]);
+            int sub=scout(next,p,m,rem-1,depth-1,base,c.h);
+            std::swap(board[z],board[p]);
+            if(sub<0)return -1;
+            total+=sub;
+        }
+        return total;
+    }
     Status visit(const State& s,Key key,int z,int prev,int g,int bound){
         if(nodes>=cap||((visits++&255)==0&&Clock::now()>=deadline))return Status::deadline;
         if(!s.md0&&board==goal()){answer=current_path;return Status::found;}
@@ -113,11 +137,38 @@ private:
         }
         for(int i=1;i<count;++i){auto c=children[i];int j=i;
             while(j&&before(c,children[j-1])){children[j]=children[j-1];--j;}children[j]=c;}
+        if(g<8&&probe_mode&&count>1){
+            int score[4]{},base=children[0].h+6;
+            for(int i=0;i<count;i++){
+                auto& c=children[i];
+                auto next=descend(s,c,z,group);
+                std::swap(board[z],board[c.p]);
+                score[c.m]=scout(next,c.p,c.m,bound-g-1,4,base,c.h);
+                std::swap(board[z],board[c.p]);
+                if(score[c.m]<0)return Status::deadline;
+            }
+            auto rank=[&](const Child& c){
+                int v=score[c.m];
+                if(probe_mode==3)return v?v:100000000;
+                return -v;
+            };
+            for(int i=1;i<count;i++){
+                int j=i;auto c=children[i];
+                while(j && (probe_mode!=1||children[j-1].h==c.h) &&
+                      rank(c)<rank(children[j-1])){
+                    children[j]=children[j-1];--j;
+                }
+                children[j]=c;
+            }
+        }
+        if(!g)for(int i=0;i<count;i++)root_order+=LABEL[children[i].m];
         for(int i=0;i<count;++i){
             auto& c=children[i];
+            uint64_t prior=nodes;
             auto next=descend(s,c,z,group);
             std::swap(board[z],board[c.p]);current_path+=LABEL[c.m];
             auto st=visit(next,c.key,c.p,c.m,g+1,bound);
+            if(!g)branch_nodes[c.m]+=nodes-prior;
             current_path.pop_back();std::swap(board[z],board[c.p]);
             if(st!=Status::exhausted)return st;
         }
@@ -141,8 +192,16 @@ public:
         for(int j=0;j<4;++j)for(int k=0;k<6;++k){
             int t=pdb.groups[j][k];group[t]=j;shift[t]=5*(5-k);}
     }
+    void set_probe(int mode){
+        if(mode<0||mode>3)throw std::invalid_argument("bad probe mode");
+        probe_mode=mode;
+    }
+    uint64_t probe_nodes()const{return probes;}
+    uint64_t branch(int m)const{return branch_nodes[m];}
+    const std::string& first_order()const{return root_order;}
     Status run(int bound,Clock::time_point end,uint64_t max_nodes=UINT64_MAX){
         if(bound<0||bound>512)throw std::invalid_argument("bad bound");
+        root_order.clear();std::fill_n(branch_nodes,4,0);
         deadline=end;answer.clear();current_path.clear();visits=0;cap=max_nodes;used=0;
         if(!fresh)std::fill(tt.begin(),tt.end(),Entry{});
         fresh=false;

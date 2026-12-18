@@ -28,6 +28,7 @@ Options config(double seconds, const std::string& path, const std::string& mode)
     o.packed_index=2;o.packed_reclaim_percent=20;o.post_weight=1.4;o.post_weight_until=std::min(2.,seconds*.4);o.branch_stats=true;o.initial_path=path;
     if(mode=="potential"||mode=="plain"){o.packed_reclaim_percent=0;o.packed_reclaim_single_pass=false;o.post_weight=0;o.post_weight_until=0;}
     if(mode=="potential")o.grouped_potential_mode=1;
+    if(mode=="wide"){o.wide_records=true;o.nodes=48000000;}
     return o;
 }
 void run(const Case& c,const Heuristic& h,const std::string& mode,double budget,const std::string& output){
@@ -100,7 +101,7 @@ int main(int argc,char**argv){try{
     std::vector<int> cpus;for(int i=0;i<CPU_SETSIZE;i++)if(CPU_ISSET(i,&avail))cpus.push_back(i);
     for(int i=4;i<argc;i++){
         std::string task=argv[i];auto pos=task.find(':');int id=std::stoi(task.substr(0,pos));auto mode=task.substr(pos+1);
-        if(mode!="forward"&&mode!="reverse"&&mode!="potential"&&mode!="plain"&&mode!="cycle"&&mode!="dfs")throw std::logic_error("bad mode");
+        if(mode!="forward"&&mode!="reverse"&&mode!="potential"&&mode!="plain"&&mode!="cycle"&&mode!="dfs"&&mode!="wide")throw std::logic_error("bad mode");
         auto c=std::find_if(rows.begin(),rows.end(),[&](const auto& c){return c.id==id;});if(c==rows.end())throw std::logic_error("bad id");
         auto pid=fork();if(pid<0)throw std::runtime_error("fork");
         if(pid==0){try{

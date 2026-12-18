@@ -1,4 +1,4 @@
-name: DFS move ordering factorial
+name: DFS tie order factorial
 on:
   push:
     branches: ['research/paired-gap-dfs']

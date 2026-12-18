@@ -1,0 +1,62 @@
+name: Edge exhaustion DFS hard-case pilot
+on:
+  push:
+    branches: ['research/edge-exhaustion-dfs']
+    paths: ['.github/workflows/benchmark-edge-exhaustion.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        case: [41,351,424,172,343,183,121,229,397,420]
+        mode: [dfs,dfs8m,edge1m,edge8m]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: dpkg -s zlib1g-dev >/dev/null 2>&1 || sudo apt-get install -y zlib1g-dev
+      - run: g++ -std=c++20 -O3 -Isrc tests/edge_hard_pilot.cpp -lz -o edge_hard_pilot
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          ./edge_hard_pilot audit
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          test -n "$cpu"
+          bash tools/capture_benchmark_env.sh > results/environment.txt
+          git rev-parse HEAD > results/version.txt
+          taskset -c "$cpu" ./edge_hard_pilot db benchmarks/hard_seeded.txt 300 "${{ matrix.case }}:${{ matrix.mode }}"
+          cat results/*.csv
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: edge-hard-${{ matrix.case }}-${{ matrix.mode }}
+          path: results/
+          if-no-files-found: error
+  summary:
+    needs: pilot
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: edge-hard-*
+          path: results
+      - run: |
+          set -euo pipefail
+          python3 tools/score_edge_hard.py results 300 41,351,424,172,343,183,121,229,397,420 dfs,dfs8m,edge1m,edge8m | tee results/summary.md
+          cat results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: edge-exhaustion-results
+          path: results/

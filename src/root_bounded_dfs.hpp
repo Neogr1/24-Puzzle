@@ -119,9 +119,24 @@ private:
         }
         return total;
     }
+    // A suspended stack is its ordered frontier of unexplored siblings.
+    // At yield, each not-yet-entered subtree saves its own board and path.
+    struct Work {State state;Key key;Board b;std::string path;int z,prev;};
+    std::vector<Work> pending;
+    uint64_t stop_at=0,quantum=0,turns=0;
+    int boost=1;
+    bool splitting=false;
+    template<bool Sliced=false>
     Status visit(const State& s,Key key,int z,int prev,int g,int bound){
         if(nodes>=cap||((visits++&255)==0&&Clock::now()>=deadline))return Status::deadline;
         if(!s.md0&&board==goal()){answer=current_path;return Status::found;}
+        if constexpr(Sliced){
+            if(splitting ? g==2 : nodes>=stop_at){
+                pending.push_back({s,key,board,current_path,z,prev});
+                // Local return only. The scheduler still owns this obligation.
+                return Status::exhausted;
+            }
+        }
         // Exact-key dominance only. In a failed complete traversal, every
         // reached shortest prefix has an expansion at no greater depth.
         // The only skipped inverse points to an even shallower prefix.
@@ -186,7 +201,7 @@ private:
             uint64_t prior=nodes;
             auto next=descend(s,c,z,group);
             std::swap(board[z],board[c.p]);current_path+=LABEL[c.m];
-            auto st=visit(next,c.key,c.p,c.m,g+1,bound);
+            auto st=visit<Sliced>(next,c.key,c.p,c.m,g+1,bound);
             if(g<5&&record_prefix)prefix_data+=current_path+"#"+std::to_string(nodes-prior)+";";
             if(!g)branch_nodes[c.m]+=nodes-prior;
             current_path.pop_back();std::swap(board[z],board[c.p]);
@@ -212,6 +227,50 @@ public:
         for(int j=0;j<4;++j)for(int k=0;k<6;++k){
             int t=pdb.groups[j][k];group[t]=j;shift[t]=5*(5-k);}
     }
+    // In a single query every admitted table entry is either expanded
+    // fully or represented by pending work. Never certify on interruption.
+    void slices(uint64_t size,int factor=1){
+        if(!size||size>1000000000||factor<1||factor>32)throw std::invalid_argument("slice");
+        quantum=size;boost=factor;
+    }
+    uint64_t slices_run()const{return turns;}
+private:
+    Status schedule(const State& root,int bound){
+        pending.clear();turns=0;splitting=true;
+        auto result=visit<true>(root,pack(start),blank(start),-1,0,bound);
+        splitting=false;
+        if(result!=Status::exhausted)return result;
+        std::vector<std::vector<Work>> queues;
+        for(auto& w:pending){
+            queues.emplace_back();queues.back().push_back(std::move(w));
+        }
+        pending.clear();
+        bool more=true;
+        while(more){
+            more=false;
+            for(size_t i=0;i<queues.size();++i){
+                auto& q=queues[i];
+                if(q.empty())continue;
+                ++turns;
+                stop_at=nodes+quantum*(i==0?boost:1);
+                while(!q.empty()&&nodes<stop_at){
+                    auto w=std::move(q.back());q.pop_back();
+                    board=w.b;current_path=std::move(w.path);
+                    int g=int(current_path.size());
+                    auto st=visit<true>(w.state,w.key,w.z,w.prev,g,bound);
+                    board=start;current_path.clear();
+                    if(st!=Status::exhausted)return st;
+                    // Unwinding yielded children in DFS order. Pop first next.
+                    for(auto it=pending.rbegin();it!=pending.rend();++it)
+                        q.push_back(std::move(*it));
+                    pending.clear();
+                }
+                more|=!q.empty();
+            }
+        }
+        return Status::exhausted;
+    }
+public:
     void trace_prefixes(){record_prefix=true;}
     const std::string& prefixes()const{return prefix_data;}
     void set_probe(int mode,int depth=4,int bits=2){
@@ -231,7 +290,7 @@ public:
         fresh=false;
         if(Clock::now()>=deadline)return Status::deadline;
         if(h(start)>bound)return Status::exhausted;
-        auto s=init();auto status=visit(s,pack(start),blank(start),-1,0,bound);
+        auto s=init();auto status=quantum?schedule(s,bound):visit(s,pack(start),blank(start),-1,0,bound);
         if(board!=start||!current_path.empty()||(status==Status::found&&(!replay(start,answer)||int(answer.size())>bound)))
             throw std::logic_error("bad DFS witness or restoration");
         return status;

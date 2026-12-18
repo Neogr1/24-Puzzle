@@ -21,12 +21,20 @@ private:
         LineCodes lines;
     };
     struct Child {
-        int m,p,tile,h;
+        int m,p,tile,h,secondary;
         Key key;
         Group changed[2];
     };
     const Heuristic& h;
     const Pdb& pdb;
+    // Bit 0 reverses the final move order. Bit 1 prefers the smaller
+    // secondary PDB estimate. Neither changes the admissible bound.
+    const int ordering;
+    bool before(const Child& a,const Child& b) const {
+        if(a.h!=b.h)return a.h<b.h;
+        if(a.secondary!=b.secondary)return a.secondary<b.secondary;
+        return (ordering&1)?a.m>b.m:a.m<b.m;
+    }
     const Board start;
     Board board;
     int group[25]{},shift[25]{};
@@ -58,6 +66,7 @@ private:
         int delta=md(c.tile,z)-md(c.tile,c.p);
         int v=s.md0+delta+s.lines.after(c.tile,c.p,z);
         if(v>limit)return false;
+        c.secondary=std::numeric_limits<int>::max();
         int first=s.sums[1]>s.sums[0];
         for(int k=0;k<2;++k){
             int a=first^k,t=a?transpose(c.tile):c.tile;
@@ -65,7 +74,9 @@ private:
             auto& y=c.changed[a];auto& old=s.groups[a][j];
             y.id=old.id+(U64(b-q)<<shift[t]);y.md0=old.md0+delta;
             ++lookups_;y.value=pdb.lookup(j,y.id,y.md0,q);
-            v=std::max(v,s.sums[a]+y.value-old.value);
+            int estimate=s.sums[a]+y.value-old.value;
+            if(ordering&2)c.secondary=std::min(c.secondary,estimate);
+            v=std::max(v,estimate);
             if(v>limit)return false;
         }
         c.h=v;return true;
@@ -97,7 +108,7 @@ private:
             c.key=moved_key(key,z,p,c.tile);++count;
         }
         for(int i=1;i<count;++i){auto c=children[i];int j=i;
-            while(j&&children[j-1].h>c.h){children[j]=children[j-1];--j;}children[j]=c;}
+            while(j&&before(c,children[j-1])){children[j]=children[j-1];--j;}children[j]=c;}
         for(int i=0;i<count;++i){
             auto& c=children[i];
             auto next=descend(s,c,z,group);
@@ -109,8 +120,8 @@ private:
         return Status::exhausted;
     }
 public:
-    RootBoundedDFS(const Board& b,const Heuristic& h_,size_t slots):h(h_),pdb(h_.pdbs.at(0)),start(b),board(b),tt(slots){
-        if(!slots||(slots&(slots-1))||h.pdbs.size()!=1||!h.symmetry||!pdb.zero_mode||!pdb.packed_mode||
+    RootBoundedDFS(const Board& b,const Heuristic& h_,size_t slots,int order=0):h(h_),pdb(h_.pdbs.at(0)),ordering(order),start(b),board(b),tt(slots){
+        if(order<0||order>3||!slots||(slots&(slots-1))||h.pdbs.size()!=1||!h.symmetry||!pdb.zero_mode||!pdb.packed_mode||
            pdb.groups!=partition("6666")||h.line_fusion||h.dynamic_partitions||h.dual_mixed)
             throw std::invalid_argument("requires symmetric packed zero-aware 6666");
         for(int j=0;j<4;++j)for(int k=0;k<6;++k){
@@ -152,3 +163,4 @@ public:
     uint64_t lookups()const{return lookups_;}
 };
 }
+

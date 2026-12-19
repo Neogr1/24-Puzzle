@@ -1,0 +1,114 @@
+#define main paired_budget_main
+#include "paired_budget.cpp"
+#undef main
+#include <set>
+// When the intermediate blank is in a corner, rotate it into the
+// canonical corner, then rename tiles so the checkpoint is the goal.
+Board prefix_start(const Board& start,const Board& checkpoint,unsigned k){
+    Board map{},b{};
+    for(int p=0;p<25;++p)map[checkpoint[p]]=reverse_corner::rotate(p,k);
+    for(int p=0;p<25;++p)b[reverse_corner::rotate(p,k)]=map[start[p]];
+    if(!solvable(b))throw std::logic_error("prefix parity");
+    return b;
+}
+std::string rot(std::string s,unsigned k){
+    for(char& c:s)c=LABEL[reverse_corner::move_rotate(reverse_corner::move_id(c),k)];
+    return s;
+}
+struct Segment{int slack,len,cut;bool prefix;unsigned k;Board b;std::string seed;};
+std::vector<Segment> collect(const Board& start,const Heuristic& h,const std::string& path){
+    std::vector<Segment> pool;
+    Board c=start;
+    for(int i=0;i<int(path.size());i++){
+        int margin=8;
+        if(i>=margin&&i+margin<=int(path.size())&&reverse_corner::corner(blank(c))){
+            auto rp=reverse_corner::normalize(c);
+            for(bool pre:{false,true}){
+                auto b=pre?prefix_start(start,c,rp.rotation):rp.board;
+                auto w=pre?rot(path.substr(0,i),rp.rotation):reverse_corner::to_reverse(path.substr(i),rp.rotation);
+                if(!replay(b,w))throw std::logic_error("bad segment");
+                int len=int(w.size()),slack=len-h(b);
+                if(len>=90&&slack>=2)pool.push_back({slack,len,i,pre,rp.rotation,b,w});
+            }
+        }
+        reverse_corner::step(c,reverse_corner::move_id(path[i]));
+    }
+    std::stable_sort(pool.begin(),pool.end(),[](const auto& a,const auto& b){
+        return 5*a.slack-abs(a.len-74)>5*b.slack-abs(b.len-74);
+    });
+    return pool;
+}
+void finish(const Case& c,const Heuristic& h,int cpu,int mode,Trace tr,Outcome a){
+    pin_to(cpu);
+    const char* names[]={"cap30","cap15","cap10","stop30"};
+    double initial=tr.split;int initial_lower=a.lower;
+    auto original=a.path;
+    std::ostringstream log;
+    {
+        tr.end=tr.start+std::chrono::milliseconds(119700);
+        std::set<std::string> done;
+        while(a.lower<int(a.path.size())&&left(tr.end)>.25){
+            auto pool=collect(c.b,h,a.path);
+            auto it=std::find_if(pool.begin(),pool.end(),[&](const Segment& s){
+                return !done.count(std::string(s.b.begin(),s.b.end())+s.seed);
+            });
+            if(it==pool.end()){
+                // Remaining time is available for a global seeded search.
+                merge_forward(a,c.b,h,tr.end,tr);log<<"F:"<<a.path.size()<<";";break;
+            }
+            auto& s=*it;
+            done.insert(std::string(s.b.begin(),s.b.end())+s.seed);
+            double cap=mode==1?15.:(mode==2?10.:30.);
+            auto o=warm_config(std::min(cap,left(tr.end)),s.seed);
+            if(mode==3)o.handoff=[n=s.seed.size()](const Result& r){return r.found && r.path.size()<n;};
+            double stamp=tr.elapsed();
+            auto r=solve(s.b,h,o);
+            if(!r.found||!replay(s.b,r.path)||r.path.size()>s.seed.size())throw std::logic_error("bad repair");
+            auto part=s.prefix?rot(r.path,(4-s.k)%4):reverse_corner::from_reverse(r.path,s.k);
+            auto candidate=s.prefix?part+a.path.substr(s.cut):a.path.substr(0,s.cut)+part;
+            if(!replay(c.b,candidate))throw std::logic_error("bad join");
+            double first=-1;
+            for(auto [t,len]:r.incumbent.events)if(len<s.len && first<0)first=t;
+            log<<std::setprecision(9)<<(s.prefix?"P":"S")<<s.cut<<':'<<s.len<<':'<<s.slack<<':'<<r.path.size()<<':'<<tr.elapsed()-stamp<<':'<<first<<':'<<stamp<<';';
+            for(auto [t,len]:r.incumbent.events)tr.observe(stamp+t,len+int(a.path.size())-s.len);
+            if(candidate.size()<a.path.size())a.path=candidate;
+            tr.observe(tr.elapsed(),a.path.size());
+            // A fixed checkpoint cannot establish a global lower bound.
+        }
+    }
+    double elapsed=tr.elapsed();
+    if(!replay(c.b,a.path)||a.lower>int(a.path.size()))throw std::logic_error("final");
+    std::ofstream f("results/row-"+std::to_string(c.id)+names[mode]+".csv");
+    f.exceptions(std::ios::badbit|std::ios::failbit);
+    f<<c.id<<','<<names[mode]<<','<<cpu<<','<<std::fixed<<std::setprecision(6)<<initial<<','<<elapsed<<','<<initial_lower<<','<<a.lower<<','<<original<<','<<a.path<<','<<log.str()<<',';
+    for(auto [t,n]:tr.events)f<<t<<':'<<n<<';';
+    f<<'\n';f.close();
+}
+int main(int argc,char**argv){try{
+    if(argc!=4)return 1;
+    int shard=std::stoi(argv[3]);
+    cpu_set_t allowed;CPU_ZERO(&allowed);
+    if(sched_getaffinity(0,sizeof(allowed),&allowed))return 2;
+    std::vector<int> cpus;for(int i=0;i<CPU_SETSIZE;++i)if(CPU_ISSET(i,&allowed))cpus.push_back(i);
+    if(cpus.size()<4)return 3;
+    const int ids[]={1286,235,1100,253,671,836,1176,1912,554,1181,797,1987,23,1802,382,1106,87,1602,717,585,403,1637,1016,1149,616,566,402,1056,210,595,359,1693,166,1991,301,1994,1352,1628,288,918,925,469,224,752,984,1881,1910,1501,1568,812,1781,405,489,1552,1327,60,1258,1864,997,682,2022,631,1324,1777};
+    auto all=read_cases(argv[2]);
+    if(shard<0||shard>=16)return 4;
+    Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);h.fast_lines=true;h.lazy_partitions=true;
+    for(int j=shard;j<64;j+=16){
+        auto c=all.at(ids[j]-1);
+        if(c.id!=ids[j]||c.id>2048)throw std::logic_error("corpus");
+        pin_to(cpus[(j+shard+j/16)%4]);
+        Trace tr;tr.min_time=1e9;
+        tr.end=tr.start+std::chrono::milliseconds(29700);
+        auto a=rev8(c.b,h,tr.end,tr);
+        if(!a.found||!replay(c.b,a.path))throw std::logic_error("initial path");
+        tr.split=tr.elapsed();
+        for(int m=0;m<4;++m){
+            auto pid=fork();if(pid<0)return 5;
+            if(!pid){finish(c,h,cpus[(m+shard+j/16)%4],m,tr,a);_exit(0);}
+        }
+        for(int k=0;k<4;k++){int w;if(wait(&w)<0||w)return 6;}
+    }
+    return 0;
+}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 7;}}

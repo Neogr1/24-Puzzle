@@ -218,7 +218,7 @@ void trial(const Case& c,const Heuristic& h,int cpu,int mode,int budget,int shar
         }
     }
     double elapsed=tr.elapsed();
-    if((a.found&&(!replay(c.b,a.path)||int(a.path.size())<c.known))||a.lower>c.known)
+    if((a.found&&(!replay(c.b,a.path)||a.lower>int(a.path.size())||(c.known>=0&&int(a.path.size())<c.known)))||(c.known>=0&&a.lower>c.known))
         throw std::logic_error("invalid result");
     struct rusage u{};getrusage(RUSAGE_SELF,&u);
     std::ofstream f("results/"+std::to_string(budget)+"_"+std::to_string(shard)+"_"+names[mode]+"_"+std::to_string(((c.id-1)/16)%2)+".csv",std::ios::app);
@@ -235,7 +235,7 @@ int main(int argc,char**argv){try{
     if(cpus.size()<4)return 3;
     auto all=read_cases(argv[2]);std::vector<Case> cases;
     for(auto& c:all)if((c.id-1)%16==shard)cases.push_back(c);
-    if(cases.size()!=31)return 4;
+    if(cases.empty()||cases.size()*16!=all.size())return 4;
     Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);h.fast_lines=true;h.lazy_partitions=true;
     int count=budget==5?2:4;
     for(size_t i=0;i<cases.size();i+=4/count){

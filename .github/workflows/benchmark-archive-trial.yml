@@ -1,4 +1,4 @@
-name: Long90 short alternate and arbitrary suffix
+name: Confirm noncorner suffix on 64 separate hard boards
 on:
   push:
     branches: ['research/early-long-window']
@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       max-parallel: 16
       matrix:
-        case: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14]
+        case: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/download-artifact@v8.0.2
@@ -33,7 +33,12 @@ jobs:
           bash tools/capture_benchmark_env.sh > results/environment.txt
           git rev-parse HEAD > results/version.txt
 
-          ./archive_trial db benchmarks/uniform/uniform4096.txt ${{ matrix.case }}
+          mapfile -t cores < <(python3 -c 'import os; print(*sorted(os.sched_getaffinity(0)),sep="\n")')
+          shard=${{ matrix.case }}
+          taskset -c "${cores[0]},${cores[1]}" ./archive_trial db benchmarks/uniform/uniform4096.txt "$shard" repeat &
+          first=$!
+          taskset -c "${cores[2]},${cores[3]}" ./archive_trial db benchmarks/uniform/uniform4096.txt "$((shard+16))" repeat
+          wait "$first"
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: archcase-${{ matrix.case }}
@@ -48,5 +53,5 @@ jobs:
           path: results
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: early-window-results
+          name: suffix-confirmation-results
           path: results/

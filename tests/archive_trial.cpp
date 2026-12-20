@@ -150,20 +150,24 @@ void finish(const Case& c,const Heuristic& h,int cpu,int mode,Trace tr,Outcome a
     f<<'\n';f.close();
 }
 int main(int argc,char**argv){try{
-    if(argc!=4)return 1;
+    bool repeat=argc==5&&std::string(argv[4])=="repeat";
+    if(argc!=4&&!repeat)return 1;
+    int lanes=repeat?2:4,shards=repeat?32:15;
     int shard=std::stoi(argv[3]);
     cpu_set_t allowed;CPU_ZERO(&allowed);
     if(sched_getaffinity(0,sizeof(allowed),&allowed))return 2;
     std::vector<int> cpus;for(int i=0;i<CPU_SETSIZE;++i)if(CPU_ISSET(i,&allowed))cpus.push_back(i);
-    if(cpus.size()<4)return 3;
-    const int ids[]={84,270,280,397,428,540,588,614,705,730,753,843,908,940,978,1031,1036,1071,1090,1239,1257,1416,1466,1535,1648,1738,1789,1817,1844,1959};
+    if(int(cpus.size())<lanes)return 3;
+    const int pilot[]={84,270,280,397,428,540,588,614,705,730,753,843,908,940,978,1031,1036,1071,1090,1239,1257,1416,1466,1535,1648,1738,1789,1817,1844,1959};
+    const int confirmation[]={1857,1597,1483,1976,201,1619,377,306,410,541,1973,846,1486,97,951,117,903,1787,1756,258,1438,1509,1733,1561,104,855,1757,1667,571,780,1241,509,1430,1962,77,173,938,1037,1252,779,1578,928,750,4,1402,1124,1915,852,1933,1323,725,487,1155,424,1343,1770,1072,1653,1694,835,183,1950,735,1906};
+    const int* ids=repeat?confirmation:pilot;
     auto all=read_cases(argv[2]);
-    if(shard<0||shard>=15)return 4;
+    if(shard<0||shard>=shards)return 4;
     Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);h.fast_lines=true;h.lazy_partitions=true;
-    for(int j=shard;j<30;j+=15){
+    for(int j=shard;j<2*shards;j+=shards){
         auto c=all.at(ids[j]-1);
         if(c.id!=ids[j]||c.id>2048)throw std::logic_error("corpus");
-        pin_to(cpus[(j+shard+j/15)%4]);
+        pin_to(cpus[(shard+j/shards)%lanes]);
         Trace tr;tr.min_time=1e9;
         tr.end=tr.start+std::chrono::milliseconds(29700);
         archive_paths.clear();auto a=record_rev8(c.b,h,tr.end,tr);
@@ -172,11 +176,11 @@ int main(int argc,char**argv){try{
         std::ofstream af("results/archive-"+std::to_string(c.id)+".txt");
         for(auto& p:archive_paths){if(!replay(c.b,p))return 8;af<<p<<'\n';}af.close();
         tr.split=tr.elapsed();
-        for(int m=0;m<4;++m){
+        for(int m=0;m<lanes;++m){
             auto pid=fork();if(pid<0)return 5;
-            if(!pid){finish(c,h,cpus[(m+shard+j/15)%4],m,tr,a);_exit(0);}
+            if(!pid){finish(c,h,cpus[(m+shard+j/shards)%lanes],repeat?3*m:m,tr,a);_exit(0);}
         }
-        for(int k=0;k<4;k++){int w;if(wait(&w)<0||w)return 6;}
+        for(int k=0;k<lanes;k++){int w;if(wait(&w)<0||w)return 6;}
     }
     return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 7;}}

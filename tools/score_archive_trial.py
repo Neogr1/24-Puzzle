@@ -3,13 +3,18 @@ from score_corner import check,boards,replay,repo,fields
 from pathlib import Path
 import csv,random,sys,statistics as st
 from collections import Counter
-modes=('cap30','fallback','mixed','first')
-def run(src,base,docs,dest):
+def run(src,base,docs,dest,early=False):
+    modes=('cap30','first30','first10','suffix10') if early else ('cap30','fallback','mixed','first')
+    prefix='early-window' if early else 'archive'
     b=boards(base,'uniform4096')
     prior={int(a['case']) for n in ['fixed','timing','long'] for a in csv.DictReader((docs/(n+'-raw.csv')).open())}
     pool=[i for i in boards(base,'hard253') if i not in prior]
     check(len(pool)==94,'pool')
     ids=random.Random(20261223).sample(pool,64)
+    if early:
+        used={int(a['case']) for a in csv.DictReader((docs/'archive-raw.csv').open())}
+        ids=sorted(set(pool)-used)
+        check(len(ids)==30,'new boards')
     bounds={int(a['id']):(int(a['lower']),int(a['upper'])) for a in csv.DictReader((docs/'segment-records.csv').open())}
     rows={};stats={m:Counter() for m in modes}
     if src.is_file():
@@ -42,17 +47,26 @@ def run(src,base,docs,dest):
                 cut,n,g,v,t,first,stamp,alt,p,part=log[1:].split(':')
                 cut,n,g,v,alt=map(int,(cut,n,g,v,alt))
                 t,first,stamp=map(float,(t,first,stamp))
-                check(tag in 'PS' and min(cut,len(p)-cut)>=8 and n==(cut if tag=='P' else len(p)-cut) and n>=90,k)
+                check(tag in ('P','S','D') and min(cut,len(p)-cut)>=8 and n==(cut if tag=='P' else len(p)-cut) and n>=90,k)
                 check(len(part)==v<=n and 0<=len(p)-len(path)<=min(g-2,6),k)
                 check(start-.001<=stamp<=stamp+t<=end+.001 and t<31,k)
                 check((first==-1 and v==n) or (0<=first<=t+.001 and v<n),k)
                 start=stamp+t
                 check((alt==0 and p==path) or (alt==1 and p in archive[i] and p!=path and m!='cap30'),k)
                 z=b[i].index(24)+sum(dict(U=-5,D=5,L=-1,R=1)[d] for d in p[:cut])
-                check(z in (0,4,20,24),k)
+                if tag=='D':
+                    check(m=='suffix10' and not alt and not seen and z not in (0,4,20,24),k)
+                    check(t<11,k)
+                else:
+                    check(z in (0,4,20,24),k)
+                seen.add(tag)
+                if alt:
+                    check(m!='suffix10' and (m!='first10' or t<11),k)
                 q=part+p[cut:] if tag=='P' else p[:cut]+part
                 check(replay(b[i],q),k)
                 gain=max(0,len(path)-len(q))
+                if tag=='D':
+                    stats_m.update(direct=1,direct_saved=gain,direct_wins=int(gain>0))
                 if alt:
                     used=True
                     stats_m.update(attempts=1,local=int(v<n),wins=int(gain>0),saved=gain)
@@ -68,9 +82,9 @@ def run(src,base,docs,dest):
             check(ev and ev[-1][1]==len(final) and all(0<=t<=end+.01 and v>=len(final) and (v-len(final))%2==0 for t,v in ev),k)
             check(all(t<=u and x>y for (t,x),(u,y) in zip(ev,ev[1:])),k)
             a['ev']=ev;rows[k]=a
-    check(len(rows)==256,'rows')
+    check(len(rows)==len(ids)*len(modes),'rows')
     dest.mkdir(exist_ok=True,parents=True)
-    with (dest/'archive-raw.csv').open('w') as f,(dest/'archive-summary.csv').open('w') as sf:
+    with (dest/(prefix+'-raw.csv')).open('w') as f,(dest/(prefix+'-summary.csv')).open('w') as sf:
         w=csv.DictWriter(f,fieldnames=fields+['archive'],extrasaction='ignore',lineterminator='\n');w.writeheader()
         sw=csv.writer(sf,lineterminator='\n');sw.writerow(['case','initial','alternates','within6',*modes])
         for i in ids:
@@ -92,6 +106,9 @@ def run(src,base,docs,dest):
             def at(i,p):return min(v for t,v in rows[i,p]['ev'] if t<=sec)
             delta=[at(i,'cap30')-at(i,m) for i in ids]
             print(sec,st.mean(at(i,m) for i in ids),sum(x>0 for x in delta),delta.count(0),sum(x<0 for x in delta),sum(delta))
+    if early:
+        delta=[len(rows[i,'first30']['path'])-len(rows[i,'first10']['path']) for i in ids]
+        print('first10 vs first30',sum(x>0 for x in delta),delta.count(0),sum(x<0 for x in delta),sum(delta))
     rng=random.Random(20261224)
     for m in modes[1:]:
         diff=[len(rows[i,'cap30']['path'])-len(rows[i,m]['path']) for i in ids]
@@ -110,4 +127,4 @@ def run(src,base,docs,dest):
                     durations.append((i,round(when-float(stamp),3)))
                 n=min(n,u)
         print('first global gain within alternate repair',durations)
-if __name__=='__main__':run(Path(sys.argv[1]),repo/'benchmarks/uniform',repo/'docs/research',Path('archive-output'))
+if __name__=='__main__':run(Path(sys.argv[1]),repo/'benchmarks/uniform',repo/'docs/research',Path('archive-output'),'--early' in sys.argv[2:])

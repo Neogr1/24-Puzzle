@@ -1,7 +1,7 @@
-name: Long90 archive study
+name: Long90 short alternate and arbitrary suffix
 on:
   push:
-    branches: ['research/paired-gap-dfs']
+    branches: ['research/early-long-window']
     paths: ['.github/workflows/benchmark-archive-trial.yml']
   workflow_dispatch:
 permissions:
@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       max-parallel: 16
       matrix:
-        case: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+        case: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14]
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/download-artifact@v8.0.2
@@ -48,5 +48,5 @@ jobs:
           path: results
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: archive-trial-results
+          name: early-window-results
           path: results/

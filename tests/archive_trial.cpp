@@ -77,7 +77,7 @@ Outcome record_rev8(const Board& b,const Heuristic& h,Time end,Trace& trace){
 }
 void finish(const Case& c,const Heuristic& h,int cpu,int mode,Trace tr,Outcome a){
     pin_to(cpu);
-    const char* names[]={"cap30","fallback","mixed","first"};
+    const char* names[]={"cap30","first30","first10","suffix10"};
     double initial=tr.split;int initial_lower=a.lower;
     auto original=a.path;
     std::ostringstream log;
@@ -98,12 +98,25 @@ void finish(const Case& c,const Heuristic& h,int cpu,int mode,Trace tr,Outcome a
                 }
             };
             add(a.path,false);
-            if(mode && (mode!=1||pool.empty())){
+            if(mode==1||mode==2){
                 auto main_count=pool.size();
                 for(auto& path:archive_paths)if(path!=a.path)add(path,true);
-                if(mode==3 && done.empty() && pool.size()>main_count)
+                if(done.empty() && pool.size()>main_count)
                     pool.erase(pool.begin(),pool.begin()+main_count);
-                else if(mode==3 && main_count)pool.resize(main_count);
+                else if(main_count)pool.resize(main_count);
+            }
+            // Forward suffixes retain the canonical goal, so any blank position is valid.
+            bool direct=false;
+            if(mode==3&&done.empty()){
+                Board b=c.b;
+                for(int cut=1;cut+90<=int(a.path.size());++cut){
+                    reverse_corner::step(b,reverse_corner::move_id(a.path[cut-1]));
+                    if(cut<8||reverse_corner::corner(blank(b)))continue;
+                    int len=int(a.path.size())-cut,slack=len-h(b);
+                    if(slack<2)continue;
+                    if(!direct){pool.clear();direct=true;}
+                    pool.push_back({{slack,len,cut,false,0,b,a.path.substr(cut)},a.path,false,5*slack-abs(len-74)});
+                }
             }
             if(pool.empty()){
                 merge_forward(a,c.b,h,tr.end,tr);log<<"F:"<<a.path.size()<<";";break;
@@ -111,17 +124,17 @@ void finish(const Case& c,const Heuristic& h,int cpu,int mode,Trace tr,Outcome a
             auto& pick=*std::max_element(pool.begin(),pool.end(),[](const Pick& x,const Pick& y){return x.score<y.score;});
             auto& s=pick.s;
             done.insert(key(s));
-            double cap=30.;
+            double cap=(direct||(mode==2&&pick.alt))?10.:30.;
             auto o=warm_config(std::min(cap,left(tr.end)),s.seed);
             double stamp=tr.elapsed();
             auto r=solve(s.b,h,o);
             if(!r.found||!replay(s.b,r.path)||r.path.size()>s.seed.size())throw std::logic_error("bad repair");
-            auto part=s.prefix?rot(r.path,(4-s.k)%4):reverse_corner::from_reverse(r.path,s.k);
+            auto part=direct?r.path:s.prefix?rot(r.path,(4-s.k)%4):reverse_corner::from_reverse(r.path,s.k);
             auto candidate=s.prefix?part+pick.path.substr(s.cut):pick.path.substr(0,s.cut)+part;
             if(!replay(c.b,candidate))throw std::logic_error("bad join");
             double first=-1;
             for(auto [t,len]:r.incumbent.events)if(len<s.len && first<0)first=t;
-            log<<std::setprecision(9)<<(s.prefix?"P":"S")<<s.cut<<':'<<s.len<<':'<<s.slack<<':'<<r.path.size()<<':'<<tr.elapsed()-stamp<<':'<<first<<':'<<stamp<<':'<<pick.alt<<':'<<pick.path<<':'<<part<<';';
+            log<<std::setprecision(9)<<(direct?"D":s.prefix?"P":"S")<<s.cut<<':'<<s.len<<':'<<s.slack<<':'<<r.path.size()<<':'<<tr.elapsed()-stamp<<':'<<first<<':'<<stamp<<':'<<pick.alt<<':'<<pick.path<<':'<<part<<';';
             for(auto [t,len]:r.incumbent.events)tr.observe(stamp+t,len+int(pick.path.size())-s.len);
             if(candidate.size()<a.path.size())a.path=candidate;
             tr.observe(tr.elapsed(),a.path.size());
@@ -143,14 +156,14 @@ int main(int argc,char**argv){try{
     if(sched_getaffinity(0,sizeof(allowed),&allowed))return 2;
     std::vector<int> cpus;for(int i=0;i<CPU_SETSIZE;++i)if(CPU_ISSET(i,&allowed))cpus.push_back(i);
     if(cpus.size()<4)return 3;
-    const int ids[]={1857,1597,1483,1976,201,1619,377,306,410,541,1973,846,1486,97,951,117,903,1787,1756,258,1438,1509,1733,1561,104,855,1757,1667,571,780,1241,509,1430,1962,77,173,938,1037,1252,779,1578,928,750,4,1402,1124,1915,852,1933,1323,725,487,1155,424,1343,1770,1072,1653,1694,835,183,1950,735,1906};
+    const int ids[]={84,270,280,397,428,540,588,614,705,730,753,843,908,940,978,1031,1036,1071,1090,1239,1257,1416,1466,1535,1648,1738,1789,1817,1844,1959};
     auto all=read_cases(argv[2]);
-    if(shard<0||shard>=16)return 4;
+    if(shard<0||shard>=15)return 4;
     Heuristic h;h.pdbs.emplace_back("6666",argv[1],true,true,false,0,true);h.fast_lines=true;h.lazy_partitions=true;
-    for(int j=shard;j<64;j+=16){
+    for(int j=shard;j<30;j+=15){
         auto c=all.at(ids[j]-1);
         if(c.id!=ids[j]||c.id>2048)throw std::logic_error("corpus");
-        pin_to(cpus[(j+shard+j/16)%4]);
+        pin_to(cpus[(j+shard+j/15)%4]);
         Trace tr;tr.min_time=1e9;
         tr.end=tr.start+std::chrono::milliseconds(29700);
         archive_paths.clear();auto a=record_rev8(c.b,h,tr.end,tr);
@@ -161,7 +174,7 @@ int main(int argc,char**argv){try{
         tr.split=tr.elapsed();
         for(int m=0;m<4;++m){
             auto pid=fork();if(pid<0)return 5;
-            if(!pid){finish(c,h,cpus[(m+shard+j/16)%4],m,tr,a);_exit(0);}
+            if(!pid){finish(c,h,cpus[(m+shard+j/15)%4],m,tr,a);_exit(0);}
         }
         for(int k=0;k<4;k++){int w;if(wait(&w)<0||w)return 6;}
     }

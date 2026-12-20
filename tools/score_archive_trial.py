@@ -3,7 +3,7 @@ from score_corner import check,boards,replay,repo,fields
 from pathlib import Path
 import csv,random,sys,statistics as st
 from collections import Counter
-def run(src,base,docs,dest,early=False):
+def run(src,base,docs,dest,early=False,repeat=False):
     modes=('cap30','first30','first10','suffix10') if early else ('cap30','fallback','mixed','first')
     prefix='early-window' if early else 'archive'
     b=boards(base,'uniform4096')
@@ -15,6 +15,11 @@ def run(src,base,docs,dest,early=False):
         used={int(a['case']) for a in csv.DictReader((docs/'archive-raw.csv').open())}
         ids=sorted(set(pool)-used)
         check(len(ids)==30,'new boards')
+    if repeat:
+        modes=('cap30','suffix10')
+        prefix='suffix-confirmation'
+        ids=[int(r['case']) for r in csv.DictReader((docs/'archive-summary.csv').open())]
+        check(len(ids)==len(set(ids))==64 and set(ids)<=set(pool),'confirmation sample')
     bounds={int(a['id']):(int(a['lower']),int(a['upper'])) for a in csv.DictReader((docs/'segment-records.csv').open())}
     rows={};stats={m:Counter() for m in modes}
     if src.is_file():
@@ -89,7 +94,7 @@ def run(src,base,docs,dest,early=False):
         sw=csv.writer(sf,lineterminator='\n');sw.writerow(['case','initial','alternates','within6',*modes])
         for i in ids:
             r=[rows[i,m] for m in modes]
-            check(len({a['cpu'] for a in r})==4,i)
+            check(len({a['cpu'] for a in r})==len(modes),i)
             for name in ['original','initial','initial_lower']:check(len({a[name] for a in r})==1,i)
             pre=[[(t,v) for t,v in a['ev'] if t<=float(a['initial'])] for a in r]
             n=len(r[0]['original'])
@@ -127,4 +132,4 @@ def run(src,base,docs,dest,early=False):
                     durations.append((i,round(when-float(stamp),3)))
                 n=min(n,u)
         print('first global gain within alternate repair',durations)
-if __name__=='__main__':run(Path(sys.argv[1]),repo/'benchmarks/uniform',repo/'docs/research',Path('archive-output'),'--early' in sys.argv[2:])
+if __name__=='__main__':run(Path(sys.argv[1]),repo/'benchmarks/uniform',repo/'docs/research',Path('archive-output'),'--early' in sys.argv[2:],'--repeat' in sys.argv[2:])

@@ -52,28 +52,36 @@ def bridge(board,paths):
     return best
 
 
-def run(dest,extra=None,mined=None):
+def run(dest,extra=None,mined=None,confirmation=None):
     docs=repo/"docs/research"
     b=boards(repo/"benchmarks/uniform","uniform4096")
     records={int(r["id"]):r for r in csv.DictReader((docs/"segment-records.csv").open())}
     paths={i:{r["path"]:"base"} for i,r in records.items()}
     sources=[docs/(name+"-raw.csv") for name in ("long","timing","fixed","archive")]
-    if extra:
-        sources.append(extra)
-    for source in sources:
+    def include(source):
         for r in csv.DictReader(source.open()):
             i=int(r["case"])
             for p in [r["original"],r["path"],*r.get("archive","").split()]:
                 paths[i].setdefault(p,source.stem)
+    for source in sources:
+        include(source)
     if mined:
+        initial={i:min(ps,key=len) for i,ps in paths.items()}
+        expected=sorted(records,key=lambda i:int(records[i]["lower"])-len(initial[i]))[:48]
         seen=set()
         for r in csv.DictReader(mined.open()):
             i=int(r["id"])
             check(i not in seen and len(r["path"])==int(r["upper"])<=int(r["start"]),i)
             check(int(r["lower"])==int(records[i]["lower"]),i)
+            cut=int(r["cut"])
+            check(len(initial[i])==int(r["start"]) and r["path"].startswith(initial[i][:cut]),i)
+            check((cut==0 and r["path"]==initial[i]) or 8<=cut<=len(initial[i])-90,i)
             seen.add(i)
             paths[i].setdefault(r["path"],"suffix12")
-        check(len(seen)==48,"incomplete mining")
+        check(seen==set(expected),"wrong mining sample")
+    for source in (extra,confirmation):
+        if source:
+            include(source)
     with dest.open("w",newline="") as stream:
         out=csv.writer(stream,lineterminator="\n")
         out.writerow(["id","lower","base","stored","upper","source","paths","path"])

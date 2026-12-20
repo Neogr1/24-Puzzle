@@ -1,0 +1,57 @@
+name: Guarded beam validation
+on:
+  push:
+    branches: ['research/paired-gap-dfs']
+    paths: ['.github/workflows/benchmark-guard-pace.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        case: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: dpkg -s zlib1g-dev >/dev/null 2>&1 || sudo apt-get install -y zlib1g-dev
+      - run: g++ -std=c++20 -O3 -Isrc tests/guard_pace.cpp -lz -o guard-pace
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          bash tools/capture_benchmark_env.sh > results/environment.txt
+          git rev-parse HEAD > results/version.txt
+
+          for rep in 0; do
+            ./guard-pace db benchmarks/deepcubea496.txt ${{ matrix.case }} "$rep"
+            ./guard-pace db benchmarks/uniform/reserve496.txt ${{ matrix.case }} "$rep"
+          done
+          test "$(cat results/pace-*.csv | wc -l)" = 248
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: guard-pace-${{ matrix.case }}
+          path: results/
+
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: guard-pace-*
+          path: results
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: guard-pace-results
+          path: results/

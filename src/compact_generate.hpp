@@ -67,7 +67,7 @@ struct CompactPdbState {
 static_assert(sizeof(CompactPdbState)==5);
 using CompactOverrideSink=std::function<void(U64,uint32_t,uint8_t,uint8_t)>;
 inline std::vector<uint8_t> generate_compact(const std::vector<int>& group,ZeroAware* extra=nullptr,
-    const CompactOverrideSink& sink={},bool pack_seen=false,uint64_t* expanded_out=nullptr){
+    const CompactOverrideSink& sink={},bool pack_seen=false,uint64_t* expanded_out=nullptr,int goal_blank=BLANK){
     const int k=group.size(),bits=5*k;
     if(k<1||k>7)throw std::invalid_argument("compact generator supports 1..7 tiles");
     if(k==7&&extra)throw std::invalid_argument("seven-tile zero-aware archive requires a wider rank encoding");
@@ -86,7 +86,8 @@ inline std::vector<uint8_t> generate_compact(const std::vector<int>& group,ZeroA
     std::cerr<<"visited_bytes="<<(pack_seen?packed.bytes():seen.size())<<'\n';
     U64 goal_id=0;uint32_t occupied=0;
     for(int tile:group){goal_id=(goal_id<<5)|tile;occupied|=1u<<tile;}
-    uint8_t flag=layouts.at(occupied).bits[BLANK];
+    if(goal_blank<0||goal_blank>=N) throw std::invalid_argument("goal blank");
+    uint8_t flag=layouts.at(occupied).bits[goal_blank];
     if(!flag)throw std::logic_error("blank overlaps pattern");
     size_t r=rank(goal_id,k);dist[r]=0;mark(r,flag);
     std::deque<CompactPdbState> cur,next;

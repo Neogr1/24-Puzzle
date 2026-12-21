@@ -54,3 +54,5 @@ g++ -Isrc -O3 -march=native -std=c++20 research/phase/cache_ab.cpp -lz -o cache_
 (head -12 miss.in; head -4 own.in) | taskset -c 7 ./cache_ab 8192 >cache.csv
 python3 research/phase/cache_check.py benchmarks/relative_phase
 ~~~
+
+For per-cohort gains and regressions, run `python3 research/phase/effects.py benchmarks/relative_phase`. See [Korean analysis](RESULTS.ko.md).

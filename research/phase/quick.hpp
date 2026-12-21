@@ -2,7 +2,7 @@
 #include "targeted_sequence_repair.hpp"
 // Guard100-style control. Both arms have a 100 ms reserve for returning
 // the solution. The control uses up to 100 ms of search time for repair.
-std::string quick(const Input& c,const Heuristic& h,bool alt){
+template<bool Cache=false> std::string quick(const Input& c,const Heuristic& h,bool alt){
     auto start=Clock::now(),finish=start+std::chrono::milliseconds(4900);
     auto beam_end=finish-std::chrono::milliseconds(100);
     BeamStats st;Result r;r.lower=h(c.b);
@@ -26,7 +26,7 @@ std::string quick(const Input& c,const Heuristic& h,bool alt){
         // Two reverse projections plus an unanchored best-first sweep.
         for(int first:{0,8}){
             if(int(r.path.size())<=r.lower||seconds_left(finish)<.1)break;
-            auto ans=moving::run(*atlas,c.b,8192,first,0,int(r.path.size()),finish);
+            auto ans=moving::run<Cache>(*atlas,c.b,8192,first,0,int(r.path.size()),finish);
             t.rev_e+=ans.expanded;t.passes++;
             if(!ans.moves.empty())r.path=std::move(ans.moves);
         }

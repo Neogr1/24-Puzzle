@@ -110,6 +110,13 @@ int main(int argc,char**argv){
         std::ofstream out(std::string(argv[5])+"_"+std::to_string(j)+".csv");
         out<<"case,mode,opt,beam,corner,relative,rev,length,lower,beam_s,rev_s,tail_s,seconds,beam_e,rev_e,tail_e,passes,rss_kib,path"<<std::endl;
 #ifdef WITH_ATLAS
+        if(mode==6){
+            for(int i=begin+j;i<end;i+=workers){
+                out<<quick<true>(data[i],h,true)<<std::endl;
+                if(!out)_exit(3);
+            }
+            _exit(0);
+        }
         if(mode==5){
             std::ofstream alt(std::string(argv[5])+"new_"+std::to_string(j)+".csv");
             alt<<"case,mode,opt,beam,corner,relative,rev,length,lower,beam_s,rev_s,tail_s,seconds,beam_e,rev_e,tail_e,passes,rss_kib,path"<<std::endl;

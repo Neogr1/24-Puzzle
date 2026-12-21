@@ -145,6 +145,13 @@ struct Atlas {
         }
     }
 };
+// Group ids fit in 30 bits. Only the two groups containing the moved tile
+// need a lookup. Discard the cache on an orientation change.
+struct CachedGroups {
+    uint32_t id[2][4];
+    uint8_t v[2][4],m;
+};
+struct EmptyGroups {};
 struct Eval {
     const Layout* l;
     uint32_t id[2][4]{};
@@ -161,6 +168,23 @@ struct Eval {
             sum[j]+=v[j][g]=l[j].table[g]->value(id[j][g],l[j].map[g][z]);
         }
     }
+    Eval(const Atlas& atlas,const Perm& b,int z,const CachedGroups& c):l(atlas.layouts[b[z]]),m(c.m){
+        for(int j=0;j<2;j++)for(int g=0;g<4;g++){
+            id[j][g]=c.id[j][g];sum[j]+=v[j][g]=c.v[j][g];
+        }
+    }
+    void save(CachedGroups& c)const{
+        c.m=m;
+        for(int j=0;j<2;j++)for(int g=0;g<4;g++){c.id[j][g]=id[j][g];c.v[j][g]=v[j][g];}
+    }
+    void advance(CachedGroups& c,int t,int from,int to,int a,int b,int man)const{
+        c.m=man;
+        for(int j=0;j<2;j++){
+            int g=l[j].group[t];const auto& map=l[j].map[g];
+            c.id[j][g]+=uint32_t(map[to]-map[from])<<l[j].shift[t];
+            c.v[j][g]=v[j][g]+(j?b:a)-sum[j];
+        }
+    }
     int bound()const{return std::max(sum[0],sum[1]);}
     int child(int j,int t,int from,int to)const{
         int g=l[j].group[t];
@@ -174,11 +198,12 @@ struct State {
     uint8_t z;
     void flip(){int t=b[z];b=inverse(b);z=t;}
 };
-struct Node:State {
+template<bool Cache> struct WorkNode:State {
     uint8_t prev[2];
     int score;
     uint32_t trace;
     uint64_t hash;
+    [[no_unique_address]] std::conditional_t<Cache,CachedGroups,EmptyGroups> groups;
 };
 struct Link {uint32_t parent;uint8_t side,move;};
 std::string path(const std::vector<Link>& history,Link link){
@@ -192,13 +217,14 @@ std::string path(const std::vector<Link>& history,Link link){
     return front+back;
 }
 struct Answer {std::string moves;long long expanded=0;};
-Answer run(const Atlas& atlas,Board start,int width,int first,int period,int upper,Clock::time_point deadline=Clock::time_point::max()){
+template<bool Cache=false> Answer run(const Atlas& atlas,Board start,int width,int first,int period,int upper,Clock::time_point deadline=Clock::time_point::max()){
     // first=0 starts at the other end, first>=upper never flips.
     // A negative first starts in reverse and returns to forward at -first.
     // A discarded state is not a proof. An empty result means no improvement found.
     Answer ans;
     const auto target=goal();
     if(start==target)return ans;
+    using Node=WorkNode<Cache>;
     Node root{};
     root.b=start;root.z=blank(start);root.prev[0]=root.prev[1]=255;root.trace=UINT32_MAX;
     std::vector<Node> layer{root},next;
@@ -216,7 +242,13 @@ Answer run(const Atlas& atlas,Board start,int width,int first,int period,int upp
             if((ans.expanded&255)==0&&Clock::now()>=deadline)return ans;
             if(flip)n.flip();
             int z=n.z;
-            Eval e(atlas,n.b,z);
+            Eval e=[&](){
+                if constexpr(Cache){
+                    if(depth&&!flip)return Eval(atlas,n.b,z,n.groups);
+                }
+                return Eval(atlas,n.b,z);
+            }();
+            if constexpr(Cache)if(!depth||flip)e.save(n.groups);
             if(depth+e.bound()>=upper)continue;
             ans.expanded++;
             for(int m=0;m<4;m++){
@@ -237,6 +269,7 @@ Answer run(const Atlas& atlas,Board start,int width,int first,int period,int upp
                 int a=e.child(0,t,q,z),b=e.child(1,t,q,z),h=std::max(a,b);
                 if(depth+1+h>=upper)continue;
                 int man=e.m+md(t,z)-md(t,q);
+                if constexpr(Cache)e.advance(r.groups,t,q,z,a,b,man);
                 int down=0;
                 for(int k=0;k<4;k++){
                     int p=neighbor(q,k);

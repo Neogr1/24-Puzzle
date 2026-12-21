@@ -1,0 +1,58 @@
+name: Destination-aware reverse beam ranking
+on:
+  push:
+    branches: ['research/paired-gap-dfs']
+    paths: ['.github/workflows/benchmark-goal-rank.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        case: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - run: dpkg -s zlib1g-dev >/dev/null 2>&1 || sudo apt-get install -y zlib1g-dev
+      - run: python3 tools/instrument_width.py
+      - run: python3 tools/instrument_join.py
+      - run: python3 tools/prepare_goal_rank.py
+      - run: g++ -std=c++20 -O3 -Isrc tests/goal_rank.cpp -lz -o goal-rank
+      - run: |
+          set -euo pipefail
+          mkdir -p results
+          bash tools/capture_benchmark_env.sh > results/environment.txt
+          git rev-parse HEAD > results/version.txt
+
+          ./goal-rank db benchmarks/deepcubea496.txt ${{ matrix.case }} 0 docs/research/join-full/direct-public.csv
+          ./goal-rank db benchmarks/uniform/live496.txt ${{ matrix.case }} 1 docs/research/join-full/direct-random.csv
+          test "$(cat results/goal-*.csv | wc -l)" = 156
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: goal-rank-${{ matrix.case }}
+          path: results/
+
+  summary:
+    needs: compare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: goal-rank-*
+          path: results
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: goal-rank-results
+          path: results/

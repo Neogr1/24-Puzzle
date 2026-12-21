@@ -57,7 +57,29 @@ std::string trial(const Input& c,const Heuristic& h,int mode){
             if(!cp.cut)r.lower=std::max(r.lower,next.lower);
         }
 #ifdef WITH_ATLAS
-        if(mode)stage(c.b,h,mode,rev_start+std::chrono::seconds(8),r,t);
+        if(mode==7){
+            // Full board first, then allow a short fixed prefix when useful.
+            auto end=rev_start+std::chrono::seconds(8);
+            for(int first:{0,8}){
+                if(seconds_left(end)<.1||int(r.path.size())<=r.lower)break;
+                auto ans=moving::run<true>(*atlas,c.b,32768,first,0,int(r.path.size()),end);
+                t.rev_e+=ans.expanded;t.passes++;
+                if(!ans.moves.empty())r.path=std::move(ans.moves);
+            }
+            t.relative=int(r.path.size());
+            auto current=reverse_corner::first(c.b,r.path);
+            if(seconds_left(end)>.2&&int(r.path.size())>r.lower){
+                if(current.found && current.cut<=8){
+                    const auto rp=reverse_corner::normalize(current.board);
+                    auto seed=reverse_corner::to_reverse(r.path.substr(current.cut),rp.rotation);
+                    auto next=solve(rp.board,h,config(seconds_left(end),seed));
+                    auto cand=r.path.substr(0,current.cut)+reverse_corner::from_reverse(next.path,rp.rotation);
+                    if(!next.found||cand.size()>r.path.size()||!replay(c.b,cand))throw std::logic_error("combined corner");
+                    r.path=std::move(cand);t.rev_e+=next.expanded;
+                    if(!current.cut)r.lower=std::max(r.lower,next.lower);
+                }else moving::reverse_best(c.b,r,t,end);
+            }
+        }else if(mode)stage(c.b,h,mode,rev_start+std::chrono::seconds(8),r,t);
 #endif
     }
     t.rev_s=-seconds_left(rev_start);t.rev=r.found?int(r.path.size()):-1;
@@ -110,6 +132,17 @@ int main(int argc,char**argv){
         std::ofstream out(std::string(argv[5])+"_"+std::to_string(j)+".csv");
         out<<"case,mode,opt,beam,corner,relative,rev,length,lower,beam_s,rev_s,tail_s,seconds,beam_e,rev_e,tail_e,passes,rss_kib,path"<<std::endl;
 #ifdef WITH_ATLAS
+        if(mode==7){
+            // One process, pinned CPU and order alternation within each pair.
+            for(int i=begin+j;i<end;i+=workers){
+                for(int step=0;step<2;++step){
+                    int arm=((i+step)&1)?7:0;
+                    out<<trial(data[i],h,arm)<<std::endl;
+                    if(!out)_exit(3);
+                }
+            }
+            _exit(0);
+        }
         if(mode==6){
             for(int i=begin+j;i<end;i+=workers){
                 out<<quick<true>(data[i],h,true)<<std::endl;

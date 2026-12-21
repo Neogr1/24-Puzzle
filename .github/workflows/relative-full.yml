@@ -1,0 +1,70 @@
+name: Matched 496 Rev8 and cached arbitrary-blank reverse
+on:
+  push:
+    branches: [research/relative-permutation-beam]
+    paths: [.github/workflows/relative-full.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  paired:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '47648344624'
+          pattern: zero-pdb-6666-*
+          path: db
+          merge-multiple: true
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '50921737198'
+          pattern: relative-hole-*
+          path: db
+          merge-multiple: true
+      - name: Paired search, same CPU and alternating order
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          m=${{ matrix.shard }}
+          lo=$((m*496/20))
+          hi=$(((m+1)*496/20))
+          workers=$(python3 -c 'import os; print(min(4,len(os.sched_getaffinity(0))))')
+          { git rev-parse HEAD; lscpu; g++ --version; echo "workers $workers"; } >results/env_$m.txt
+          g++ -O3 -march=native -std=c++20 -DWITH_ATLAS -Isrc research/phase/duel.cpp -lz -o full
+          grep -v '^#' benchmarks/deepcubea496.txt >full.in
+          ./full 7 "$workers" "$lo" "$hi" "results/pair_$m" <full.in 2> >(tee results/load_$m.txt >&2)
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: relative-496-shard-${{ matrix.shard }}
+          path: results/
+          retention-days: 7
+  score:
+    needs: paired
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: relative-496-shard-*
+          path: results
+          merge-multiple: true
+      - run: |
+          set -euo pipefail
+          python3 research/full/score.py benchmarks/deepcubea496.txt results results/combined.csv | tee results/summary.txt
+          cat results/summary.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: relative-496-results
+          path: results/
+          retention-days: 30

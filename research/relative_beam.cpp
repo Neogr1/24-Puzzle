@@ -20,6 +20,42 @@ int sym(int s,int x){
     if(s&2)x=20-5*(x/5)+x%5;
     return x;
 }
+#ifdef RELATIVE_SHARED
+// Reuse the canonical 6666 tables, and give only the six new blank
+// placements their own compact supplements. Child lookups include
+// target cell 24 as an ordinary tile when the target hole is elsewhere.
+struct Table {
+    const Pdb* shared=nullptr;
+    size_t index=0;
+    std::unique_ptr<ComponentSupplement> supplement;
+    std::vector<uint8_t> values;
+    unsigned width=0;
+    int distance[6][N]{};
+    void setup(const Pdb& p,int z,const std::vector<int>& group){
+        for(int j=0;j<6;j++)for(int x=0;x<N;x++)distance[j][x]=md(group[5-j],x);
+        if(z==-1||z==24){shared=&p;index=z==-1?0:3;return;}
+        auto file="db/patch"+std::to_string(z)+".bin";
+        auto raw=read_pdb(file,entries(6),group);
+        auto zero=ZeroAware::read(file+".zero.gz",raw.size(),group);
+        supplement=std::make_unique<ComponentSupplement>(
+            ComponentSupplement::build(std::move(zero),raw,6,p.component_index));
+        width=3;values=pack_residual(raw,group,width);
+        if(values.empty()){width=4;values=pack_residual(raw,group,width);}
+        if(values.empty())throw std::runtime_error("patch residual overflow");
+        std::cerr<<"patch "<<z<<" bytes "<<values.size()+supplement->bytes()<<'\n';
+    }
+    bool ready()const{return shared||bool(supplement);}
+    int value(uint32_t id,int z)const{
+        int m=0;
+        for(int j=0;j<6;j++)m+=distance[j][(id>>(5*j))&31];
+        if(shared)return shared->lookup(index,id,m,z);
+        size_t rank=rank6_fixed(id),bit=rank*width,off=bit/8;
+        unsigned word=unsigned(values[off])|(unsigned(values[off+1])<<8);
+        int base=m+2*int((word>>(bit%8))&((1u<<width)-1));
+        return supplement->lookup(rank,id,z,base);
+    }
+};
+#else
 struct Table {
     std::vector<uint8_t> base;
     ZeroAware zero;
@@ -48,6 +84,7 @@ struct Table {
 #endif
     }
 };
+#endif
 struct Layout {
     int map[4][N]{},group[N]{},shift[N]{};
     const Table* table[4]{};
@@ -75,6 +112,15 @@ struct Layout {
 struct Atlas {
     Table rect,patch[N];
     Layout layouts[N][2];
+#ifdef RELATIVE_SHARED
+    explicit Atlas(const Pdb& p){
+        if(!p.component_mode||p.groups!=partition("6666"))throw std::invalid_argument("shared 6666 required");
+        rect.setup(p,-1,p.groups[0]);
+        for(int z:{12,17,18,19,22,23,24}){
+            std::vector<int> g{12,17,18,19,22,23,24};
+            std::erase(g,z);patch[z].setup(p,z,g);
+        }
+#else
     Atlas(){
         auto groups=partition("6666");
         rect.load("db/6666/"+group_name(groups[0])+".bin",groups[0]);
@@ -83,11 +129,16 @@ struct Atlas {
             std::erase(g,z);
             patch[z].load(z==24?"db/6666/"+group_name(g)+".bin":"db/patch"+std::to_string(z)+".bin",g);
         }
+#endif
         for(int z=0;z<N;z++){
             int count=0;
             for(int s=0;s<8&&count<2;s++){
                 int t=sym(s,z);
+#ifdef RELATIVE_SHARED
+                if(!patch[t].ready())continue;
+#else
                 if(patch[t].base.empty())continue;
+#endif
                 layouts[z][count++].setup(s,t,rect,patch[t]);
             }
             if(count!=2)throw std::logic_error("missing frame");
@@ -141,7 +192,7 @@ std::string path(const std::vector<Link>& history,Link link){
     return front+back;
 }
 struct Answer {std::string moves;long long expanded=0;};
-Answer run(const Atlas& atlas,Board start,int width,int first,int period,int upper){
+Answer run(const Atlas& atlas,Board start,int width,int first,int period,int upper,Clock::time_point deadline=Clock::time_point::max()){
     // first=0 starts at the other end, first>=upper never flips.
     // A negative first starts in reverse and returns to forward at -first.
     // A discarded state is not a proof. An empty result means no improvement found.
@@ -162,6 +213,7 @@ Answer run(const Atlas& atlas,Board start,int width,int first,int period,int upp
         if(flip)side^=1;
         next.clear();std::fill(slot.begin(),slot.end(),-1);
         for(auto& n:layer){
+            if((ans.expanded&255)==0&&Clock::now()>=deadline)return ans;
             if(flip)n.flip();
             int z=n.z;
             Eval e(atlas,n.b,z);

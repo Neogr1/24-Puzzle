@@ -55,11 +55,15 @@ def encode(rows):
     out.eliminate_zeros()
     return out
 
-def fit(src,out):
+def fit(src,out,variant="full"):
     data=np.fromfile(src,dtype=np.uint8).reshape(-1,28)
     assert len(data)==720000
     offset=270*1200
     X=sparse.vstack([encode(chunk) for chunk in np.array_split(data,36)],format='csr')
+    if variant=="tiles":
+        X.data[(X.indices>=2)&(X.indices<2+npatterns)]=0.
+        X.eliminate_zeros()
+    else:assert variant=="full"
     test=X[offset:];train=X[:offset]
     print('train',train.shape,'test',test.shape,'nnz',X.nnz,flush=True)
     # L2 regularization. Precondition by column scales.

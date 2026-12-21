@@ -114,6 +114,13 @@ std::string trial(const Input& c,const Heuristic& h,int mode){
 int main(int argc,char**argv){
     if(argc!=6)return 2;
     int mode=std::stoi(argv[1]),workers=std::stoi(argv[2]),begin=std::stoi(argv[3]),end=std::stoi(argv[4]);
+#if defined(WITH_LOCAL_RANK) && !defined(WITH_ATLAS)
+#error WITH_LOCAL_RANK also requires WITH_ATLAS
+#endif
+    if(mode<0||mode>11||mode==4)return 2;
+#ifndef WITH_LOCAL_RANK
+    if(mode>=8)return 2;
+#endif
 #ifndef WITH_ATLAS
     if(mode)return 2;
 #endif
@@ -145,6 +152,13 @@ int main(int argc,char**argv){
         out<<"case,mode,opt,beam,corner,relative,rev,length,lower,beam_s,rev_s,tail_s,seconds,beam_e,rev_e,tail_e,passes,rss_kib,path"<<std::endl;
 #ifdef WITH_ATLAS
 #ifdef WITH_LOCAL_RANK
+        if(mode==9){
+            for(int i=begin+j;i<end;i+=workers){
+                out<<multi_pass<true>(data[i],h)<<std::endl;
+                if(!out)_exit(3);
+            }
+            _exit(0);
+        }
         if(mode==8){
             // All six orderings rotate across inputs. Each arm starts from scratch.
             const int orders[6][3]={{0,8,9},{9,8,0},{8,9,0},{0,9,8},{9,0,8},{8,0,9}};

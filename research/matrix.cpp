@@ -17,7 +17,7 @@ int main(int argc,char**argv){
             std::string cmd=argv[i];
             auto p=cmd.find('/');
             j.first=std::stoi(cmd);j.period=p==cmd.npos?0:std::stoi(cmd.substr(p+1));
-            if(j.first<0||j.period<0)return 2;
+            if(j.first < -180||j.period<0||(j.first<0&&j.period!=0))return 2;
             jobs.push_back(j);
         }
     }

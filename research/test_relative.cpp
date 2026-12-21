@@ -18,7 +18,7 @@ int main(){
         }
         if(s.b!=b||s.z!=z)throw std::logic_error("involution");
         if(dist&&i%7==0){
-            for(int first:{0,1,3,181}){
+            for(int first:{-4,-8,0,1,3,181}){
                 auto ans=run(a,b,128,first,first==1?2:0,dist+2);
                 if(int(ans.moves.size())!=dist||!replay(b,ans.moves))throw std::logic_error("BFS witness");
                 solved++;

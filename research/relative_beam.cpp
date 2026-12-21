@@ -143,6 +143,7 @@ std::string path(const std::vector<Link>& history,Link link){
 struct Answer {std::string moves;long long expanded=0;};
 Answer run(const Atlas& atlas,Board start,int width,int first,int period,int upper){
     // first=0 starts at the other end, first>=upper never flips.
+    // A negative first starts in reverse and returns to forward at -first.
     // A discarded state is not a proof. An empty result means no improvement found.
     Answer ans;
     const auto target=goal();
@@ -156,7 +157,8 @@ Answer run(const Atlas& atlas,Board start,int width,int first,int period,int upp
     std::vector<int> slot(size);
     int side=0;
     for(int depth=0;depth<upper-1&&!layer.empty();depth++){
-        bool flip=depth==first||(period>0&&depth>first&&(depth-first)%period==0);
+        bool flip=first<0 ? (depth==0||depth==-first) :
+            (depth==first||(period>0&&depth>first&&(depth-first)%period==0));
         if(flip)side^=1;
         next.clear();std::fill(slot.begin(),slot.end(),-1);
         for(auto& n:layer){
@@ -236,7 +238,7 @@ int main(int argc,char** argv){
     if(argc==1){audit(atlas);return 0;}
     if(argc!=4)return 2;
     int width=std::stoi(argv[1]),first=std::stoi(argv[2]),period=std::stoi(argv[3]);
-    if(width<1||width>65536||first<0||period<0)return 2;
+    if(width<1||width>65536||first < -180||period<0||(first<0&&period!=0))return 2;
     std::string name;int upper;
     while(std::cin>>name>>upper){
         Board b;

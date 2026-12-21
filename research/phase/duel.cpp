@@ -24,6 +24,9 @@ struct Trace{
 #ifdef WITH_ATLAS
 #include "stage.hpp"
 #include "quick.hpp"
+#ifdef WITH_LOCAL_RANK
+#include "../rank/quick_rank.hpp"
+#endif
 #endif
 Options config(double seconds,const std::string& witness){
     Options o;o.seconds=seconds;o.nodes=32000000;
@@ -132,6 +135,19 @@ int main(int argc,char**argv){
         std::ofstream out(std::string(argv[5])+"_"+std::to_string(j)+".csv");
         out<<"case,mode,opt,beam,corner,relative,rev,length,lower,beam_s,rev_s,tail_s,seconds,beam_e,rev_e,tail_e,passes,rss_kib,path"<<std::endl;
 #ifdef WITH_ATLAS
+#ifdef WITH_LOCAL_RANK
+        if(mode==8){
+            // All six orderings rotate across inputs. Each arm starts from scratch.
+            const int orders[6][3]={{0,8,9},{9,8,0},{8,9,0},{0,9,8},{9,0,8},{8,0,9}};
+            for(int i=begin+j;i<end;i+=workers){
+                for(int arm:orders[i%6]){
+                    out<<(arm==0?quick(data[i],h,false):arm==8?multi_pass<false>(data[i],h):multi_pass<true>(data[i],h))<<std::endl;
+                    if(!out)_exit(3);
+                }
+            }
+            _exit(0);
+        }
+#endif
         if(mode==7){
             // One process, pinned CPU and order alternation within each pair.
             for(int i=begin+j;i<end;i+=workers){

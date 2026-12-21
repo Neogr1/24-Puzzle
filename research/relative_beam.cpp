@@ -217,7 +217,7 @@ std::string path(const std::vector<Link>& history,Link link){
     return front+back;
 }
 struct Answer {std::string moves;long long expanded=0;};
-template<bool Cache=false> Answer run(const Atlas& atlas,Board start,int width,int first,int period,int upper,Clock::time_point deadline=Clock::time_point::max()){
+template<bool Cache=false,typename Ranking=std::nullptr_t> Answer run(const Atlas& atlas,Board start,int width,int first,int period,int upper,Clock::time_point deadline=Clock::time_point::max(),Ranking ranker=nullptr){
     // first=0 starts at the other end, first>=upper never flips.
     // A negative first starts in reverse and returns to forward at -first.
     // A discarded state is not a proof. An empty result means no improvement found.
@@ -270,12 +270,14 @@ template<bool Cache=false> Answer run(const Atlas& atlas,Board start,int width,i
                 if(depth+1+h>=upper)continue;
                 int man=e.m+md(t,z)-md(t,q);
                 if constexpr(Cache)e.advance(r.groups,t,q,z,a,b,man);
-                int down=0;
-                for(int k=0;k<4;k++){
-                    int p=neighbor(q,k);
-                    if(p>=0&&md(p,r.b[p])>md(q,r.b[p]))down++;
-                }
-                r.score=h*1024+4*std::min(a,b)+2*man-3*down;
+                if constexpr(std::is_same_v<Ranking,std::nullptr_t>){
+                    int down=0;
+                    for(int k=0;k<4;k++){
+                        int p=neighbor(q,k);
+                        if(p>=0&&md(p,r.b[p])>md(q,r.b[p]))down++;
+                    }
+                    r.score=h*1024+4*std::min(a,b)+2*man-3*down;
+                }else r.score=(*ranker)(r.b,q,a,b);
                 slot[i]=next.size();next.push_back(r);
             }
         }

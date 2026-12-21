@@ -1,8 +1,5 @@
 name: Paired 5s comparison of Guard100 and two cached beams
 on:
-  push:
-    branches: [research/relative-permutation-beam]
-    paths: [.github/workflows/relative-rank.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,7 +40,8 @@ jobs:
           { git rev-parse HEAD; lscpu; g++ --version; echo "workers $workers"; } >results/env_$m.txt
           g++ -O3 -march=native -std=c++20 -DWITH_ATLAS -DWITH_LOCAL_RANK -Isrc research/phase/duel.cpp -lz -o full
           grep -v '^#' benchmarks/deepcubea496.txt >full.in
-          ./full 8 "$workers" "$lo" "$hi" "results/rank_$m" <full.in 2> >(tee results/load_$m.txt >&2)
+          ./full 8 "$workers" "$lo" "$hi" "results/rank_$m" <full.in 2> "results/load_$m.txt" || { cat "results/load_$m.txt" >&2; exit 1; }
+          cat "results/load_$m.txt" >&2
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: rank-496-shard-${{ matrix.shard }}

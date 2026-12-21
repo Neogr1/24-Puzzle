@@ -1,0 +1,32 @@
+name: Stop three obsolete relative-search runs
+on:
+  push:
+    branches: [research/relative-permutation-beam]
+    paths: [.github/workflows/relative-cleanup.yml]
+permissions:
+  actions: write
+jobs:
+  stop:
+    if: github.repository == 'Neogr1/24-Puzzle'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Cancel only the three superseded experiments before waitpid
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          stop_old() {
+            local id=$1 commit=$2
+            local fields
+            fields=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '[.head_sha,.head_branch,.status] | @tsv')
+            local sha ref status
+            read -r sha ref status <<< "$fields"
+            [[ "$sha" == "$commit" && "$ref" == "research/relative-permutation-beam" ]] || return 1
+            if [[ "$status" != "completed" ]]; then
+              gh run cancel "$id" -R "$GITHUB_REPOSITORY"
+            fi
+          }
+          stop_old 50924164211 fec0746ba6f0a6397cba764aa9b26fad233fe0fce28e82a6eb4516bcfc6dc138
+          stop_old 50923673038 94c9721690d74fe6fd9b546d8b0a9234a0a608807a7301f640a35683f023465e
+          stop_old 50922459915 40b7f8cad81026c3cef9fd65cc2116bdabb54211a07c96b5846e9c3f20bf7286

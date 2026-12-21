@@ -2,6 +2,7 @@
 #include "layer_beam.hpp"
 #include "reverse_corner.hpp"
 #include <sys/wait.h>
+#include <cerrno>
 #include <sys/resource.h>
 #include <sched.h>
 #include <unistd.h>
@@ -117,9 +118,9 @@ int main(int argc,char**argv){
 #if defined(WITH_LOCAL_RANK) && !defined(WITH_ATLAS)
 #error WITH_LOCAL_RANK also requires WITH_ATLAS
 #endif
-    if(mode<0||mode>11||mode==4)return 2;
+    if(mode<0||mode>11)return 2;
 #ifndef WITH_LOCAL_RANK
-    if(mode>=8)return 2;
+    if(mode>=8||mode==4)return 2;
 #endif
 #ifndef WITH_ATLAS
     if(mode)return 2;
@@ -143,18 +144,19 @@ int main(int argc,char**argv){
 #endif
     malloc_trim(0);
     std::cerr<<"load="<<-seconds_left(start)<<"s\n";
+    std::vector<pid_t> children;
     for(int j=0;j<workers;++j){
         auto pid=fork();if(pid<0)throw std::runtime_error("fork");
-        if(pid)continue;
+        if(pid){children.push_back(pid);continue;}
         cpu_set_t mask;CPU_ZERO(&mask);CPU_SET(cpus[j],&mask);
         if(sched_setaffinity(0,sizeof(mask),&mask))_exit(2);
         std::ofstream out(std::string(argv[5])+"_"+std::to_string(j)+".csv");
         out<<"case,mode,opt,beam,corner,relative,rev,length,lower,beam_s,rev_s,tail_s,seconds,beam_e,rev_e,tail_e,passes,rss_kib,path"<<std::endl;
 #ifdef WITH_ATLAS
 #ifdef WITH_LOCAL_RANK
-        if(mode==9){
+        if(mode==4||mode==9){
             for(int i=begin+j;i<end;i+=workers){
-                out<<multi_pass<true>(data[i],h)<<std::endl;
+                out<<(mode==4?quick(data[i],h,false):multi_pass<true>(data[i],h))<<std::endl;
                 if(!out)_exit(3);
             }
             _exit(0);
@@ -209,7 +211,14 @@ int main(int argc,char**argv){
         }
         _exit(0);
     }
-    int rc=0,status;
-    while(wait(&status)>0)if(!WIFEXITED(status)||WEXITSTATUS(status))rc=1;
+    // A shell process substitution may be another child that only exits
+    // after this process closes stderr. Reap only the workers we created.
+    int rc=0;
+    for(pid_t child:children){
+        int status=0;
+        pid_t done;
+        do{done=waitpid(child,&status,0);}while(done<0 && errno==EINTR);
+        if(done!=child||!WIFEXITED(status)||WEXITSTATUS(status))rc=1;
+    }
     return rc;
 }

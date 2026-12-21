@@ -26,6 +26,7 @@ struct Trace{
 #include "quick.hpp"
 #ifdef WITH_LOCAL_RANK
 #include "../rank/quick_rank.hpp"
+#include "../rank/long_rank.hpp"
 #endif
 #endif
 Options config(double seconds,const std::string& witness){
@@ -37,17 +38,25 @@ Options config(double seconds,const std::string& witness){
 std::string trial(const Input& c,const Heuristic& h,int mode){
     Trace t;
     auto start=Clock::now(),deadline=start+std::chrono::seconds(5),finish=start+std::chrono::milliseconds(29750);
-    BeamStats st;
     Result r;r.lower=h(c.b);
-    LayerBeam core(c.b,h,st,6),diverse(c.b,h,st,7);
-    const size_t widths[]={512,2048,8192,32768,65536};
-    for(unsigned i=0;Clock::now()<deadline&&(!r.found||int(r.path.size())>r.lower);i++){
-        (i%2?diverse:core).pass(widths[std::min(4u,i)],0x24c0ffeeULL+uint64_t(i)*0x9e3779b97f4a7c15ULL,deadline,r.path,r.found,r.lower);
+#ifdef WITH_LOCAL_RANK
+    if(mode==10||mode==11){
+        r.lower=std::max(r.lower,reverse_corner::lower(c.b,h));
+        ranked_start(c.b,start,t,r);
+    }else
+#endif
+    {
+        BeamStats st;
+        LayerBeam core(c.b,h,st,6),diverse(c.b,h,st,7);
+        const size_t widths[]={512,2048,8192,32768,65536};
+        for(unsigned i=0;Clock::now()<deadline&&(!r.found||int(r.path.size())>r.lower);i++){
+            (i%2?diverse:core).pass(widths[std::min(4u,i)],0x24c0ffeeULL+uint64_t(i)*0x9e3779b97f4a7c15ULL,deadline,r.path,r.found,r.lower);
+        }
+        t.beam_e=st.expanded;t.seed=r.found?int(r.path.size()):-1;t.seed_s=-seconds_left(start);
     }
-    t.beam_e=st.expanded;t.seed=r.found?int(r.path.size()):-1;t.seed_s=-seconds_left(start);
     int inverse_lower=reverse_corner::lower(c.b,h);
     auto rev_start=Clock::now();
-    if(r.found&&int(r.path.size())>r.lower){
+    if(mode!=10&&mode!=11&&r.found&&int(r.path.size())>r.lower){
         auto cp=reverse_corner::first(c.b,r.path);
         t.cut=cp.found?int(cp.cut):-1;
         if(!mode&&cp.found){
@@ -148,11 +157,11 @@ int main(int argc,char**argv){
             _exit(0);
         }
 #endif
-        if(mode==7){
+        if(mode==7||mode==10){
             // One process, pinned CPU and order alternation within each pair.
             for(int i=begin+j;i<end;i+=workers){
                 for(int step=0;step<2;++step){
-                    int arm=((i+step)&1)?7:0;
+                    int arm=((i+step)&1)?mode:0;
                     out<<trial(data[i],h,arm)<<std::endl;
                     if(!out)_exit(3);
                 }

@@ -1,5 +1,8 @@
-name: Matched 496 Rev8 and learned dual scoring at 30s
+name: Paired 496 at 30s and 5s with replay
 on:
+  push:
+    branches: [research/relative-permutation-beam]
+    paths: [.github/workflows/relative-learned.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -7,7 +10,7 @@ permissions:
 jobs:
   paired:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       max-parallel: 20
@@ -40,9 +43,12 @@ jobs:
           { git rev-parse HEAD; lscpu; g++ --version; echo "workers $workers"; } >results/env_$m.txt
           g++ -O3 -march=native -std=c++20 -DWITH_ATLAS -DWITH_LOCAL_RANK -Isrc research/phase/duel.cpp -lz -o full
           grep -v '^#' benchmarks/deepcubea496.txt >full.in
-          ./full 10 "$workers" "$lo" "$hi" "results/pair_$m" <full.in 2> "results/load_$m.txt" || { cat "results/load_$m.txt" >&2; exit 1; }
+          timeout 780 ./full 10 "$workers" "$lo" "$hi" "results/pair_$m" <full.in 2> "results/load_$m.txt" || { cat "results/load_$m.txt" >&2; exit 1; }
           cat "results/load_$m.txt" >&2
+          timeout 230 ./full 8 "$workers" "$lo" "$hi" "results/rank_$m" <full.in 2> "results/short_$m.txt" || { cat "results/short_$m.txt" >&2; exit 1; }
+          cat "results/short_$m.txt" >&2
       - uses: actions/upload-artifact@v7.0.2
+        if: always()
         with:
           name: learned-496-shard-${{ matrix.shard }}
           path: results/
@@ -60,6 +66,7 @@ jobs:
       - run: |
           set -euo pipefail
           python3 research/full/score.py benchmarks/deepcubea496.txt results results/combined.csv 10 | tee results/summary.txt
+          python3 research/rank/score.py benchmarks/deepcubea496.txt results results/short.csv | tee -a results/summary.txt
           cat results/summary.txt >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7.0.2
         with:

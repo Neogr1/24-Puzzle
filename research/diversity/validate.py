@@ -3,12 +3,15 @@ from corpus import corpus
 from score import replay,sign
 import collections,csv,sys,statistics
 from pathlib import Path
-def validate(folder,edges=False,build=corpus):
+def validate(folder,edges=False,build=corpus,cross=False):
     inputs={i:(k,b) for i,k,*b in build()}
-    assert len(inputs)==(800 if edges else 640)
+    assert len(inputs)==(960 if cross else 800 if edges else 640)
     subsets=[('public',1,496),('Korf',1001,1050),('random',4001,4094)]
-    if edges:subsets.append(('new160',5001,5160))
+    if edges or cross:subsets.append(('new160',5001,5160))
     tests=[('edges',[9,17,18,19],5)] if edges else [('long',[11,12],30),('short',[9,14,15,16],5)]
+    if cross:
+        subsets.append(('fresh160',6001,6160))
+        tests=[('cross',[19,21,22,23],5)]
     for name,arms,limit in tests:
         pairs=collections.defaultdict(dict)
         for path in sorted(folder.glob(name+'_*.csv')):

@@ -9,7 +9,7 @@
 int main(int argc,char** argv){
     if(argc!=6)return 2;
     int mode=std::stoi(argv[1]),workers=std::stoi(argv[2]),begin=std::stoi(argv[3]),end=std::stoi(argv[4]);
-    if(mode!=0 && mode!=19 && (mode<21 || mode>23))return 2;
+    if(mode!=-1 && mode!=0 && mode!=19 && (mode<21 || mode>23))return 2;
     std::vector<Input> data;
     Input c;
     while(std::cin>>c.id>>c.known){
@@ -38,7 +38,7 @@ int main(int argc,char** argv){
         for(int i=begin+j;i<end;i+=workers){
             // Stagger the Latin square from one four-board block to the next.
             for(int arm:order[(i+i/4)%4]){
-                if(mode&&mode!=arm)continue;
+                if(mode==-1 ? arm==21 : (mode && mode!=arm))continue;
                 if(arm==19)out<<multi_pass<true>(data[i],h,&edge_models[2],19)<<std::endl;
                 else out<<cross_search(data[i],h,arm)<<std::endl;
                 if(!out)_exit(3);

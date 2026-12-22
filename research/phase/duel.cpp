@@ -28,6 +28,9 @@ struct Trace{
 #ifdef WITH_LOCAL_RANK
 #include "../rank/quick_rank.hpp"
 #include "../rank/long_rank.hpp"
+#ifdef WITH_CHALLENGERS
+#include "../diversity/extension.hpp"
+#endif
 #endif
 #endif
 Options config(double seconds,const std::string& witness){
@@ -41,9 +44,12 @@ std::string trial(const Input& c,const Heuristic& h,int mode){
     auto start=Clock::now(),deadline=start+std::chrono::seconds(5),finish=start+std::chrono::milliseconds(29750);
     Result r;r.lower=h(c.b);
 #ifdef WITH_LOCAL_RANK
-    if(mode==10||mode==11){
+    if(mode==10||mode==11||mode==12){
         r.lower=std::max(r.lower,reverse_corner::lower(c.b,h));
         ranked_start(c.b,start,t,r);
+#ifdef WITH_CHALLENGERS
+        if(mode==12)extend_ranked(c.b,start,t,r);
+#endif
     }else
 #endif
     {
@@ -57,7 +63,7 @@ std::string trial(const Input& c,const Heuristic& h,int mode){
     }
     int inverse_lower=reverse_corner::lower(c.b,h);
     auto rev_start=Clock::now();
-    if(mode!=10&&mode!=11&&r.found&&int(r.path.size())>r.lower){
+    if(mode<10&&r.found&&int(r.path.size())>r.lower){
         auto cp=reverse_corner::first(c.b,r.path);
         t.cut=cp.found?int(cp.cut):-1;
         if(!mode&&cp.found){
@@ -118,7 +124,11 @@ int main(int argc,char**argv){
 #if defined(WITH_LOCAL_RANK) && !defined(WITH_ATLAS)
 #error WITH_LOCAL_RANK also requires WITH_ATLAS
 #endif
+#ifdef WITH_CHALLENGERS
+    if(mode<0||mode>14)return 2;
+#else
     if(mode<0||mode>11)return 2;
+#endif
 #ifndef WITH_LOCAL_RANK
     if(mode>=8||mode==4)return 2;
 #endif
@@ -154,6 +164,26 @@ int main(int argc,char**argv){
         out<<"case,mode,opt,beam,corner,relative,rev,length,lower,beam_s,rev_s,tail_s,seconds,beam_e,rev_e,tail_e,passes,rss_kib,path"<<std::endl;
 #ifdef WITH_ATLAS
 #ifdef WITH_LOCAL_RANK
+#ifdef WITH_CHALLENGERS
+        if(mode==13||mode==14){
+            // Each arm occupies every position, with balanced ordered
+            // predecessor pairs across each group of four inputs.
+            const int order[4][4]={{9,14,16,15},{14,15,9,16},{15,16,14,9},{16,9,15,14}};
+            for(int i=begin+j;i<end;i+=workers){
+                if(mode==13){
+                    for(int step=0;step<2;step++)
+                        out<<trial(data[i],h,11+((i+step)&1))<<std::endl;
+                }else{
+                    for(int arm:order[i%4]){
+                        auto score=arm==9?&ranker:arm==15?&combined:&challenger;
+                        out<<multi_pass<true>(data[i],h,score,arm,arm==16?&combined:nullptr)<<std::endl;
+                    }
+                }
+                if(!out)_exit(3);
+            }
+            _exit(0);
+        }
+#endif
         if(mode==4||mode==9){
             for(int i=begin+j;i<end;i+=workers){
                 out<<(mode==4?quick(data[i],h,false):multi_pass<true>(data[i],h))<<std::endl;

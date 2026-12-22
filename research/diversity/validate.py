@@ -3,10 +3,13 @@ from corpus import corpus
 from score import replay,sign
 import collections,csv,sys,statistics
 from pathlib import Path
-def validate(folder):
-    inputs={i:(k,b) for i,k,*b in corpus()}
-    assert len(inputs)==640
-    for name,arms,limit in [('long',[11,12],30),('short',[9,14,15,16],5)]:
+def validate(folder,edges=False,build=corpus):
+    inputs={i:(k,b) for i,k,*b in build()}
+    assert len(inputs)==(800 if edges else 640)
+    subsets=[('public',1,496),('Korf',1001,1050),('random',4001,4094)]
+    if edges:subsets.append(('new160',5001,5160))
+    tests=[('edges',[9,17,18,19],5)] if edges else [('long',[11,12],30),('short',[9,14,15,16],5)]
+    for name,arms,limit in tests:
         pairs=collections.defaultdict(dict)
         for path in sorted(folder.glob(name+'_*.csv')):
             for r in csv.DictReader(path.open()):
@@ -25,7 +28,7 @@ def validate(folder):
             w=csv.DictWriter(f,list(pairs[1][arms[0]]),lineterminator='\n')
             w.writeheader()
             for i in sorted(inputs):w.writerows(pairs[i][m] for m in arms)
-        for title,lo,hi in [('public',1,496),('Korf',1001,1050),('random',4001,4094)]:
+        for title,lo,hi in subsets:
             ix=list(range(lo,hi+1))
             print(title,limit,'seconds')
             for m in arms:

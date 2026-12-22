@@ -28,6 +28,12 @@ struct Trace{
 #ifdef WITH_LOCAL_RANK
 #include "../rank/quick_rank.hpp"
 #include "../rank/long_rank.hpp"
+#ifdef WITH_NEIGHBORS
+#include "../neighbors/edge.hpp"
+static const EdgeRank hard_edge, easy_edge("research/neighbors/easy.txt");
+static const FastEdge edge_models[]={FastEdge(hard_edge), FastEdge(mix_edge(hard_edge,easy_edge,1)),
+                                     FastEdge(mix_edge(hard_edge,easy_edge,3))};
+#endif
 #ifdef WITH_CHALLENGERS
 #include "../diversity/extension.hpp"
 #endif
@@ -124,7 +130,9 @@ int main(int argc,char**argv){
 #if defined(WITH_LOCAL_RANK) && !defined(WITH_ATLAS)
 #error WITH_LOCAL_RANK also requires WITH_ATLAS
 #endif
-#ifdef WITH_CHALLENGERS
+#ifdef WITH_NEIGHBORS
+    if(mode!=15)return 2;
+#elif defined(WITH_CHALLENGERS)
     if(mode<0||mode>14)return 2;
 #else
     if(mode<0||mode>11)return 2;
@@ -164,6 +172,19 @@ int main(int argc,char**argv){
         out<<"case,mode,opt,beam,corner,relative,rev,length,lower,beam_s,rev_s,tail_s,seconds,beam_e,rev_e,tail_e,passes,rss_kib,path"<<std::endl;
 #ifdef WITH_ATLAS
 #ifdef WITH_LOCAL_RANK
+#ifdef WITH_NEIGHBORS
+        if(mode==15){
+            const int order[4][4]={{9,17,19,18},{17,18,9,19},{18,19,17,9},{19,9,18,17}};
+            for(int i=begin+j;i<end;i+=workers){
+                for(int arm:order[i%4]){
+                    if(arm==9)out<<multi_pass<true>(data[i],h)<<std::endl;
+                    else out<<multi_pass<true>(data[i],h,&edge_models[arm-17],arm)<<std::endl;
+                }
+                if(!out)_exit(3);
+            }
+            _exit(0);
+        }
+#endif
 #ifdef WITH_CHALLENGERS
         if(mode==13||mode==14){
             // Each arm occupies every position, with balanced ordered

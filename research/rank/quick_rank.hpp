@@ -1,8 +1,8 @@
 #pragma once
 #include "local.hpp"
 static const LocalRank ranker{};
-template<bool Learned>
-std::string multi_pass(const Input& c,const Heuristic& h,const LocalRank* scoring=&ranker,int arm=Learned?9:8,const LocalRank* alternate=nullptr){
+template<bool Learned,typename Scoring=LocalRank>
+std::string multi_pass(const Input& c,const Heuristic& h,const Scoring* scoring=&ranker,int arm=Learned?9:8,const LocalRank* alternate=nullptr){
     auto start=Clock::now(),end=start+std::chrono::milliseconds(4900);
     Result r;
     r.lower=std::max(h(c.b),reverse_corner::lower(c.b,h));
@@ -15,7 +15,7 @@ std::string multi_pass(const Input& c,const Heuristic& h,const LocalRank* scorin
     for(auto [width,first]:schedule){
         int period=0;
         const auto* current=scoring;
-        if(alternate){
+        if constexpr(std::is_same_v<Scoring,LocalRank>)if(alternate){
             // Save the original four broad starts. Change the score and the
             // crossing schedule afterwards, retaining only shorter paths.
             if(t.passes<4)current=&ranker;

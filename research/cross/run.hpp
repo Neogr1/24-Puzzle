@@ -33,6 +33,7 @@ inline std::string cross_search(const Input& c,const Heuristic& h,int arm){
     else if(arm==22)play(primary);
     else if(arm==23)play(alternative);
     else if(arm==24)play(shifted);
+    else if(arm==25)play(compact);
     else throw std::invalid_argument("unknown schedule");
     if(!replay(c.b,r.path)||int(r.path.size())<std::max(c.known,r.lower)||(c.known>=0&&r.lower>c.known))
         throw std::logic_error("bad path");

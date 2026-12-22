@@ -30,3 +30,11 @@ constexpr Pass shifted[]={
  {4,0,0,16384},{7,16,0,8192},{2,181,0,32768},{2,0,0,32768},
  {2,8,0,32768},{1,0,16,16384}
 };
+// Experimental arm 25. First fix large gaps, then narrow complementary passes.
+// Use the joint cover for public and Korf, with extra restarts if time permits.
+constexpr Pass compact[]={
+ {7,-8,0,4096},{8,-2,0,1536},{3,0,8,512},{3,-6,0,512},
+ {4,0,32,512},{3,2,0,512},{2,0,32,2048},{0,0,12,1536},
+ {3,0,20,1536},{3,0,32,11264},{0,0,24,16384},{4,0,0,16384},
+ {1,0,20,6656},{2,181,0,32768},{2,0,0,32768},{1,0,16,16384}
+};

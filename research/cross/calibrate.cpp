@@ -32,6 +32,13 @@ int main(int argc,char**argv){
     struct Test{int f,p,t,w;};
     std::vector<Test> jobs;
     auto add=[&](int f,int p,int t,int w){jobs.push_back({f,p,t,w});};
+    #ifdef P24_NARROW
+    for(int w:{512,1024,1536})for(int t:{0,1,2,3,4,8}){
+        for(int k:{8,12,16,20,24,32})add(0,k,t,w);
+        for(int f:{-2,-4,-6,2,4,6})add(f,0,t,w);
+    }
+    if(jobs.size()!=216)return 3;
+    #else
     for(int w:{2048,4096,8192}){
         add(0,0,4,w);add(0,16,3,w);add(0,32,3,w);add(0,0,1,w);add(0,24,0,w);add(0,32,0,w);
         for(int p:{8,12,16,20,24,32})add(0,p,1,w);
@@ -57,6 +64,7 @@ int main(int argc,char**argv){
         for(int f:{1,-1,3,-3,5,-5,10,-10,12,-12,20,-20})add(f,0,t,3072);
         for(int f:{1,4,8,12})for(int p:{12,24})add(f,p,t,3072);
     }
+    #endif
     std::vector<pid_t> kids;
     for(int j=0;j<workers;++j){
         auto pid=fork();if(pid<0)return 2;

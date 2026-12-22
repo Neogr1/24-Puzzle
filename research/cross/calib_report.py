@@ -1,4 +1,4 @@
-"""Replay time-unlimited diagnostic trials. Only the first 116 were used for policy selection."""
+"""Replay time-unlimited diagnostic trials. The first 116 informed arms 21 to 23. Arm 24 used all 176."""
 from selection import selected
 from inputs import ROOT,all_inputs
 from analyze import dump,replay

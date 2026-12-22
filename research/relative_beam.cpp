@@ -282,6 +282,8 @@ template<bool Cache=false,typename Ranking=std::nullptr_t> Answer run(const Atla
             }
         }
         if(int(next.size())>width){
+            if constexpr(requires{ranker->diversify(next,history,depth,width);})
+                ranker->diversify(next,history,depth,width);
             std::nth_element(next.begin(),next.begin()+width,next.end(),[](const Node& a,const Node& b){
                 return a.score!=b.score?a.score<b.score:a.hash<b.hash;
             });

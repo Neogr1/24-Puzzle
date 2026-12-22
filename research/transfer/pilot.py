@@ -33,7 +33,7 @@ def rows(seed=202612230038,n=480,exclude=None):
         yield (i+1,-1,*b)
 def kind(i):
     return ['uniform','walk80','uniform','walk300'][(i-1+(i-1)//4)%4]
-def check(paths,inputs,arms):
+def check(paths,inputs,arms,walk_ids=True):
     d={i:{} for i in inputs}
     for f in paths:
         for r in csv.DictReader(open(f)):
@@ -48,7 +48,7 @@ def check(paths,inputs,arms):
         best=min(int(r['length'])for r in p.values())
         assert max(int(r['lower'])for r in p.values())<=best
         assert all((int(r['length'])-best)%2==0 for r in p.values())
-        if kind(i)!='uniform':assert best<=int(kind(i)[4:])
+        if walk_ids and kind(i)!='uniform':assert best<=int(kind(i)[4:])
     return d
 def report(d):
     for k in ('uniform','walk80','walk300','all'):

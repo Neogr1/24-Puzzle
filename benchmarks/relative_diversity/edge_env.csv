@@ -1,0 +1,21 @@
+shard,revision,CPU,compiler,workers,load30_s,load5_s
+0,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,48.9965
+1,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,48.9499
+2,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,Intel(R) Xeon(R) 6975P-C,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,40.1
+3,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,Intel(R) Xeon(R) 6975P-C,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,41.5318
+4,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,Intel(R) Xeon(R) 6975P-C,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,40.2394
+5,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,Intel(R) Xeon(R) 6975P-C,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,40.5828
+6,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,AMD EPYC 7763 64-Core Processor,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,49.3376
+7,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,AMD EPYC 7763 64-Core Processor,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,48.9133
+8,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,48.6585
+9,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,AMD EPYC 7763 64-Core Processor,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,48.943
+10,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,AMD EPYC 7763 64-Core Processor,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,49.0856
+11,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,Intel(R) Xeon(R) 6975P-C,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,40.6353
+12,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,AMD EPYC 7763 64-Core Processor,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,48.7346
+13,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,AMD EPYC 7763 64-Core Processor,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,49.5685
+14,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,AMD EPYC 7763 64-Core Processor,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,48.6967
+15,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,AMD EPYC 9V45 96-Core Processor,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,30.7773
+16,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,INTEL(R) XEON(R) PLATINUM 8573C,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,51.1115
+17,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,AMD EPYC 9V74 80-Core Processor,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,37.076
+18,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,AMD EPYC 9V74 80-Core Processor,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,38.0381
+19,76ab66a1f733f387cd7817fde1d9eec38a2f454c54d4eb4ea11d2d2915fb4a82,Intel(R) Xeon(R) 6975P-C,(Ubuntu 15.2.0-16ubuntu1) 15.2.0,4,,40.4741

@@ -116,3 +116,14 @@ python3 research/full/fresh.py >repeat.in
 python3 research/diversity/report.py --import-run result640 --import-local repeat_*.csv
 python3 research/neighbors/check_run.py --import-run result800 --import-ten result10/ten_*.csv
 ~~~
+
+## 30초에서 남은 네 문제의 추가 시험
+
+30초 실험이 끝난 직후 공개와 Korf 자료에서 일치하지 않은 네 보드만 추렸다. 상한은 30초 모델이 이미 찾은 경로의 길이다. 각각 세 점수와 열두 가지 폭 및 방향 전환 조합을 따로 실행한다. 시간 예산을 추가로 쓴 사후 분석이다. 세부 결과의 variant 0, 1, 2는 각각 인접 목적지 점수 17, 18, 19에 해당한다. first 0은 역방향에서 출발, 181은 끝까지 정방향이다. 음수이면 역방향으로 출발해 절댓값만큼 이동했을 때 정방향으로 전환한다. period는 두 탐색 방향을 바꾸는 간격이다. 빈 path는 이 조합이 상한보다 짧은 해를 찾지 못했다는 뜻이다.
+
+~~~sh
+python3 research/neighbors/rescue_inputs.py >rescue.in
+g++ -O3 -march=native -std=c++20 -Isrc research/neighbors/rescue.cpp -lz -o rescue
+./rescue 6 rescue <rescue.in
+python3 research/neighbors/check_rescue.py rescue_*.csv
+~~~

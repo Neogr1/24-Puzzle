@@ -8,3 +8,5 @@ python3 research/diversity/probes.py --advanced
 python3 research/diversity/report.py
 python3 research/neighbors/report.py
 python3 research/neighbors/check_run.py
+python3 research/diversity/residuals.py
+python3 research/neighbors/check_rescue.py

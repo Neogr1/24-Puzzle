@@ -294,6 +294,8 @@ template<bool Cache=false,typename Ranking=std::nullptr_t> Answer run(const Atla
             n.trace=history.size()-1;
         }
         layer.swap(next);
+        if constexpr(requires{ranker->observe(layer,depth,flip,side);})
+            ranker->observe(layer,depth,flip,side);
     }
     return ans;
 }

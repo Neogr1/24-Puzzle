@@ -9,7 +9,7 @@
 int main(int argc,char** argv){
     if(argc!=6)return 2;
     int mode=std::stoi(argv[1]),workers=std::stoi(argv[2]),begin=std::stoi(argv[3]),end=std::stoi(argv[4]);
-    if(mode!=-3 && mode!=-2 && mode!=-1 && mode!=0 && mode!=19 && (mode<21 || mode>25))return 2;
+    if(mode!=-4 && mode!=-3 && mode!=-2 && mode!=-1 && mode!=0 && mode!=19 && (mode<21 || mode>25))return 2;
     std::vector<Input> data;
     Input c;
     while(std::cin>>c.id>>c.known){
@@ -36,6 +36,17 @@ int main(int argc,char** argv){
         out<<"case,mode,opt,beam,corner,relative,rev,length,lower,beam_s,rev_s,tail_s,seconds,beam_e,rev_e,tail_e,passes,rss_kib,path"<<std::endl;
         const int order[4][4]={{19,21,23,22},{21,22,19,23},{22,23,21,19},{23,19,22,21}};
         for(int i=begin+j;i<end;i+=workers){
+            // Fixed benchmark layout from compact.py. Only new uniform inputs
+            // get a second timing for the control. No case number enters search.
+            if(mode==-4){
+                bool paired=(i>=546 && i<677)||(i>=1223 && i<1354);
+                bool baseline_first=(i+i/4)%2;
+                if(paired&&baseline_first)out<<cross_search(data[i],h,23)<<std::endl;
+                out<<cross_search(data[i],h,25)<<std::endl;
+                if(paired&&!baseline_first)out<<cross_search(data[i],h,23)<<std::endl;
+                if(!out)_exit(3);
+                continue;
+            }
             if(mode==-3 || mode==-2 || mode>=24){
                 int low=(mode==-3||mode==25)?24:23;
                 int first=low+((i+i/4)%2);

@@ -1,12 +1,12 @@
-from measure import *
+from measure import sys,csv,Path,statistics
 from compare import corpus as previous,label,check
-from pilot import rows as random_boards,seen_boards
+from pilot import rows as random_boards,seen_boards,kind
 import random
 def corpus():
     inputs=previous()
     taken=seen_boards()|{tuple(b) for i,u,*b in inputs}
-    inputs.extend((5000+i,u,*b)for i,u,*b in random_boards(202612230104,400,taken) if __import__('pilot').kind(i)=='uniform')
-    assert len(inputs)==1236
+    inputs.extend((5000+i,u,*b)for i,u,*b in random_boards(202612230104,400,taken) if kind(i)=='uniform')
+    assert len(inputs)==1236 and len({tuple(b)for i,u,*b in inputs})==1236
     random.Random(202612230105).shuffle(inputs)
     return inputs
 from inputs import all_inputs

@@ -7,6 +7,7 @@ def generate_rounds(revision):
     rng=random.Random(int(revision,16))
     seen=seen_boards()
     seen.update(tuple(b) for _,_,*b in rows())
+    seen.update(tuple(b) for i,u,*b in rows(202612230104,400,seen) if kind(i)=="uniform")
     for j in (1,2):
         data=list(rows(rng.getrandbits(64),1000,seen))
         assert len(data)==1000

@@ -6,7 +6,7 @@
 #define WITH_NEIGHBORS
 #define P24_DUEL_LIBRARY
 #include "../phase/duel.cpp"
-#include "../cross/run.hpp"
+#include "../transfer/progressive.hpp"
 
 int main(){
     try{
@@ -24,7 +24,7 @@ int main(){
             int m=arg=="5"?19:arg=="10"?20:arg=="30"?12:
                   arg=="5-hard"?17:arg=="5-equal"?18:arg=="5-base"?9:
                   arg=="5-cycle"?16:arg=="5-blend"?15:arg=="5-alt"?14:
-                  arg=="5-restart"?21:arg=="5-cross"?22:arg=="5-cross-alt"?23:arg=="5-shift"?24:arg=="5-compact"?25:0;
+                  arg=="5-restart"?21:arg=="5-cross"?22:arg=="5-cross-alt"?23:arg=="5-shift"?24:arg=="5-compact"?25:arg=="10-diverse"?27:0;
             bool valid=m!=0;
             for(auto& t:c.b){
                 int v;
@@ -48,6 +48,14 @@ int main(){
             }
             if(m==12)std::cout<<trial(c,h,12)<<std::endl;
             else if(m==20)std::cout<<ten(c,h)<<std::endl;
+            else if(m==27){
+                std::ostringstream snapshots;
+                progressive(c,h,snapshots);
+                const auto rows=snapshots.str();
+                const auto split=rows.find('\n');
+                if(split==std::string::npos||split+1>=rows.size())throw std::logic_error("missing checkpoint");
+                std::cout<<rows.substr(split+1)<<std::flush;
+            }
             else if(m>=21)std::cout<<cross_search(c,h,m)<<std::endl;
             else if(m>=17)std::cout<<multi_pass<true>(c,h,&edge_models[m-17],m)<<std::endl;
             else{

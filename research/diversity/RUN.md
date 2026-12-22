@@ -21,6 +21,7 @@ EOF
 | 5-cross-alt | 목적지 점수의 비율과 탐색 순서를 바꾼 대안 | 23 |
 | 5-shift | 첫 방향 전환을 앞당긴 5초 연구 모델 | 24 |
 | 5-compact | 좁은 빔으로 여러 탐색 방향을 먼저 확인하는 5초 연구 모델 | 25 |
+| 10-diverse | 5초 모델에 경로 다양성을 유지하는 추가 탐색을 결합한 [10초 연구 모델](../transfer/README.md) | 27 |
 | 5-restart | 기존 인접 목적지 점수 및 초기 단계 학습만 사용한 대안 | 21 |
 | 5-base | 5초 대조군 | 9 |
 | 5-alt | 어려운 후보 학습 | 14 |
@@ -35,4 +36,11 @@ EOF
 
 ~~~sh
 python3 research/diversity/smoke.py ./solve_p24
+~~~
+
+27번 모델만 실행하려면 줄 맨 앞에 `10-diverse`를 적는다. 아래 입력은 공개 143번이다. 출력은 10초 시점 한 줄이다. 5초와 10초 시점을 모두 기록하는 실험은 [재현 절차](../transfer/METHODS.md)를 참고한다.
+
+~~~sh
+echo '10-diverse 14 5 3 10 17 11 12 2 13 22 20 4 7 9 24 0 23 1 18 19 6 15 16 8 21' | ./solve_p24
+python3 research/diversity/smoke.py ./solve_p24 --diverse
 ~~~

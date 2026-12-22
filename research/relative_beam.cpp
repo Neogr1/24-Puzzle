@@ -281,13 +281,15 @@ template<bool Cache=false,typename Ranking=std::nullptr_t> Answer run(const Atla
                 slot[i]=next.size();next.push_back(r);
             }
         }
-        if(int(next.size())>width){
+        int keep=width;
+        if constexpr(requires{ranker->limit(depth,width);})keep=ranker->limit(depth,width);
+        if(int(next.size())>keep){
             if constexpr(requires{ranker->diversify(next,history,depth,width);})
                 ranker->diversify(next,history,depth,width);
-            std::nth_element(next.begin(),next.begin()+width,next.end(),[](const Node& a,const Node& b){
+            std::nth_element(next.begin(),next.begin()+keep,next.end(),[](const Node& a,const Node& b){
                 return a.score!=b.score?a.score<b.score:a.hash<b.hash;
             });
-            next.resize(width);
+            next.resize(keep);
         }
         for(auto& n:next){
             history.push_back({n.trace,uint8_t(side),n.prev[side]});

@@ -31,7 +31,11 @@ int main(int argc,char**argv){
     constexpr int mix[][2]={{4,0},{0,0},{2,0},{8,0},{16,0},{0,4},{2,2},{4,4},{4,2},{2,4},{1,1},{8,8}};
     struct Test{int f,p,t,w;};
     std::vector<Test> jobs;
-    #ifdef PROBE_RESIDUAL
+    #ifdef PROBE_SCALE
+    for(int w:{512,1024,2048,3072,4096,5120,6144,7168,8192,10240,12288,14336,16384}){
+        for(Test a:std::vector<Test>{{4,0,11,w},{181,0,4,w},{-3,0,8,w},{-8,0,8,w},{0,24,4,w},{0,0,15,w},{-3,0,10,w},{-5,0,3,w},{-6,0,9,w}})jobs.push_back(a);
+    }
+    #elif defined(PROBE_RESIDUAL)
     // Remaining two development misses. Try different mixtures, widths, and turn depths.
     for(int w:{12288,24576,40960})for(int type:{3,4,8,11,12,13,14,15}){
         for(int p:{12,20,24,32})jobs.push_back({0,p,type,w});
@@ -67,7 +71,17 @@ int main(int argc,char**argv){
                 auto [first,period,type,w]=jobs[k/all.size()];
                 auto start=Clock::now();
                 auto go=[&](const auto* rank){return run<true>(atlas,x.b,w,first,period,x.upper,Clock::time_point::max(),rank);};
-                #ifdef PROBE_RESIDUAL
+                #ifdef PROBE_SCALE
+                auto a=[&](){
+                    if(type==9||type==10){
+                        TwoEnds rank{atlas,scores[type==9],type==9?0:4,type==9?0:4};
+                        return go(&rank);
+                    }
+                    int model=type==11?0:type==15?2:1;
+                    Diverse rank{scores[model],type==8?3:type==15?2:1,type==3?900:3200};
+                    return go(&rank);
+                }();
+                #elif defined(PROBE_RESIDUAL)
                 int model=type<11?1:type<=12?0:2;
                 int g=(type==8||type==12||type==14)?3:type==15?2:1;
                 int strength=type==3?900:3200;

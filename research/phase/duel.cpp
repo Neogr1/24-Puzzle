@@ -125,6 +125,7 @@ std::string trial(const Input& c,const Heuristic& h,int mode){
     out<<std::fixed<<std::setprecision(6)<<c.id<<','<<mode<<','<<c.known<<','<<t.seed<<','<<t.cut<<','<<t.relative<<','<<t.rev<<','<<r.path.size()<<','<<r.lower<<','<<t.seed_s<<','<<t.rev_s<<','<<t.tail_s<<','<<t.elapsed<<','<<t.beam_e<<','<<t.rev_e<<','<<t.tail_e<<','<<t.passes<<','<<u.ru_maxrss<<','<<r.path;
     return out.str();
 }
+#ifndef P24_DUEL_LIBRARY
 int main(int argc,char**argv){
     if(argc!=6)return 2;
     int mode=std::stoi(argv[1]),workers=std::stoi(argv[2]),begin=std::stoi(argv[3]),end=std::stoi(argv[4]);
@@ -281,3 +282,4 @@ int main(int argc,char**argv){
     }
     return rc;
 }
+#endif

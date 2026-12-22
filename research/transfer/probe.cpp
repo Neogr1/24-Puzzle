@@ -31,7 +31,19 @@ int main(int argc,char**argv){
     constexpr int mix[][2]={{4,0},{0,0},{2,0},{8,0},{16,0},{0,4},{2,2},{4,4},{4,2},{2,4},{1,1},{8,8}};
     struct Test{int f,p,t,w;};
     std::vector<Test> jobs;
-    #ifdef PROBE_DIVERSITY
+    #ifdef PROBE_RESIDUAL
+    // Remaining two development misses. Try different mixtures, widths, and turn depths.
+    for(int w:{12288,24576,40960})for(int type:{3,4,8,11,12,13,14,15}){
+        for(int p:{12,20,24,32})jobs.push_back({0,p,type,w});
+        for(int f:{181,0,-1,-3,-5,-8,4,12})jobs.push_back({f,0,type,w});
+    }
+    #elif defined(PROBE_WIDE)
+    for(int w:{8192,16384})for(int type:{0,3,4,8,9,10}){
+        if(type==10&&w>8192)continue;
+        for(int p:{16,24,28,32})jobs.push_back({0,p,type,w});
+        for(int f:{-3,-5,-6,-8,5,181})jobs.push_back({f,0,type,w});
+    }
+    #elif defined(PROBE_DIVERSITY)
     for(int type=0;type<=8;type++){
         for(int p:{0,12,20,24,32})jobs.push_back({0,p,type,3072});
         for(int f:{181,-5,5})jobs.push_back({f,0,type,3072});
@@ -55,12 +67,29 @@ int main(int argc,char**argv){
                 auto [first,period,type,w]=jobs[k/all.size()];
                 auto start=Clock::now();
                 auto go=[&](const auto* rank){return run<true>(atlas,x.b,w,first,period,x.upper,Clock::time_point::max(),rank);};
+                #ifdef PROBE_RESIDUAL
+                int model=type<11?1:type<=12?0:2;
+                int g=(type==8||type==12||type==14)?3:type==15?2:1;
+                int strength=type==3?900:3200;
+                Diverse rank{scores[model],g,strength};
+                auto a=go(&rank);
+                #elif defined(PROBE_WIDE)
+                auto a=[&](){
+                    if(type>=9){
+                        TwoEnds rank{atlas,scores[type==9],type==9?0:4,type==9?0:4};
+                        return go(&rank);
+                    }
+                    Diverse rank{scores[1],type?(type-1)/2:0,type?(type%2?900:3200):0};
+                    return go(&rank);
+                }();
+                #else
                 #ifdef PROBE_DIVERSITY
                 Diverse rank{scores[1],type?(type-1)/2:0,type?(type%2?900:3200):0};
                 #else
                 TwoEnds rank{atlas,scores[type%2],mix[type/2][0],mix[type/2][1]};
                 #endif
                 auto a=go(&rank);
+                #endif
                 double elapsed=std::chrono::duration<double>(Clock::now()-start).count();
                 if(!a.moves.empty()&&(!replay(x.b,a.moves)||int(a.moves.size())>=x.upper))_exit(3);
                 out<<x.i<<','<<x.upper<<','<<first<<','<<period<<','<<type<<','<<w<<','<<a.expanded<<','<<std::setprecision(8)<<elapsed<<','<<a.moves<<std::endl;

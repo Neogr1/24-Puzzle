@@ -2,7 +2,7 @@
 from pathlib import Path
 import re,csv,sys,statistics,collections
 def fields(folder):
-    for j in range(20):
+    for j in range(len(list(folder.glob('env_*.txt')))):
         env=(folder/f'env_{j}.txt').read_text()
         def field(pattern):
             return re.search(pattern,env,flags=re.M)[1].strip()

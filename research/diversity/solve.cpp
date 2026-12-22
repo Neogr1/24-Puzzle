@@ -24,7 +24,7 @@ int main(){
             int m=arg=="5"?19:arg=="10"?20:arg=="30"?12:
                   arg=="5-hard"?17:arg=="5-equal"?18:arg=="5-base"?9:
                   arg=="5-cycle"?16:arg=="5-blend"?15:arg=="5-alt"?14:
-                  arg=="5-restart"?21:arg=="5-cross"?22:arg=="5-cross-alt"?23:arg=="5-shift"?24:0;
+                  arg=="5-restart"?21:arg=="5-cross"?22:arg=="5-cross-alt"?23:arg=="5-shift"?24:arg=="5-compact"?25:0;
             bool valid=m!=0;
             for(auto& t:c.b){
                 int v;

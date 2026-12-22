@@ -54,7 +54,7 @@ g++ -O3 -march=native -std=c++20 -Isrc research/cross/check.cpp -o second_check
 python3 research/cross/check.py hard.bin second.bin
 ~~~
 
-저장된 가중치를 사용할 때는 훈련이 필요 없다. 전체 비교 실험과 재측정은 아래 명령으로 재현할 수 있다. CLI에서는 빈칸이 0이고 아래 벤치마크에서는 빈칸이 24다. 입력은 문제 번호, 최적 이동 수 또는 -1, 보드 25칸이다. 워커 수는 컴퓨터에 맞춰 조절한다. 실제 러너 분할은 두 워크플로를 참조한다.
+저장된 가중치를 사용할 때는 훈련이 필요 없다. 전체 비교 실험과 재측정은 아래 명령으로 재현할 수 있다. CLI에서는 빈칸이 0이고 아래 벤치마크에서는 빈칸이 24다. 입력은 문제 번호, 최적 이동 수 또는 -1, 보드 25칸이다. 워커 수는 컴퓨터에 맞춰 조절한다. 실제 러너 분할은 각 워크플로를 참조한다.
 
 ~~~sh
 g++ -O3 -march=native -std=c++20 -Isrc research/cross/duel.cpp -lz -o pairedcross
@@ -75,3 +75,56 @@ g++ -O3 -march=native -std=c++20 -Isrc research/cross/calibrate.cpp -lz -o calib
 ./calibrate 8 calib <calib.in
 python3 research/cross/calib_report.py calib_*.csv
 ~~~
+
+## 조기 전환과 반복 검증
+
+사후 진단 2,100회까지 사용해 24번을 설계했다. 기존 23번은 첫 네 패스 이후 16수에서 한 번 방향을 바꾸고 그다음에는 역방향으로 8수를 먼저 둔다. 24번은 역방향 8수와 3수로 시작하는 두 패스를 먼저 시도한다. 뒤에는 5수 전환도 포함한다. 여러 변경점을 동시에 적용하므로 개별 전환 시점의 독립 효과를 추정할 수 없다. 모든 입력에 같은 순서를 사용한다. 최저 비용 조합을 참고해 배치했지만 그 조합과 순서가 완전히 동일하지는 않다.
+
+[23번과 24번 비교](https://github.com/Neogr1/24-Puzzle/actions/runs/51093942615)에서는 공개 및 Korf 문제를 매번 다시 섞었다. 각 문제를 세 개의 서로 다른 작업에 배정했다. 총 19개 작업이 각각 100문제를 처리한다. 각 워커는 보드마다 번갈아 두 모델의 실행 순서를 바꿨다. 세 번의 반복 사이에 새 무작위 262문제를 131개씩 배치했다. 처음 세 CSV는 ID에서 회차 번호 곱하기 10,000을 빼면 원래 번호가 된다. 네 번째는 40001부터 시작하는 새 보드다. 모델을 고정한 다음 측정했으며 최단 경로를 취사선택하지 않는다.
+
+~~~sh
+mkdir -p results3
+python3 research/cross/confirm.py >confirm.in
+./pairedcross -2 4 0 1900 results3/trial_0 <confirm.in
+python3 research/cross/confirm.py results3
+~~~
+
+추가로 로컬 AMD EPYC 9V74에서 정답 길이를 가리고 처음 선별한 35문제만 별도로 실행했다. 23번은 29개, 24번은 30개가 최적 길이였다. 41번에서 두 수를 줄인 대신 351번에서 두 수가 늘어 두 모델 모두 총 12수 초과였다. 24번의 최대 오차는 4수였다. 이는 실행 환경에 따라 후반 패스에 도달하지 못할 수 있다는 경고다. 전체 집합 성적과 섞지 않는다.
+
+~~~sh
+python3 research/cross/selection.py | awk '{$2=-1; print}' >local.in
+./pairedcross -2 4 0 35 local24 <local.in
+python3 research/cross/local_report.py local24_*.csv
+~~~
+
+## 폭이 좁은 탐색의 보완 효과
+
+첫 네 패스에서 최적 길이에 도달하지 못한 공개 35개와 Korf 9개로 개발 집합을 만들었다. 폭 512, 1,024, 1,536과 점수 여섯 종류, 전환 규칙 열두 종류를 조합했다. 각 설정에서 초기 상한을 그대로 쓰고 다른 탐색의 결과는 받지 않는다. 정수계획 모형에 최대 2수 초과 제약을 추가해 최적 길이가 나오지 않는 경우에도 4수 이상 손해 보는 경로를 피할 수 있는지 확인했다. 앞선 176개 설정은 Korf 9개 전체를 진단하지 않았으므로 이쪽 기여는 0으로 놓았다. 같은 보드를 되풀이해 고른 결과로 실제 실행 시간이나 새 보드의 정답률을 예측할 수는 없다.
+
+~~~sh
+python3 research/cross/narrow_inputs.py >narrow.in
+g++ -O3 -march=native -std=c++20 -Isrc -DP24_NARROW research/cross/calibrate.cpp -lz -o narrow
+./narrow 8 thin <narrow.in
+python3 research/cross/narrow_report.py thin_*.csv
+~~~
+
+CSV를 인자로 받는 진단 명령은 저장된 해당 진단 결과를 교체한다. 결과를 보관하려면 새 작업 사본에서 실행한다.
+
+25번은 위 진단에서 공개 31개와 Korf 4개를 함께 덮는 비용 19.35의 조합을 먼저 사용하고, 시간이 남으면 폭을 키운 탐색을 시도한다. 같은 조합에서 상한을 갱신해 가는 실제 탐색은 각각 따로 실행한 진단과 결과가 다를 수 있다. 같은 44개 보드에서 24번과 25번을 재실행한다. 이 비교는 개발용으로만 쓴다.
+
+~~~sh
+awk '{$2=-1; print}' narrow.in >hidden44.in
+./pairedcross -3 4 0 44 local25 <hidden44.in
+python3 research/cross/local_report.py --compact local25_*.csv
+~~~
+
+[25번 전체 검증](https://github.com/Neogr1/24-Puzzle/actions/runs/51095643947)은 공개 496개와 Korf 50개를 세 번 새로 섞어 25번만 실행했다. 23번과 24번의 앞선 실험과 CPU가 다르므로 이 부분은 직접 대응 비교가 아니다. 이번에 새로 뽑은 262개는 같은 CPU에서 23번과 25번을 한 번씩 실행했다. 이 집합은 앞선 23번과 24번의 262개와도 겹치지 않는다. 40001부터 시작하는 번호를 각 실험 안에서만 사용한다. 19개 작업에 풀이 건수를 비슷하게 나눴다.
+
+~~~sh
+mkdir -p results4
+python3 research/cross/compact.py >compact.in
+./pairedcross -4 4 0 1900 results4/trial_0 <compact.in
+python3 research/cross/compact.py results4
+~~~
+
+[중간 종료 분석](prefix.py)은 25번의 공통 네 패스 이후 순서를 기준으로, 진단에서 얻은 성공 집합의 합집합을 계산한다. 처음 9개, 10개, 11개, 12개의 추가 패스를 마친 시점에 35개 중 21개, 24개, 31개, 32개를 각각 덮는다. 10번째와 11번째 사이에서 성공 수가 크게 바뀐다. 9번째 패스 이후에 세 가지 좁은 탐색을 넣으면 앞의 두 단계가 27개, 29개로 늘어난다. 추가 비용은 1.5625다. 시각을 고정한 실측에서는 넓은 탐색을 시작할 시간이 그만큼 줄어들 수 있다. 이 보완책은 25번에 넣지 않았다.

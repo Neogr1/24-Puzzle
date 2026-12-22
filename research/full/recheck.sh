@@ -1,16 +1,25 @@
 #!/usr/bin/env bash
-# From repository root, after downloading the three workflow archives.
+# Run from the repository root. The unpacked paired archive is optional.
 set -euo pipefail
-if [[ $# -ne 3 ]]; then
-  echo 'Expected three unpacked result directories in this order, reverse, rank, learned' >&2
-  exit 2
+export OPENBLAS_NUM_THREADS=1
+if [[ $# -gt 1 ]]; then
+    echo 'Expected at most one directory with both 30s and 5s shards' >&2
+    exit 2
 fi
-input=benchmarks/deepcubea496.txt
-dest=$(mktemp -d)
-trap 'rm -rf "$dest"' EXIT
-python3 research/full/score.py "$input" "$1" "$dest/reverse.csv"
-python3 research/rank/score.py "$input" "$2" "$dest/rank.csv"
-python3 research/full/score.py "$input" "$3" "$dest/learned.csv" 10
-cmp "$dest/reverse.csv" "$1/combined.csv"
-cmp "$dest/rank.csv" "$2/combined.csv"
-cmp "$dest/learned.csv" "$3/combined.csv"
+if [[ $# -eq 1 ]]; then
+    input=benchmarks/deepcubea496.txt
+    dest=$(mktemp -d)
+    trap 'rm -rf "$dest"' EXIT
+    python3 research/full/score.py "$input" "$1" "$dest/combined.csv" 10
+    python3 research/rank/score.py "$input" "$1" "$dest/short.csv"
+    cmp "$dest/combined.csv" "$1/combined.csv"
+    cmp "$dest/short.csv" "$1/short.csv"
+fi
+python3 research/full/subset.py | diff - benchmarks/relative_full/subset.in
+python3 research/rank/screen_report.py
+python3 research/full/solo.py compare
+python3 research/full/solo.py long
+for study in learned rank korf subset fresh random5; do
+    python3 research/full/analyze.py "$study"
+done
+python3 research/full/consistency.py

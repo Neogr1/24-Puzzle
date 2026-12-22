@@ -33,6 +33,7 @@ struct Trace{
 static const EdgeRank hard_edge, easy_edge("research/neighbors/easy.txt");
 static const FastEdge edge_models[]={FastEdge(hard_edge), FastEdge(mix_edge(hard_edge,easy_edge,1)),
                                      FastEdge(mix_edge(hard_edge,easy_edge,3))};
+#include "../neighbors/ten.hpp"
 #endif
 #ifdef WITH_CHALLENGERS
 #include "../diversity/extension.hpp"
@@ -131,7 +132,7 @@ int main(int argc,char**argv){
 #error WITH_LOCAL_RANK also requires WITH_ATLAS
 #endif
 #ifdef WITH_NEIGHBORS
-    if(mode!=15)return 2;
+    if(mode!=15&&mode!=16)return 2;
 #elif defined(WITH_CHALLENGERS)
     if(mode<0||mode>14)return 2;
 #else
@@ -173,6 +174,13 @@ int main(int argc,char**argv){
 #ifdef WITH_ATLAS
 #ifdef WITH_LOCAL_RANK
 #ifdef WITH_NEIGHBORS
+        if(mode==16){
+            for(int i=begin+j;i<end;i+=workers){
+                out<<ten(data[i],h)<<std::endl;
+                if(!out)_exit(3);
+            }
+            _exit(0);
+        }
         if(mode==15){
             const int order[4][4]={{9,17,19,18},{17,18,9,19},{18,19,17,9},{19,9,18,17}};
             for(int i=begin+j;i<end;i+=workers){

@@ -9,7 +9,7 @@
 int main(int argc,char** argv){
     if(argc!=6)return 2;
     int mode=std::stoi(argv[1]),workers=std::stoi(argv[2]),begin=std::stoi(argv[3]),end=std::stoi(argv[4]);
-    if(mode!=-1 && mode!=0 && mode!=19 && (mode<21 || mode>23))return 2;
+    if(mode!=-2 && mode!=-1 && mode!=0 && mode!=19 && (mode<21 || mode>24))return 2;
     std::vector<Input> data;
     Input c;
     while(std::cin>>c.id>>c.known){
@@ -36,6 +36,15 @@ int main(int argc,char** argv){
         out<<"case,mode,opt,beam,corner,relative,rev,length,lower,beam_s,rev_s,tail_s,seconds,beam_e,rev_e,tail_e,passes,rss_kib,path"<<std::endl;
         const int order[4][4]={{19,21,23,22},{21,22,19,23},{22,23,21,19},{23,19,22,21}};
         for(int i=begin+j;i<end;i+=workers){
+            if(mode==-2 || mode==24){
+                int first=23+((i+i/4)%2);
+                for(int arm:{first,47-first}){
+                    if(mode==24&&arm!=24)continue;
+                    out<<cross_search(data[i],h,arm)<<std::endl;
+                    if(!out)_exit(3);
+                }
+                continue;
+            }
             // Stagger the Latin square from one four-board block to the next.
             for(int arm:order[(i+i/4)%4]){
                 if(mode==-1 ? arm==21 : (mode && mode!=arm))continue;

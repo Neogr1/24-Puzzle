@@ -1,0 +1,29 @@
+
+4×4: 18 states; reference mean=50.89; lower mean=37.67
+constructive mean=96.44; sec=0.0055
+exact seconds=0.0336; max=0.1940
+0: solved=18/18; solved_mean=50.89; reference_match=18; mean_gap_solved=0.00%; fallback_mean=50.89; fallback_WTL_vs0=0/18/0; wall=2.5137; peak_process_RSS=34.43 MiB; expanded=1375863
+1: solved=18/18; solved_mean=50.89; reference_match=18; mean_gap_solved=0.00%; fallback_mean=50.89; fallback_WTL_vs0=0/18/0; wall=2.1906; peak_process_RSS=34.43 MiB; expanded=1347412
+2: solved=18/18; solved_mean=50.89; reference_match=18; mean_gap_solved=0.00%; fallback_mean=50.89; fallback_WTL_vs0=0/18/0; wall=2.4722; peak_process_RSS=34.43 MiB; expanded=1286318
+3: solved=18/18; solved_mean=50.89; reference_match=18; mean_gap_solved=0.00%; fallback_mean=50.89; fallback_WTL_vs0=0/18/0; wall=2.4843; peak_process_RSS=34.43 MiB; expanded=1409078
+fallback is a post-hoc combination and not an end-to-end 5s measurement.
+
+6×6: 18 states; reference mean=199.67; lower mean=135.11
+constructive mean=401.78; sec=0.0999
+0: solved=18/18; solved_mean=214.89; reference_match=2; mean_gap_solved=7.55%; fallback_mean=214.89; fallback_WTL_vs0=0/18/0; wall=5.0017; peak_process_RSS=41.35 MiB; expanded=1592466
+1: solved=18/18; solved_mean=213.11; reference_match=1; mean_gap_solved=6.59%; fallback_mean=213.11; fallback_WTL_vs0=7/4/7; wall=5.0011; peak_process_RSS=41.35 MiB; expanded=1584201
+2: solved=18/18; solved_mean=206.78; reference_match=8; mean_gap_solved=3.36%; fallback_mean=206.78; fallback_WTL_vs0=14/2/2; wall=5.0012; peak_process_RSS=41.35 MiB; expanded=1547889
+3: solved=17/18; solved_mean=214.76; reference_match=2; mean_gap_solved=6.82%; fallback_mean=224.11; fallback_WTL_vs0=10/0/8; wall=5.0014; peak_process_RSS=41.35 MiB; expanded=1611214
+4: solved=18/18; solved_mean=213.22; reference_match=1; mean_gap_solved=6.82%; fallback_mean=213.22; fallback_WTL_vs0=10/0/8; wall=5.1018; peak_process_RSS=61.27 MiB; expanded=1393663
+5: solved=18/18; solved_mean=204.67; reference_match=8; mean_gap_solved=2.62%; fallback_mean=204.67; fallback_WTL_vs0=12/2/4; wall=5.0945; peak_process_RSS=61.27 MiB; expanded=1347933
+fallback is a post-hoc combination and not an end-to-end 5s measurement.
+
+7×7: 18 states; reference mean=370.56; lower mean=219.89
+constructive mean=677.56; sec=0.3494
+0: solved=15/18; solved_mean=435.47; reference_match=1; mean_gap_solved=18.01%; fallback_mean=467.44; fallback_WTL_vs0=0/18/0; wall=5.0004; peak_process_RSS=104.73 MiB; expanded=1230021
+1: solved=13/18; solved_mean=427.31; reference_match=2; mean_gap_solved=13.06%; fallback_mean=494.00; fallback_WTL_vs0=5/4/9; wall=5.0014; peak_process_RSS=104.73 MiB; expanded=1227530
+2: solved=13/18; solved_mean=401.31; reference_match=3; mean_gap_solved=10.56%; fallback_mean=487.89; fallback_WTL_vs0=10/2/6; wall=5.0006; peak_process_RSS=104.73 MiB; expanded=1221524
+3: solved=15/18; solved_mean=398.00; reference_match=1; mean_gap_solved=8.70%; fallback_mean=452.67; fallback_WTL_vs0=13/1/4; wall=5.0008; peak_process_RSS=104.73 MiB; expanded=1228507
+4: solved=18/18; solved_mean=399.78; reference_match=6; mean_gap_solved=8.53%; fallback_mean=399.78; fallback_WTL_vs0=14/0/4; wall=5.0402; peak_process_RSS=115.48 MiB; expanded=1104803
+5: solved=18/18; solved_mean=405.11; reference_match=7; mean_gap_solved=9.25%; fallback_mean=405.11; fallback_WTL_vs0=13/1/4; wall=5.0484; peak_process_RSS=115.48 MiB; expanded=1107852
+fallback is a post-hoc combination and not an end-to-end 5s measurement.

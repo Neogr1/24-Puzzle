@@ -1,0 +1,8 @@
+6 holdout 12
+0 solved 12 mean solved 218.33 W/T/L vs0 common 0 12 0 max time 4.70027 late >5 0 RSS process peak 51.7
+2 solved 12 mean solved 210 W/T/L vs0 common 8 1 3 max time 4.70097 late >5 0 RSS process peak 51.7
+5 solved 12 mean solved 211.83 W/T/L vs0 common 6 0 6 max time 4.78924 late >5 0 RSS process peak 51.7
+7 holdout 12
+0 solved 9 mean solved 400.67 W/T/L vs0 common 0 9 0 max time 4.70111 late >5 0 RSS process peak 111.05
+3 solved 12 mean solved 396.92 W/T/L vs0 common 5 2 2 max time 4.70684 late >5 0 RSS process peak 111.05
+4 solved 12 mean solved 402.92 W/T/L vs0 common 6 0 3 max time 4.77318 late >5 0 RSS process peak 111.05

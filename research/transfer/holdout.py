@@ -10,6 +10,7 @@ def generate_rounds(revision):
     seen.update(tuple(b) for i,u,*b in rows(202612230104,400,seen) if kind(i)=="uniform")
     seen.update(tuple(b) for i,u,*b in rows(202612230110,160,seen) if kind(i)=="uniform")
     seen.update(tuple(b) for i,u,*b in rows(202612231113,480,seen) if kind(i)=="uniform")
+    seen.update(tuple(b) for i,u,*b in rows(202612231119,480,seen) if kind(i)=="uniform")
     for j in (1,2):
         data=list(rows(rng.getrandbits(64),1000,seen))
         assert len(data)==1000

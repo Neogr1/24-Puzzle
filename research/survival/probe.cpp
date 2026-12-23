@@ -35,7 +35,9 @@ struct Watch: Diverse {
 };
 struct Data{int i,upper;Board b;int type,f,p,w;std::string seq;};
 int main(int argc,char**argv){
-    if(argc!=3)return 2;
+    if(argc!=3&&argc!=4)return 2;
+    bool offsets=argc==4;
+    if(offsets&&std::string(argv[3])!="offsets")return 2;
     int workers=std::stoi(argv[1]);
     std::vector<Data> all;
     Data d;
@@ -63,9 +65,16 @@ int main(int argc,char**argv){
         out<<"case,schedule,profile,lost,expanded,path"<<std::endl;
         int fs[]={181,0,0,0,0,-5,5,0,0,12};
         int ps[]={0,0,24,16,32,0,0,4,8,24};
-        for(int k=j;k<int(all.size())*40;k+=workers){
+        if(offsets){
+            // Start forward, then alternate from an offset with a short period.
+            int start[]={2,4,6,8,10,12,3,5,7,9};
+            int period[]={8,8,8,8,8,8,4,6,10,12};
+            std::copy_n(start,10,fs);
+            std::copy_n(period,10,ps);
+        }
+        for(int k=j;k<int(all.size())*(offsets?10:40);k+=workers){
             const auto& x=all[k%all.size()];
-            int v=k/all.size(),p=v/10,s=v%10;
+            int v=k/all.size(),p=offsets?4:v/10,s=v%10;
             Watch rank{{scores[1],1,p==3?3200:0},{x.b,uint8_t(blank(x.b))},x.seq,0,int(x.seq.size()),0,p};
             auto a=run<true>(atlas,x.b,16384,fs[s],ps[s],x.upper,Clock::time_point::max(),&rank);
             out<<x.i<<','<<s<<','<<p<<','<<rank.lost<<','<<a.expanded<<','<<a.moves<<std::endl;

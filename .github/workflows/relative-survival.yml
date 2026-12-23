@@ -25,6 +25,13 @@ jobs:
           pattern: zero-pdb-6666-*
           path: db
           merge-multiple: true
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '50921737198'
+          pattern: relative-hole-*
+          path: db
+          merge-multiple: true
       - name: Trace retained layers
         run: |
           set -euo pipefail

@@ -25,6 +25,7 @@ EOF
 | 5-reserve | 25번의 첫 16개 탐색을 유지하는 5초 후보 | 29 |
 | 5-route | 초반 경로 길이와 개선 여부로 후속 탐색을 고르는 [5초 후보](../route/README.md) | 30 |
 | 5-split | 정체 구간을 102수 기준으로 나눈 5초 후보 | 31 |
+| 5-robust | 조상별 정렬과 탐색 순서 조정 [실험](../robust/README.md) | 32 |
 | 5-restart | 기존 인접 목적지 점수 및 초기 단계 학습만 사용한 대안 | 21 |
 | 5-base | 5초 대조군 | 9 |
 | 5-alt | 어려운 후보 학습 | 14 |
@@ -48,8 +49,9 @@ echo '10-diverse 14 5 3 10 17 11 12 2 13 22 20 4 7 9 24 0 23 1 18 19 6 15 16 8 2
 python3 research/diversity/smoke.py ./solve_p24 --diverse
 ~~~
 
-29번부터 31번까지는 연구용 옵션이다. 첫 단어를 각각 `5-reserve`, `5-route`, `5-split`로 바꿔 사용한다. CSV mode 30은 5초 후보의 식별 번호다. 첫 단어에 숫자 `30`을 입력하면 기존 30초 모델 12번이 실행된다.
+29번부터 32번까지는 연구용 옵션이다. 첫 단어를 각각 `5-reserve`, `5-route`, `5-split`, `5-robust`로 바꿔 사용한다. CSV mode 30은 5초 후보의 식별 번호다. 첫 단어에 숫자 `30`을 입력하면 기존 30초 모델 12번이 실행된다.
 
 ~~~sh
 python3 research/diversity/smoke.py ./solve_p24 --route
+python3 research/diversity/smoke.py ./solve_p24 --robust
 ~~~

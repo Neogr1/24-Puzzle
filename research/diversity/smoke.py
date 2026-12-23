@@ -20,6 +20,9 @@ tests+=[('10-diverse',b,k,27) for i,k,*b in corpus() if i in (143,351,420)]
 if "--route" in sys.argv:
     tests=[("5-reserve",g,0,29),("5-route",one,1,30),("5-compact",one,1,25)]
     tests+=[(arg,b,k,m) for i,k,*b in corpus() if i in (48,143,351,420) for arg,m in [("5-reserve",29),("5-route",30),("5-split",31)]]
+if "--robust" in sys.argv:
+    tests=[("5-robust",g,0,32),("5-robust",one,1,32)]
+    tests+=[("5-robust",b,k,32) for i,k,*b in corpus() if i in (48,143,351,420,1012,1014,1018,1048)]
 out=subprocess.run([model],input=''.join(line(a,b) for a,b,_,_ in tests),text=True,capture_output=True)
 assert out.returncode==0,out.stderr
 rows=list(csv.DictReader(io.StringIO(out.stdout)))

@@ -1,4 +1,6 @@
 # 24퍼즐 5초 탐색 연구
+[후속 연구](../robust/README.md)
+
 
 [판정 기준](../transfer/PROTOCOL.md) · [실험 방법](METHODS.md) · [실행법](../diversity/RUN.md) · [경로와 환경](../../benchmarks/relative_route)
 

@@ -10,6 +10,7 @@
 #include "../taper/reserve.hpp"
 #include "../route/route.hpp"
 #include "../route/split.hpp"
+#include "../robust/robust.hpp"
 
 int main(){
     try{
@@ -28,7 +29,7 @@ int main(){
                   arg=="5-hard"?17:arg=="5-equal"?18:arg=="5-base"?9:
                   arg=="5-cycle"?16:arg=="5-blend"?15:arg=="5-alt"?14:
                   arg=="5-restart"?21:arg=="5-cross"?22:arg=="5-cross-alt"?23:arg=="5-shift"?24:arg=="5-compact"?25:arg=="10-diverse"?27:
-                  arg=="5-reserve"?29:arg=="5-route"?30:arg=="5-split"?31:0;
+                  arg=="5-reserve"?29:arg=="5-route"?30:arg=="5-split"?31:arg=="5-robust"?32:0;
             bool valid=m!=0;
             for(auto& t:c.b){
                 int v;
@@ -63,6 +64,7 @@ int main(){
             else if(m==29)std::cout<<reserve_search(c,h,m)<<std::endl;
             else if(m==30)std::cout<<route_search(c,h,m)<<std::endl;
             else if(m==31)std::cout<<split_search(c,h,m)<<std::endl;
+            else if(m==32)std::cout<<robust_search(c,h,m)<<std::endl;
             else if(m>=21)std::cout<<cross_search(c,h,m)<<std::endl;
             else if(m>=17)std::cout<<multi_pass<true>(c,h,&edge_models[m-17],m)<<std::endl;
             else{

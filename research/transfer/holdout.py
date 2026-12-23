@@ -2,9 +2,11 @@
 from pilot import rows,seen_boards,kind,check,Path
 from score import replay
 import math,statistics,random,csv,sys
+# Exclude evaluated prefixes from later validation rounds while preserving
+# the exact generator for replay of each archived prefix.
+SCREENS=[('36efcf66162fd365ef572484221f13f8d3d777b100d076f6c259e05e6f3dec4e',160)]
 def generate_rounds(revision):
     assert len(revision) in (40,64) and all(c in '0123456789abcdef'for c in revision)
-    rng=random.Random(int(revision,16))
     seen=seen_boards()
     seen.update(tuple(b) for _,_,*b in rows())
     seen.update(tuple(b) for i,u,*b in rows(202612230104,400,seen) if kind(i)=="uniform")
@@ -12,6 +14,14 @@ def generate_rounds(revision):
     seen.update(tuple(b) for i,u,*b in rows(202612231113,480,seen) if kind(i)=="uniform")
     seen.update(tuple(b) for i,u,*b in rows(202612231119,480,seen) if kind(i)=="uniform")
     seen.update(tuple(b) for i,u,*b in rows(202612231133,432,seen) if kind(i)=="uniform")
+    for old,n in SCREENS:
+        if revision==old:break
+        for batch in draw(old,seen.copy()):
+            boards=[tuple(b) for i,u,*b in batch if kind(i)=="uniform"]
+            seen.update(boards[:n])
+    yield from draw(revision,seen)
+def draw(revision,seen):
+    rng=random.Random(int(revision,16))
     for j in (1,2):
         data=list(rows(rng.getrandbits(64),1000,seen))
         assert len(data)==1000

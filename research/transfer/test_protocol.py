@@ -37,3 +37,9 @@ with redirect_stdout(io.StringIO()):
     for i in [j for j in d if kind(j)=='walk80'][:3]:d[i][26]['length']=62
     assert not evaluate(d,26)
 print('Synthetic checks passed: distinct inputs, parity, counts, time, memory, mean, tail and certificates.')
+from holdout import SCREENS
+for revision,n in SCREENS:
+    for batch in generate_rounds(revision):
+        used=[tuple(b)for i,u,*b in batch if kind(i)=='uniform'][:n]
+        assert len(used)==n and not set(used)&{tuple(b)for group in [first,second]for i,u,*b in group}
+print('Archived uniform prefixes are excluded from new generations.')

@@ -24,6 +24,7 @@ int sym(int s,int x){
 // Reuse the canonical 6666 tables, and give only the six new blank
 // placements their own compact supplements. Child lookups include
 // target cell 24 as an ordinary tile when the target hole is elsewhere.
+inline std::string patch_root="db";
 struct Table {
     const Pdb* shared=nullptr;
     size_t index=0;
@@ -34,7 +35,8 @@ struct Table {
     void setup(const Pdb& p,int z,const std::vector<int>& group){
         for(int j=0;j<6;j++)for(int x=0;x<N;x++)distance[j][x]=md(group[5-j],x);
         if(z==-1||z==24){shared=&p;index=z==-1?0:3;return;}
-        auto file="db/patch"+std::to_string(z)+".bin";
+        auto file=patch_root+"/patch"+std::to_string(z)+".bin";
+        progress_group="patch "+std::to_string(z);
         auto raw=read_pdb(file,entries(6),group);
         auto zero=ZeroAware::read(file+".zero.gz",raw.size(),group);
         supplement=std::make_unique<ComponentSupplement>(
@@ -42,6 +44,7 @@ struct Table {
         width=3;values=pack_residual(raw,group,width);
         if(values.empty()){width=4;values=pack_residual(raw,group,width);}
         if(values.empty())throw std::runtime_error("patch residual overflow");
+        progress("loading","group_done");
         std::cerr<<"patch "<<z<<" bytes "<<values.size()+supplement->bytes()<<'\n';
     }
     bool ready()const{return shared||bool(supplement);}

@@ -11,3 +11,13 @@
 !benchmarks/*_summary.csv
 **/__pycache__
 **/*.pyc
+!research/
+!research/**/
+!research/**/*.hpp
+!research/relative_beam.cpp
+!research/phase/duel.cpp
+!research/rank/weights.txt
+!research/diversity/delta.txt
+!research/cross/second.txt
+!research/neighbors/edges.txt
+!research/neighbors/easy.txt

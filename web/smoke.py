@@ -61,7 +61,8 @@ def main():
     assert any(p["id"]=="light" and p["ready"] for p in config["profiles"])
     assert len(config["benchmarks"])>=21
     best=config["recommended"]
-    assert best["profile"]=="component" and best["strategy"]=="warm2" and best["nodes"]==32000000 and best["seconds"]==5
+    expected=("relative","early33",0) if any(p["id"]=="relative" for p in config["profiles"]) else ("component","warm2",32000000)
+    assert (best["profile"],best["strategy"],best["nodes"])==expected and best["seconds"]==5
     assert b'id="model-dialog"' in get("/") and b"collectModels" in get("/app.js") and b'id="benchmark-models"' not in get("/")
     # Fresh images intentionally ship no generated PDB. Generate once in the volume.
     prepared=post("/api/prepare",dict(profile="balanced"));assert prepared["ready"] and prepared["progress"]["state"]=="done"

@@ -1,5 +1,7 @@
 # 해 품질 기준선 및 참조 데이터
 
+[33번 모델의 성적과 판정 방법](../research/early33.ko.md) · [원자료](../../benchmarks/relative_robust)
+
 [문서 목차](../README.md) | [English](quality.en.md)
 
 ## Quality-v2 기준선 및 완료된 실험
@@ -144,9 +146,9 @@ Run48058337885 artifact16171175429 SHA256 931da1e7046cebdf54f080b731abb55de3ca07
 
 30초 연구 추천 승격, 앱 기본값 변경 없음.
 
-### 최신 5초 연구 후보 (2026-12-14)
+### 5초 연구 이력 (2026-12-14)
 
-정식 웹 기본 모델은 Warm2로 유지한다. 연구 후보 Mix3 Wide는 기존 Mix3의 초기 Width 512/2048/8192/32768을 유지하고 다섯 번째 pass부터 65536을 사용한다. [동일 실행 비교](https://github.com/Neogr1/24-Puzzle/actions/runs/49134837310)에서 다음 결과를 얻었다.
+당시 웹 기본 모델은 Warm2였다. 연구 후보 Mix3 Wide는 기존 Mix3의 초기 Width 512/2048/8192/32768을 유지하고 다섯 번째 pass부터 65536을 사용한다. [동일 실행 비교](https://github.com/Neogr1/24-Puzzle/actions/runs/49134837310)에서 다음 결과를 얻었다.
 
 | 모델 | 코퍼스 | 최적 길이 일치 | 평균 초과 | 최대 초과 | 평균 시간 | Peak RSS MiB |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |

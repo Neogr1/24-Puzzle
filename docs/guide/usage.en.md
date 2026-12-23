@@ -12,11 +12,26 @@ cd 24-Puzzle
 docker compose up --build
 ```
 
-Open [http://localhost:8080](http://localhost:8080). The image builds only the two C++ runtime solvers, without tests or PDB generation. Warm2 32M / 5 s is selected automatically. Click **PDB preparation** to provision missing groups, or select Quick Start for a ready profile; Docker stores them in the named volume. A 6-tile zero-aware group can require substantial generation memory; allocate at least 8 GB to Docker for larger profiles, or use 55554. First PDB generation and PDB loading are separate from search time. Stop with `docker compose down` (keeps the volume).
+Open [http://localhost:8080](http://localhost:8080). Docker includes three runtime solvers and local trained weights. Early 33 runs with a fixed five-second budget. Click **PDB preparation** to provision missing groups, or select Quick Start for a ready profile; Docker stores them in the named volume. A 6-tile zero-aware group can require substantial generation memory; allocate at least 8 GB to Docker for larger profiles, or use 55554. First PDB generation and PDB loading are separate from search time. Stop with `docker compose down` (keeps the volume).
+
+## Update an existing installation
+
+Keep the current Compose project and its named volume. From the repository root run the following commands.
+
+~~~sh
+git switch main
+git pull --ff-only
+docker compose up -d --build
+docker compose ps
+~~~
+
+Open the solver and prepare missing tables. Early 33 reuses the four 6666 zero-aware groups and adds six blank-position tables. The ten groups take about 1.95 GB on disk in the local test. The first request loads tables into RAM. The next request can reuse them for ten minutes by default. Switching to Warm2 replaces the in-memory representation. Quick Start works without these tables.
+
+The recommended API settings are `profile=relative`, `strategy=early33`, `seconds=5`, `nodes=0`. Choose another model for 10 or 30 seconds. The display uses 0 as blank by default. The HTTP API uses 24 as blank. On Linux, place puzzle24_relative beside puzzle24. Use Docker Desktop for Early 33 on Windows. The native Windows build falls back to Warm2.
 
 Native alternative: build the C++ binary as below, then `python web/server.py --solver build/puzzle24` (Windows multi-config builds: `python web/server.py --solver build/Release/puzzle24.exe`). Python 3.10+ standard library only. The native UI can generate missing PDBs itself.
 
-The UI accepts 1–24 with 0 as blank, or the CLI convention. It supports random solvable boards, legal tile moves, Korf50 / DeepCubeA100 cases, solver profiles, time/record budgets, path playback and same-session result comparisons. Each request runs the native solver; PDB loading and process startup are included in the separate wall-clock metric. The native server binds to localhost by default; Docker Compose publishes the service on all IPv4 interfaces. No cloud service or trained model is required.
+The UI accepts 1–24 with 0 as blank, or the CLI convention. It supports random solvable boards, legal tile moves, Korf50 / DeepCubeA100 cases, solver profiles, time/record budgets, path playback and same-session result comparisons. Each request runs the native solver; PDB loading and process startup are included in the separate wall-clock metric. The native server binds to localhost by default; Docker Compose publishes the service on all IPv4 interfaces. The trained weights ship with the image. No cloud account or GPU is required.
 
 ### Live progress and playback
 
@@ -88,7 +103,7 @@ Generate the four groups locally (time and memory intensive), or download the fo
 
 ## Research CLI and Docker scope (2026-12-11)
 
-The web API accepts 1,000–32,000,000 records for packed Component Zero modes, at most 8M for legacy modes, and 0 (automatic width) for Beam modes; search time 0.1–120 s (Warm2 >2 s). Both native executables are built and bundled in Docker, with current summary CSVs and benchmark corpora. Use `PDB preparation` for missing 6666 zero-aware files. Component Zero uses `--component-zero --zero-aware --packed-pdb`, not `--zero-direct`. Beam candidates remain experimental; unmerged ID/prefix research is not selectable. Preserve the named volume. CPU only.
+The web API accepts 1,000–32,000,000 records for packed Component Zero modes, at most 8M for legacy modes, and 0 (automatic width) for Beam modes; Early 33 uses 5 s only, other strategies accept 0.1–120 s (Warm2 >2 s). All three native executables are built and bundled in Docker, with current summary CSVs and benchmark corpora. Use `PDB preparation` for missing 6666 zero-aware files. Component Zero uses `--component-zero --zero-aware --packed-pdb`, not `--zero-direct`. Beam candidates remain experimental; unmerged ID/prefix research is not selectable. Preserve the named volume. CPU only.
 
 Deployment builds use BUILD_TESTING=OFF and do not generate any PDB. CTest and all research tools remain enabled by default in native/CI builds. Existing named volumes are unchanged; first-run Quick Start falls back to Linear Conflict. UI-only changes reuse native compilation layers; use ordinary Docker cache (do not pass --no-cache). Optional faster compilation: `docker compose build --build-arg BUILD_JOBS=4` if CPU/RAM permit; web container startup and HTTP API are separately covered by the `web-modern-smoke.yml` workflow. The current Compose mapping deliberately permits private-LAN access; it is not an authenticated public service.
 
@@ -98,7 +113,7 @@ Open **모델 변경 (Change model)** in the solver panel. Each row represents a
 
 Board input is collapsible; choose 30/80/160 scramble moves. During playback use the speed selector, step buttons, or Left/Right outside form controls. The complete solution copy format is unchanged.
 
-Rank v2 is selectable as a lower-memory candidate after the full public496 evaluation; Warm2 remains the default. [Paired results](../../benchmarks/beam_rank_v2_full_5s_summary.csv). No external hosted service is provisioned; use the existing local Docker/LAN setup.
+Rank v2 is selectable as a lower-memory candidate after the full public496 evaluation; Warm2 is the fallback when the Linux relative runner is absent. [Paired results](../../benchmarks/beam_rank_v2_full_5s_summary.csv). No external hosted service is provisioned; use the existing local Docker/LAN setup.
 
 ## Resident PDB cache
 

@@ -22,7 +22,9 @@ GROUPS = {
     "6666": ["0_1_2_5_6_7","3_4_8_9_13_14","10_11_15_16_20_21","12_17_18_19_22_23"],
     "6666b": ["0_1_5_6_10_11","2_3_4_7_8_9","12_13_14_17_18_19","15_16_20_21_22_23"],
 }
+PATCHES=(12,17,18,19,22,23)
 PROFILES = {
+    "relative": ("6666 + 빈칸 보정표 6개", ["6666"], ["--zero-aware"]),
     "light": ("Linear Conflict", [], []),
     "balanced": ("55554 PDB", ["55554"], ["--packed-pdb"]),
     "six": ("6666 PDB", ["6666"], ["--packed-pdb"]),
@@ -93,7 +95,9 @@ class App:
         self.status={"state":"idle","phase":"idle","step":"","detail":"","metrics":{},"timings":{}}
         self.status_lock=threading.Lock()
         self.started=self.phase_started=self.step_started=time.monotonic()
-        self.benchmarks=catalog(beam_available=bool(self.beam_solver))
+        relative=solver.with_name("puzzle24_relative"+solver.suffix)
+        self.relative_solver=str(relative.resolve()) if relative.is_file() else None
+        self.benchmarks=catalog(beam_available=bool(self.beam_solver),relative_available=bool(self.relative_solver))
         self.recommended=recommend(self.benchmarks)
         self.worker=ResidentSolver(self.solver,ROOT,cache_seconds,self.read_progress)
     def start_status(self,state,phase,detail,total=0):
@@ -152,9 +156,15 @@ class App:
                 f=self.db/p/(g+".bin")
                 if not (f.is_file() or Path(str(f)+".gz").is_file()) or (zero and not Path(str(f)+".zero.gz").is_file()):
                     absent.append((p,i,zero))
+        if profile=="relative":
+            if not self.relative_solver:raise ValueError("Build puzzle24_relative first")
+            for z in PATCHES:
+                f=self.db/f"patch{z}.bin"
+                if not (f.is_file() and Path(str(f)+".zero.gz").is_file()):
+                    absent.append(("patch",z,True))
         return absent
     def config(self):
-        return {"profiles":[{"id":p,"label":v[0],"ready":not self.missing(p),"missing":len(self.missing(p))} for p,v in PROFILES.items()],"status":self.snapshot(),"benchmarks":self.benchmarks,"recommended":self.recommended,"beam_available":bool(self.beam_solver),"max_records":MAX_RECORDS}
+        return {"profiles":[{"id":p,"label":v[0],"ready":not self.missing(p),"missing":len(self.missing(p))} for p,v in PROFILES.items() if p!="relative" or self.relative_solver],"status":self.snapshot(),"benchmarks":self.benchmarks,"recommended":self.recommended,"beam_available":bool(self.beam_solver),"max_records":MAX_RECORDS}
     def read_progress(self,line):
         try:
             _,phase,step,detail,*values=line.rstrip("\r\n").split("\t")
@@ -204,6 +214,11 @@ class App:
             if missing:self.worker.close()  # generation can change on-disk PDBs
             self.start_status("preparing","preparing",PROFILES[profile][0],len(missing))
             for i,(p,g,zero) in enumerate(missing,1):
+                if p=="patch":
+                    self.update_status("preparing","starting",f"patch {g}")
+                    self.invoke(["patch",str(self.db),str(g)],1800,executable=self.relative_solver)
+                    self.complete_group()
+                    continue
                 self.update_status("preparing","starting",f"{p} / {GROUPS[p][g]}")
                 args=["generate","--root",str(self.db),"--pdb",p,"--group",str(g)]
                 if zero:args+=["--zero-aware","--compact-generate"]
@@ -220,26 +235,41 @@ class App:
         if not valid_board(b):raise ValueError("Board must be a solvable permutation of 0..24 (24 = blank)")
         profile=data.get("profile",self.recommended["profile"])
         if not isinstance(profile,str) or profile not in PROFILES:raise ValueError("Unknown profile")
-        seconds=data.get("seconds",self.recommended["seconds"] if "profile" not in data else 10);nodes=data.get("nodes",self.recommended["nodes"] if "profile" not in data else 3000000)
+        relative=profile=="relative"
+        defaults=self.recommended if "profile" not in data else (
+            {"strategy":"early33","nodes":0,"seconds":5} if relative else
+            {"strategy":"adaptive","nodes":3000000,"seconds":10})
+        seconds=data.get("seconds",defaults["seconds"])
+        nodes=data.get("nodes",defaults["nodes"])
+        strategy=data.get("strategy",defaults["strategy"])
         if type(seconds) not in (int,float) or not math.isfinite(seconds) or not 0.1<=seconds<=120:raise ValueError("Search time must be 0.1–120 seconds")
-        strategy=data.get("strategy",self.recommended["strategy"] if "profile" not in data else "adaptive")
-        if strategy not in LEGACY_STRATEGIES+PACKED_STRATEGIES+BEAM_STRATEGIES:raise ValueError("Unknown search strategy")
-        if strategy in BEAM_STRATEGIES:
+        if relative:
+            if not self.relative_solver:raise ValueError("Build puzzle24_relative first")
+            if strategy!="early33" or seconds!=5 or type(nodes) is not int or nodes!=0:
+                raise ValueError("Early 33 requires 5 seconds and automatic width (nodes=0)")
+            args=[str(self.db)]
+        elif strategy not in LEGACY_STRATEGIES+PACKED_STRATEGIES+BEAM_STRATEGIES:raise ValueError("Unknown search strategy")
+        elif strategy in BEAM_STRATEGIES:
             if not self.beam_solver:raise ValueError("Build puzzle24_beam first")
             if type(nodes) is not int or nodes!=0:raise ValueError("Beam uses automatic width (nodes=0)")
         elif type(nodes) is not int or not 1000<=nodes<=MAX_RECORDS:raise ValueError("Node limit must be 1,000–32,000,000")
-        args=solve_command(profile,strategy,nodes,seconds,self.db)
+        if not relative:args=solve_command(profile,strategy,nodes,seconds,self.db)
         if not self.busy.acquire(blocking=False):raise BlockingIOError("Solver is busy")
         success=False
         try:
             if self.missing(profile):raise ValueError("Generate the selected PDBs first")
             _,parts,flags=PROFILES[profile]
-            self.start_status("solving","loading",PROFILES[profile][0],sum(len(GROUPS[p]) for p in parts))
+            self.start_status("solving","loading",PROFILES[profile][0],sum(len(GROUPS[p]) for p in parts)+(len(PATCHES) if relative else 0))
             begin=time.monotonic()
             board_input=" ".join(map(str,b))+"\n"
-            if self.worker.ttl>0 and parts:
+            executable=self.relative_solver if relative else self.solver
+            if parts and self.worker.executable!=executable:
+                self.worker.close()
+                self.worker=ResidentSolver(executable,ROOT,self.worker.ttl,self.read_progress)
+            if relative or self.worker.ttl>0 and parts:
                 worker_args=["beam",*args] if strategy in BEAM_STRATEGIES else args
-                raw=self.worker.run(worker_args,board_input,profile,seconds+180)
+                raw=self.worker.run(worker_args,board_input,profile,seconds+(360 if relative else 180))
+                if self.worker.ttl==0:self.worker.close()
             else:
                 raw=self.invoke(args,seconds+180,board_input,self.beam_solver if strategy in BEAM_STRATEGIES else None)
             wall=time.monotonic()-begin

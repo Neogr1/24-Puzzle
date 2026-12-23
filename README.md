@@ -12,7 +12,7 @@ cd 24-Puzzle
 docker compose up --build
 ```
 
-Open [http://localhost:8080](http://localhost:8080). Docker builds only the two runtime solvers; PDBs are generated on demand in the persistent volume; the UI defaults to the verified Warm2 preset and can generate missing PDBs. Use Quick Start (Linear Conflict if no PDB is ready) or prepare a PDB in the UI. Allocate at least 8 GB to Docker for large PDB generation. The named volume retains generated data; do not run `docker compose down -v` if you want to keep it. Native execution, LAN access and troubleshooting: [usage guide](docs/guide/usage.en.md).
+Open [http://localhost:8080](http://localhost:8080). Use PDB preparation to build missing tables in the persistent volume. Early 33 uses four 6666 groups and six extra blank-position tables. Use Quick Start (Linear Conflict if no PDB is ready) or prepare a PDB in the UI. Allocate at least 8 GB to Docker for large PDB generation. The named volume retains generated data; do not run `docker compose down -v` if you want to keep it. Native execution, LAN access and troubleshooting: [usage guide](docs/guide/usage.en.md).
 
 ## Native build
 
@@ -30,9 +30,24 @@ CLI board uses tiles 0–23 and blank 24; moves are blank directions.
 echo '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 24 23' | ./build/puzzle24 solve --seconds 1
 ```
 
-## Current models (2026-12-14)
+## Web test model and results (2026-12-23)
 
-The web app now defaults to **Warm2 32M / 5 s**, the verified public496 research reference. Packed32, Dense32, Reclaim20, Single20, Warm2, Pure Beam, Rank-Tie, Rank-Global and Rank v2 are selectable; historical presets remain available. Rank v2 is the preferred lower-memory Beam candidate, not the overall default (DeepCubeA496 / 5 s: 334/496 exact, 0.722 mean extra, worst 4, 616 MiB). Prepare the 6666 zero-aware PDB or use Quick Start. The model picker groups duplicate configurations, compares only the selected corpus and 5/10/30 s budget, and labels missing measurements. No separate model benchmark panel. Docker rebuild required; retain the named PDB volume.
+Docker selects **Early 33** with a fixed five-second search budget. This CPU solver searches from both ends of the puzzle. Open the model picker to use earlier configurations. Linux builds without the relative runner and native Windows builds fall back to Warm2.
+
+| Set | Matched | Reference |
+|---|---:|---|
+| Public 496 | 496/496 in each of three runs | Known optimal lengths |
+| Korf 50 | 50/50 in each of three runs | Known optimal lengths |
+| Uniform permutations | 227/240 | Shortest available comparison paths |
+| 80 / 300 move walks | 120/120 and 119/120 | Shortest comparison or scramble paths |
+
+Mean search times were 4.422 s on public 496 and 4.825 s on Korf, excluding table preparation and loading. Both public sets informed development. Uniform random results fall below the 99% target. A full independent 2,000-board evaluation remains pending.
+
+[Research history in Korean](docs/research/early33.ko.md) · [Web upgrade](docs/guide/usage.en.md) · [Model 33 results](research/robust/README.md) · [Residual analysis](research/survival/README.md)
+
+## Earlier benchmarks
+
+The following measurements predate the model 33 integration. Compare configurations within the same run and budget.
 
 | Configuration | Corpus / budget | Exact length | Mean extra | Worst extra | Mean search | Peak RSS |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -43,7 +58,7 @@ The web app now defaults to **Warm2 32M / 5 s**, the verified public496 research
 
 All rows solved all boards. The 30 s Warm2 result is better on the public reference but was not promoted because of its Korf50 regression. Do not compare different corpora or budgets as paired tests. [Web catalog result](benchmarks/grouped_open_summary.csv) · [5 s paired result](benchmarks/warm2_full_5s_summary.csv) · [30 s recommendation](benchmarks/reclaim_full_30s_summary.csv) · [30 s Warm2 experiment](benchmarks/warm2_full_stall_30s_summary.csv).
 
-For the production 5 s Warm2 reference, prepare the [6666 zero-aware PDB](https://github.com/Neogr1/24-Puzzle/actions/runs/47648344624), then run:
+For the earlier 5 s Warm2 reference, prepare the [6666 zero-aware PDB](https://github.com/Neogr1/24-Puzzle/actions/runs/47648344624), then run:
 
 ```sh
 ./build/puzzle24 bench --pdb 6666 --seconds 5 --nodes 32000000 --adaptive --compact --portfolio --packed-pdb --zero-aware --component-zero --lazy-partitions --fast-state --bucket-lower --fast-lines --grouped-open --post-weight 1.4 --post-weight-until 2 --reserve-records --packed-records --packed-index 2 --packed-reclaim-percent 20 --packed-reclaim-single-pass --branch-stats --corpus benchmarks/deepcubea496.txt --count 496
@@ -52,9 +67,9 @@ For the production 5 s Warm2 reference, prepare the [6666 zero-aware PDB](https:
 See [usage](docs/guide/usage.en.md) for PDB preparation and web limitations. Target: ≥99% exact lengths, ≤0.02 mean extra moves, ≤2 maximum extra, ≤5 s mean, 100% solved. [Evaluation protocol](benchmarks/PROTOCOL_V2.md). The target is not yet met.
 
 
-### Latest five-second research candidate (2026-12-14)
+### Five-second research history (2026-12-14)
 
-The production web default remains Warm2. Mix3 Wide retains the initial widths 512/2048/8192/32768 and increases to 65536 from the fifth pass. [Paired comparison](https://github.com/Neogr1/24-Puzzle/actions/runs/49134837310):
+Warm2 was the web default at the time. Mix3 Wide retains the initial widths 512/2048/8192/32768 and increases to 65536 from the fifth pass. [Paired comparison](https://github.com/Neogr1/24-Puzzle/actions/runs/49134837310):
 
 | Model | Corpus | Exact length | Mean extra | Worst extra | Mean time | Peak RSS MiB |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |

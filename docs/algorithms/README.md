@@ -2,7 +2,7 @@
 
 [전체 문서 목차](../README.md) | [한국어 README](../../README.ko.md) | [ROADMAP](../../ROADMAP.md)
 
-이 폴더는 실제 코드의 동작 원리를 설명한다. 실험 이력과 최신 채택 판단은 각각 experiments/, research/, ROADMAP.md에 유지한다. 아래 문서는 2026-12-11 구현을 기준으로 작성했으며 연구 브랜치와 웹 지원 여부를 구분한다.
+이 폴더는 실제 코드의 동작 원리를 설명한다. 실험 이력과 최신 채택 판단은 각각 experiments/, research/, ROADMAP.md에 유지한다. 33번의 탐색 순서와 평가 기준은 [연구 기록](../research/early33.ko.md)에서 확인할 수 있다. 이전 알고리즘은 12월 11일 구현을 기준으로 설명한다.
 
 | 문서 | 설명 |
 | --- | --- |
@@ -19,7 +19,8 @@
 | Grouped OPEN | Direct Zero-Aware + Lazy 등 | 기존 Adaptive Portfolio | 지원 |
 | Packed32 / Dense32 | Component Zero + Lazy | packed record / dense index | 지원 |
 | Reclaim20 / Single20 | 동일 | ranked reclaim / single-pass | 지원 |
-| Warm2 32M | 동일 | Single20 + 초기 개선 weight1.4 | 기본 선택(5초) |
+| Warm2 32M | 동일 | Single20 + 초기 개선 weight1.4 | 지원 |
+| [Early 33](../research/early33.ko.md) | 6666 + 빈칸 보정표 | 상대 순열, 학습 순위, 초기 해에 따른 방향 전환 | Docker 기본 선택(5초) |
 | Pure Beam | 동일 | depth-layer + hash tie | 실험 프리셋 |
 | Rank-Tie / Rank-Global | 동일 | depth-layer + frozen cheap5 | 연구 프리셋 |
 | ID-Fixed / ID-Adaptive | 동일 | Rank-Tie + speculative gate | 연구 브랜치 |

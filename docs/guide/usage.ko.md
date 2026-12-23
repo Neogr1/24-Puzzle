@@ -12,11 +12,39 @@ cd 24-Puzzle
 docker compose up --build
 ```
 
-[http://localhost:8080](http://localhost:8080)에 접속합니다. 이미지는 실행용 C++ 솔버 두 개만 빌드하며 테스트 및 PDB 생성은 생략합니다. Warm2 32M / 5초가 자동 선택됩니다. **PDB 준비** 버튼을 누르면 누락된 그룹을 생성하며, 즉시 실행하려면 빠른 시작을 선택합니다. 생성 데이터는 Docker 볼륨에 저장합니다. 6타일 Zero-Aware 생성은 메모리 사용량이 크므로 대형 구성에는 Docker 메모리 8GB 이상을 권장합니다. 최초 PDB 생성 및 로딩 시간은 탐색 시간과 별개입니다. `docker compose down`으로 종료하면 볼륨은 유지됩니다.
+[http://localhost:8080](http://localhost:8080)에 접속합니다. Docker는 실행 파일 3개와 학습 가중치를 포함합니다. Early 33이 5초 제한으로 자동 선택됩니다. **PDB 준비** 버튼을 누르면 누락된 그룹을 생성하며, 즉시 실행하려면 빠른 시작을 선택합니다. 생성 데이터는 Docker 볼륨에 저장합니다. 6타일 Zero-Aware 생성은 메모리 사용량이 크므로 대형 구성에는 Docker 메모리 8GB 이상을 권장합니다. 최초 PDB 생성 및 로딩 시간은 탐색 시간과 별개입니다. `docker compose down`으로 종료하면 볼륨은 유지됩니다.
+
+## 기존 Docker 웹 업데이트
+
+프로젝트 폴더에서 아래 명령을 순서대로 실행합니다. 기존 Compose 프로젝트와 볼륨 이름을 유지하세요. 로컬 변경으로 업데이트가 중단되면 변경 내용을 확인하고 보존하세요.
+
+~~~powershell
+git switch main
+git pull --ff-only
+docker compose up -d --build
+docker compose ps
+(Invoke-RestMethod http://localhost:8080/api/config).recommended
+~~~
+
+1. 화면의 **솔버 설정**에서 Early 33이 보이는지 확인합니다. API에서는 profile이 relative, strategy가 early33, seconds가 5, nodes가 0입니다. 0은 탐색 폭을 자동으로 정한다는 뜻입니다.
+2. **PDB 준비**를 누릅니다. PDB는 퍼즐 일부를 목표 위치에 옮기는 데 필요한 이동 수를 미리 저장한 표입니다. 기존 6666 Zero-Aware 네 그룹이 있으면 빈칸 보정표 여섯 개만 생성합니다. 처음부터 만들면 열 그룹입니다. 로컬 실측 파일 합계는 약 1.95 GB이고 이 중 추가 보정표는 약 1.17 GB입니다. 시간은 CPU와 디스크에 따라 달라집니다. 볼륨까지 지우는 `docker compose down -v`는 피하세요.
+3. 첫 풀이에서 표를 RAM으로 읽습니다. 이후 같은 모델의 풀이에서는 기본 10분간 재사용합니다. Warm2로 전환해 풀면 공용 파일은 유지되고 메모리의 표는 교체됩니다. 표가 준비되기 전에는 **모델 변경 → 빠른 시작**으로 작은 문제를 풀 수 있습니다.
+4. 10초나 30초로 바꾸려면 **모델 변경**에서 해당 시간을 지원하는 다른 모델을 선택합니다. 33번은 실험에서 검증한 5초만 지원합니다. 공개 496개, Korf 50개는 개발 자료입니다. [처음 보는 문제에서의 성적](../research/early33.ko.md)을 함께 확인하세요.
+
+### 웹 API로 확인하기
+
+웹 직접 입력은 기본적으로 0이 빈칸이고 1~24가 타일입니다. HTTP API에서는 24가 빈칸이고 0~23이 타일입니다. 다음 예시는 한 번 오른쪽으로 이동하면 끝나는 보드입니다. PDB 준비를 마친 뒤 실행하세요.
+
+~~~powershell
+$body = @{ board = @(0..22) + @(24,23); profile = 'relative'; strategy = 'early33'; seconds = 5; nodes = 0 } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/solve -ContentType 'application/json' -Body $body
+~~~
+
+응답의 path는 R, length는 1입니다. seconds는 탐색 시간이고 wall_seconds는 로딩을 포함한 서버 처리 시간입니다. 같은 요청을 반복하면 캐시가 켜진 상태에서 pdb_cache_hit이 true가 됩니다. Linux 네이티브 빌드에서는 puzzle24와 같은 디렉터리에 puzzle24_relative를 둡니다. Windows에서는 Docker Desktop을 사용하세요. Windows 네이티브 빌드에는 33번이 포함되지 않습니다.
 
 Docker 없이도 아래 빌드를 수행한 후 `python web/server.py --solver build/puzzle24`로 실행할 수 있습니다(Windows 다중 구성 빌드: `python web/server.py --solver build/Release/puzzle24.exe`). Python 3.10 이상 표준 라이브러리만 사용합니다. 누락된 PDB는 웹 UI에서 생성할 수 있습니다.
 
-1~24 타일과 0 빈칸 또는 CLI 형식 입력, 무작위 보드, 타일 직접 이동, Korf50 / DeepCubeA100 입력, 탐색 옵션, 풀이 애니메이션 및 실행별 비교를 지원합니다. 요청마다 네이티브 솔버를 구동하며 PDB 로딩 및 프로세스 시작 시간은 전체 실행 시간으로 별도 표시합니다. 네이티브 서버는 기본적으로 localhost에 바인딩되며 Docker Compose는 모든 IPv4 인터페이스에 포트를 공개합니다. 클라우드 서비스나 학습 모델은 필요하지 않습니다.
+1~24 타일과 0 빈칸 또는 CLI 형식 입력, 무작위 보드, 타일 직접 이동, Korf50 / DeepCubeA100 입력, 탐색 옵션, 풀이 애니메이션 및 실행별 비교를 지원합니다. PDB는 첫 요청에서 메모리에 올려 재사용하며 PDB 로딩 및 프로세스 시작 시간은 전체 실행 시간으로 별도 표시합니다. 네이티브 서버는 기본적으로 localhost에 바인딩되며 Docker Compose는 모든 IPv4 인터페이스에 포트를 공개합니다. 학습 가중치는 로컬 파일에서 읽으며 GPU나 외부 서비스가 필요하지 않습니다.
 
 ### 실시간 진행 상태 및 풀이 재생
 
@@ -97,9 +125,9 @@ Gzip 압축 파일만으로도 원본 바이너리 없이 솔버를 실행할 �
 
 ## 연구용 CLI와 Docker 범위 (2026-12-11)
 
-웹 API는 Packed Component Zero에서 레코드 1,000~3,200만개, 기존 모델에서 최대800만개, Beam은 0(폭 자동)을 허용합니다. 탐색 0.1~120초(Warm2는 2초 초과)입니다. Docker는 두 네이티브 실행 파일과 최신 요약 CSV 및 코퍼스를 포함합니다. 6666 Zero-Aware 파일이 없으면 PDB 준비를 선택합니다. Component 조회는 `--component-zero --zero-aware --packed-pdb`를 사용하며 `--zero-direct`와 함께 쓰지 않습니다. Beam은 실험 후보이며 미병합 ID/prefix 실험은 아직 웹에서 실행하지 않습니다. 업데이트 시 Named Volume을 보존합니다. CPU 전용입니다.
+웹 API는 Packed Component Zero에서 레코드 1,000~3,200만개, 기존 모델에서 최대800만개, Beam은 0(폭 자동)을 허용합니다. Early 33은 5초로 고정하며 나머지는 0.1~120초입니다. Warm2는 2초를 초과해야 합니다. Docker는 세 네이티브 실행 파일과 최신 요약 CSV 및 코퍼스를 포함합니다. 6666 Zero-Aware 파일이 없으면 PDB 준비를 선택합니다. Component 조회는 `--component-zero --zero-aware --packed-pdb`를 사용하며 `--zero-direct`와 함께 쓰지 않습니다. Beam은 실험 후보이며 미병합 ID/prefix 실험은 아직 웹에서 실행하지 않습니다. 업데이트 시 Named Volume을 보존합니다. CPU 전용입니다.
 
-배포용 빌드는 BUILD_TESTING=OFF로 실행 파일 두 개만 컴파일하고 PDB를 생성하지 않습니다. 기본 네이티브/CI 빌드는 전체 테스트와 연구 도구를 유지합니다. 기존 Named Volume은 그대로 사용합니다. 새 볼륨에서는 빠른 시작이 Linear Conflict로 동작합니다. UI만 변경하면 C++ 빌드 레이어 캐시를 재사용합니다(--no-cache 불필요). CPU/RAM 여유가 있으면 `docker compose build --build-arg BUILD_JOBS=4`로 병렬 컴파일 수를 조절할 수 있습니다. 웹 컨테이너와 HTTP API는 `web-modern-smoke.yml`에서 별도 통합 검증합니다. Compose의 LAN 공개 설정은 의도된 것으로 인증 없는 공개 인터넷 서비스로 사용하지 않습니다.
+배포용 빌드는 BUILD_TESTING=OFF로 실행 파일 세 개만 컴파일하고 PDB를 생성하지 않습니다. 기본 네이티브/CI 빌드는 전체 테스트와 연구 도구를 유지합니다. 기존 Named Volume은 그대로 사용합니다. 새 볼륨에서는 빠른 시작이 Linear Conflict로 동작합니다. UI만 변경하면 C++ 빌드 레이어 캐시를 재사용합니다(--no-cache 불필요). CPU/RAM 여유가 있으면 `docker compose build --build-arg BUILD_JOBS=4`로 병렬 컴파일 수를 조절할 수 있습니다. 웹 컨테이너와 HTTP API는 `web-modern-smoke.yml`에서 별도 통합 검증합니다. Compose의 LAN 공개 설정은 의도된 것으로 인증 없는 공개 인터넷 서비스로 사용하지 않습니다.
 
 ## 모델 선택 및 풀이 재생
 
@@ -107,7 +135,7 @@ Gzip 압축 파일만으로도 원본 바이너리 없이 솔버를 실행할 �
 
 직접 보드 입력을 접을 수 있고 30/80/160수 스크램블 선택을 제공합니다. 풀이 재생은 속도 선택, 이전/다음 버튼, 입력 컨트롤 밖의 좌우 방향키를 지원합니다. 전체 풀이 복사 형식은 유지합니다.
 
-Rank v2는 공개496/5초 평가를 마친 저메모리 후보로 모델 선택 창에 포함됩니다. Warm2 기본 추천은 유지합니다. [동일 실행 비교](../../benchmarks/beam_rank_v2_full_5s_summary.csv). 외부 호스팅은 자동 생성하지 않으며 기존 PC의 Docker/LAN 접속으로 사용 가능합니다.
+Rank v2는 공개496/5초 평가를 마친 저메모리 후보로 모델 선택 창에 포함됩니다. Warm2는 33번 실행 파일이 없는 환경의 기본 모델입니다. [동일 실행 비교](../../benchmarks/beam_rank_v2_full_5s_summary.csv). 외부 호스팅은 자동 생성하지 않으며 기존 PC의 Docker/LAN 접속으로 사용 가능합니다.
 
 ## PDB 메모리 재사용
 

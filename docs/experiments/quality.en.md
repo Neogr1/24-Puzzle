@@ -1,5 +1,7 @@
 # Quality baselines and reference corpora
 
+[Latest results](../../README.md) · [Model 33 measurements](../../benchmarks/relative_robust)
+
 [Documentation index](../README.md) | [한국어](quality.ko.md)
 
 ## Quality-v2 baseline and completed experiments
@@ -140,9 +142,9 @@ DeepCubeA496 legal/generated/enqueued branching 3.25377/2.25377/1.64868→3.2473
 
 Run48058337885 artifact16171175429 SHA256 931da1e7046cebdf54f080b731abb55de3ca07296ccdec68c6f7ca89b56c6efc independently checked. 1938/1938 independent replay, matching case/board/reference, certificate/bound and branch expansion accounting. DeepCubeA496 packed/dense/reclaim exact430/429/436, certified181/185/186, extra0.302419/0.306452/0.258065, worst6 all, seconds22.888599/22.665288/22.667116, peak RSS1435.293/1366.617/1375.387MiB, restarts252/261/107, enqueued/exp1.585454/1.592041/1.547585, W/T/L reclaim10/486/0; 219 successful reclaims and432.374712s total reclaim cost. Korf50 exact28/28/31 extra1.08/1.08/.92; OwnUniform100 mean102.80/102.82/102.72 unknown optima. Reclaim vs packed across646 inputs W/T/L18/628/0. Strict >30s 315/311/310 of496, max30.086487/30.079703/30.098499, >30.25s zero. Promote frozen Dense32M+Reclaim20 for 30s research only, all historical/default configurations retained. Repeated public test comparison not an independent generalization claim. [CSV](../../benchmarks/reclaim_full_30s_summary.csv). Intermediate/final quality gates unmet.
 
-### Latest five-second research candidate (2026-12-14)
+### Five-second research history (2026-12-14)
 
-The production web default remains Warm2. Mix3 Wide retains the initial widths 512/2048/8192/32768 and increases to 65536 from the fifth pass. [Paired comparison](https://github.com/Neogr1/24-Puzzle/actions/runs/49134837310):
+Warm2 was the web default at the time. Mix3 Wide retains the initial widths 512/2048/8192/32768 and increases to 65536 from the fifth pass. [Paired comparison](https://github.com/Neogr1/24-Puzzle/actions/runs/49134837310):
 
 | Model | Corpus | Exact length | Mean extra | Worst extra | Mean time | Peak RSS MiB |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |

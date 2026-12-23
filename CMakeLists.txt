@@ -247,3 +247,11 @@ target_include_directories(warm_stall_test PRIVATE src)
 add_test(NAME warm_stall_test COMMAND warm_stall_test)
 
 endif()
+
+# The model 33 runner uses Linux process and allocator APIs.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_executable(puzzle24_relative web/relative.cpp)
+  target_include_directories(puzzle24_relative PRIVATE src)
+  target_link_libraries(puzzle24_relative PRIVATE ZLIB::ZLIB)
+  target_compile_options(puzzle24_relative PRIVATE -O3)
+endif()

@@ -8,7 +8,8 @@ const modelSource=r=>r.run?"https://github.com/Neogr1/24-Puzzle/actions/runs/"+r
 const configKey=r=>[r.profile,r.strategy,r.nodes].join("|");
 const suiteNames={deepcubea496:"DeepCubeA496 (496문제)",korf50:"Korf50 (50문제)",deepcubea100:"DeepCubeA100 (100문제)",own_uniform100:"OwnUniform100 (100문제, 최적해 미확인)"};
 const strategyInfo={
-  warm2:["Warm2","현재 기본 추천. 첫 해를 찾은 뒤 짧은 해를 집중 탐색합니다."],
+  early33:["Early 33","5초 고정 · 양방향 탐색. 공개 496개와 Korf 50개에서 3회 모두 최적 길이와 일치했습니다. 별도 무작위 순열은 비교 최단 경로와 227/240개 일치했습니다."],
+  warm2:["Warm2","첫 해를 찾은 뒤 짧은 해를 집중 탐색합니다."],
   mix3:["Mix3 Beam","Cutoff4와 3.125% 우회 슬롯 탐색을 교대합니다. 공개496 평균 초과 0.673수, 최대 4수의 저메모리 후보입니다."],
   cutoff4:["Cutoff4 Beam","연쇄 정렬 가능성을 선택 경계에서 평가합니다. 공개496에서 Rank v2보다 평균 해가 짧았던 저메모리 후보입니다."],
   rankv2:["Rank v2 Beam","11개 특징으로 후보 순위를 판단합니다. 기존 Rank-Tie보다 짧은 해를 찾고 메모리 사용량이 적은 대안입니다."],
@@ -21,7 +22,7 @@ const strategyInfo={
   packed32:["Packed","압축된 탐색 기록을 사용하는 모델입니다."],
   grouped:["Grouped OPEN","같은 탐색 점수의 상태를 묶어 관리합니다."]
 };
-const modernOrder=["warm2","mix3","cutoff4","rankv2","ranktie","beam","single20","reclaim20","dense32","packed32","rankglobal"];
+const modernOrder=["early33","warm2","mix3","cutoff4","rankv2","ranktie","beam","single20","reclaim20","dense32","packed32","rankglobal"];
 const groupLabel=m=>m.key===configKey(recommended||{})?"기본 추천":m.strategy==="mix3"?"저메모리 후보":m.modern?"실험·비교용":"이전 비교용";
 const kindRank=m=>m.key===configKey(recommended||{})?-1:modernOrder.includes(m.strategy)?modernOrder.indexOf(m.strategy):100;
 function collectModels(rows){
@@ -83,7 +84,7 @@ function showModel(){
   el.append(head,element("p","model-description",m?m.description:quickConfig()?"준비된 소형 PDB 또는 Linear Conflict로 바로 실행할 수 있습니다.":"고급 설정에서 휴리스틱과 탐색 전략을 직접 구성한 설정입니다."));
   el.append(element("div","selected-config",profileLabel($("profile").value)+" · "+budget+"초 제한"));
   if(!m||!r){el.append(element("p","measurement-note",m?(suiteNames[comparisonSuite]||comparisonSuite)+" · 이 시간 제한의 실측 기록 없음":"이 설정의 실측 비교 기록이 없습니다."));return}
-  const context=element("div","measurement-context",(suiteNames[comparisonSuite]||comparisonSuite)+" · "+r.seconds+"초 제한 실측");
+  const context=element("div","measurement-context",(suiteNames[comparisonSuite]||comparisonSuite)+" · "+r.seconds+"초 제한 실측"+(r.repeats?" · "+r.repeats+"회 평균":""));
   const link=element("a","","출처");link.href=modelSource(r);link.target="_blank";link.rel="noopener noreferrer";context.append(link);el.append(context);
   const grid=element("div","model-metrics");
   const metrics=knownSuite(comparisonSuite)?
@@ -96,7 +97,7 @@ function showModel(){
 function renderModelPicker(){
   const suite=$("model-suite").value,budget=Number($("model-budget").value),sort=$("model-sort").value;
   const known=knownSuite(suite);
-  const models=modelChoices.filter(m=>$("show-legacy").checked||m.modern||m.key===configKey(recommended||{})).sort((a,b)=>compareModels(a,b,suite,budget,sort));
+  const models=modelChoices.filter(m=>(m.strategy!=="early33"||budget===5)&&($("show-legacy").checked||m.modern||m.key===configKey(recommended||{}))).sort((a,b)=>compareModels(a,b,suite,budget,sort));
   $("model-count").textContent=models.length+"개 모델 · 실측 "+models.filter(m=>measured(m,suite,budget)).length+"개";
   $("comparison-note").textContent=known?"정답 길이를 아는 문제 세트입니다. 최적해 일치율은 높을수록, 초과 이동과 오차율은 낮을수록 좋습니다. 다른 시간·문제 세트의 수치는 표시하지 않습니다.":"최적해 미확인 문제 세트입니다. 평균 해 길이는 같은 입력끼리만 비교합니다. 최적해 일치율과 오차율은 계산하지 않습니다.";
   const headings=known?["모델","최적해 일치율 ↑","평균 초과 이동 ↓","평균 오차율 ↓","평균 탐색 시간","최대 메모리","선택"]:["모델","평균 해 길이 ↓","해결률 ↑","평균 탐색 시간","최대 메모리","선택"];
@@ -142,18 +143,21 @@ function renderCache(c){
 async function updateCache(){if(busy)return;try{const s=await api("/api/status");if(!busy)renderCache(s.pdb_cache)}catch(e){}}
 function profileState(){
   const p=profiles.find(p=>p.id===$("profile").value),strategy=$("strategy").value;
-  const beam=beamStrategies.includes(strategy),packed=packedStrategies.includes(strategy);
+  const relative=strategy==="early33",beam=relative||beamStrategies.includes(strategy),packed=packedStrategies.includes(strategy);
+  $("seconds").disabled=busy||relative;
+  if(relative)$("seconds").value="5";
   for(const o of $("strategy").options)if(beamStrategies.includes(o.value))o.disabled=!beamAvailable;
   for(const o of $("nodes").options)o.disabled=beam?o.value!=="0":o.value==="0"||(!packed&&Number(o.value)>8000000);
   if(beam)$("nodes").value="0";else if(!$("nodes").value||Number($("nodes").value)===0||(!packed&&Number($("nodes").value)>8000000))$("nodes").value=packed?"32000000":"5000000";
   $("nodes").disabled=busy||beam;
   const sec=Number($("seconds").value);
-  const invalid=!Number.isFinite(sec)||sec<.1||sec>120?"탐색 시간은 0.1~120초로 입력하세요":(beam||packed)&&p?.id!=="component"?"Component Zero 프로필을 선택하세요":beam&&!beamAvailable?"Beam 실행 파일 빌드 필요":strategy==="warm2"&&Number($("seconds").value)<=2?"Warm2는 2초 초과 필요":"";
+  const invalid=!Number.isFinite(sec)||sec<.1||sec>120?"탐색 시간은 0.1~120초로 입력하세요":relative!==(p?.id==="relative")?"Early 33과 빈칸 보정표 프로필을 함께 선택하세요":!relative&&(beam||packed)&&p?.id!=="component"?"Component Zero 프로필을 선택하세요":!relative&&beam&&!beamAvailable?"Beam 실행 파일 빌드 필요":strategy==="warm2"&&Number($("seconds").value)<=2?"Warm2는 2초 초과 필요":"";
   $("ready").textContent=invalid||(p?.ready?"준비됨":p?"미생성 그룹 "+p.missing+"개":"");
-  $("prepare").disabled=busy||!p||p.ready;$("solve").disabled=busy||!p?.ready||!!invalid;$("prepare-note").hidden=!!p?.ready;for(const b of document.querySelectorAll("[data-seconds]")){b.disabled=busy;b.classList.toggle("active",Number(b.dataset.seconds)===sec);b.setAttribute("aria-pressed",String(Number(b.dataset.seconds)===sec))}showModel();renderCache()
+  $("prepare").disabled=busy||!p||p.ready;$("solve").disabled=busy||!p?.ready||!!invalid;$("prepare-note").hidden=!!p?.ready;for(const b of document.querySelectorAll("[data-seconds]")){b.disabled=busy||relative;b.classList.toggle("active",Number(b.dataset.seconds)===sec);b.setAttribute("aria-pressed",String(Number(b.dataset.seconds)===sec))}showModel();renderCache()
 }
 async function refresh(){const d=await api("/api/config");profiles=d.profiles;benchmarks=d.benchmarks;recommended=d.recommended;beamAvailable=!!d.beam_available;modelChoices=collectModels(benchmarks);pdbCache=d.status?.pdb_cache||null;
   if($("profile").options.length===0){
+    if(!profiles.some(p=>p.id==="relative"))$("strategy").querySelector('[value="early33"]')?.remove();
     for(const p of profiles){const o=element("option","",p.label);o.value=p.id;$("profile").append(o)}
     comparisonSuite=recommended.suite;selectModel(configKey(recommended),recommended.seconds,recommended.suite)
   }
@@ -265,7 +269,17 @@ $("choose-model").onclick=()=>{if(busy)return;$("model-suite").value=comparisonS
 $("close-model").onclick=()=>$("model-dialog").close();
 $("quick-model").onclick=()=>{selectModel("quick");$("model-dialog").close()};
 for(const id of ["model-suite","model-budget","model-sort","show-legacy"])$(id).onchange=renderModelPicker;
-for(const id of ["profile","strategy","seconds","nodes"])$(id).onchange=profileState;
+for(const id of ["profile","strategy","seconds","nodes"])$(id).onchange=()=>{
+  if(id==="strategy"){
+    if($("strategy").value==="early33")$("profile").value="relative";
+    else if($("profile").value==="relative")$("profile").value="component";
+  }
+  if(id==="profile"){
+    if($("profile").value==="relative")$("strategy").value="early33";
+    else if($("strategy").value==="early33")$("strategy").value=$("profile").value==="component"?"warm2":"adaptive";
+  }
+  profileState();
+};
 $("seconds").oninput=profileState;
 for(const b of document.querySelectorAll("[data-seconds]"))b.onclick=()=>{$("seconds").value=b.dataset.seconds;profileState()};
 $("prepare").onclick=async()=>{lock(true);message("PDB 준비 중…");const token=startProgress("PDB 구축");try{const r=await api("/api/prepare",{profile:$("profile").value});endProgress(token,r.progress);await refresh();message("PDB 준비 완료")}catch(e){await failProgress(token);message(e.message)}finally{lock(false)}};

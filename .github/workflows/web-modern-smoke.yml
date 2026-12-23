@@ -1,8 +1,8 @@
 name: Modern web model integration
 on:
   push:
-    branches: [main, 'perf/resident-pdb', 'ui/cutoff4-integration', 'ui/mix3-integration']
-    paths: ['.github/workflows/web-modern-smoke.yml','web/**','src/beam_main.cpp','src/beam_command.hpp','src/layer_beam.hpp','src/beam_chain_rank.hpp','src/resident_pdb.hpp','src/main.cpp','Dockerfile','CMakeLists.txt']
+    branches: [main, 'research/relative-survival-offsets', 'perf/resident-pdb', 'ui/cutoff4-integration', 'ui/mix3-integration']
+    paths: ['.dockerignore','research/robust/early.hpp','research/relative_beam.cpp','.github/workflows/web-modern-smoke.yml','web/**','src/beam_main.cpp','src/beam_command.hpp','src/layer_beam.hpp','src/beam_chain_rank.hpp','src/resident_pdb.hpp','src/main.cpp','Dockerfile','CMakeLists.txt']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,20 +20,28 @@ jobs:
           pattern: zero-pdb-6666-*
           path: db
           merge-multiple: true
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: '50921737198'
+          pattern: relative-hole-*
+          path: db
+          merge-multiple: true
       - run: |
           set -euo pipefail
           docker build -t puzzle24-web-test .
-          docker run -d -e PDB_CACHE_SECONDS=3 --name p24-web-smoke -p 127.0.0.1:8080:8080 -v "$PWD/db/6666:/app/db/6666:ro" puzzle24-web-test
+          docker run -d -e PDB_CACHE_SECONDS=3 --name p24-web-smoke -p 127.0.0.1:8080:8080 -v "$PWD/db:/app/db:ro" puzzle24-web-test
           trap 'docker logs p24-web-smoke; docker rm -f p24-web-smoke' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/api/config > /tmp/config.json && break; sleep 1; done
+          python3 web/relative_smoke.py
           python3 - <<'PY'
           import json,urllib.request,time
           base="http://127.0.0.1:8080"
           def get(path):
               with urllib.request.urlopen(base+path,timeout=30) as r:return json.load(r)
           config=get("/api/config")
-          assert config["beam_available"] and config["recommended"]["strategy"]=="warm2"
-          assert config["recommended"]["seconds"]==5 and config["recommended"]["nodes"]==32000000
+          assert config["beam_available"] and config["recommended"]["strategy"]=="early33"
+          assert config["recommended"]["seconds"]==5 and config["recommended"]["nodes"]==0
           assert next(p for p in config["profiles"] if p["id"]=="component")["ready"]
           assert len(get("/api/cases/deepcubea496"))==496 and len(get("/api/cases/own_uniform100"))==100
           assert get("/api/cases/own_uniform100")[0]["optimal"] is None

@@ -77,3 +77,16 @@ test("quick start and zero-reference error handling",()=>{
   assert.equal(el("model-detail").children[0].children[0].textContent,"빠른 시작");
   assert.equal(run('reference=0;errorText({found:true,length:0})'),"0% 실제");
 });
+test("Early 33 fixes the budget and unlocks it again on switching models",()=>{
+  const {run,el}=fixture();
+  run(`profiles.push({id:"relative",label:"Relative",ready:true});
+       rows.push({...rows[0],profile:"relative",strategy:"early33",nodes:0,suite:"deepcubea496",seconds:5,cases:496,exact:496,repeats:3});
+       modelChoices=collectModels(rows);selectModel("relative|early33|0",5,"deepcubea496")`);
+  assert.equal(el("seconds").value,"5");
+  assert.ok(el("seconds").disabled && el("nodes").disabled);
+  assert.equal(el("nodes").value,"0");
+  assert.equal(el("solve").disabled,false);
+  run('selectModel("component|warm2|32000000",30,"korf50")');
+  assert.equal(el("seconds").value,"30");
+  assert.equal(el("seconds").disabled,false);
+});

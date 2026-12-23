@@ -6,7 +6,7 @@ namespace moving {
 #include "../taper/window.hpp"
 #include "group.hpp"
 }
-inline std::string early_search(const Input& c,const Heuristic& h,int arm){
+inline std::string early_search(const Input& c,const Heuristic& h,int arm,Result* answer=nullptr,Trace* stats=nullptr){
     const auto start=Clock::now(),end=start+std::chrono::milliseconds(4900);
     Result r;Trace t;
     r.lower=std::max(h(c.b),reverse_corner::lower(c.b,h));
@@ -28,6 +28,7 @@ inline std::string early_search(const Input& c,const Heuristic& h,int arm){
             r.path=std::move(a.moves);r.found=true;
         }
         if(!r.found)throw std::logic_error("missing solution");
+        if(progress_enabled)search_progress(t.beam_e,r.lower,r.path.size(),0);
         if(t.passes==1)t.seed=r.path.size();
         if(t.passes<=4)t.relative=r.path.size();
         return true;
@@ -60,6 +61,8 @@ inline std::string early_search(const Input& c,const Heuristic& h,int arm){
     if(!replay(c.b,r.path)||int(r.path.size())<std::max(c.known,r.lower)||(c.known>=0&&r.lower>c.known))
         throw std::logic_error("bad path");
     t.elapsed=-seconds_left(start);
+    if(answer)*answer=r;
+    if(stats)*stats=t;
     struct rusage u{};getrusage(RUSAGE_SELF,&u);
     std::ostringstream s;
     s<<std::fixed<<std::setprecision(6)<<c.id<<','<<arm<<','<<c.known<<','<<t.seed<<",-1,"<<t.relative<<','<<r.path.size()<<','<<r.path.size()<<','<<r.lower<<','<<t.elapsed<<",0,0,"<<t.elapsed<<','<<t.beam_e<<",0,0,"<<t.passes<<','<<u.ru_maxrss<<','<<r.path;

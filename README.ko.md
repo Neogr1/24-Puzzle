@@ -12,7 +12,7 @@ cd 24-Puzzle
 docker compose up --build
 ```
 
-[http://localhost:8080](http://localhost:8080)에 접속합니다. Docker는 실행용 솔버 두 개만 빌드하며 PDB는 필요할 때 볼륨에 생성합니다. UI에서 검증된 Warm2 기본 프리셋을 선택하고 누락된 PDB를 생성할 수 있습니다. 추천 PDB가 준비되지 않았으면 빠른 시작(준비된 PDB가 없으면 Linear Conflict) 또는 PDB 준비를 사용하세요. 대형 PDB 생성에는 Docker 메모리 8GB 이상을 권장합니다. 데이터 보존을 위해 `docker compose down -v`는 피하세요. 네이티브 실행 및 LAN 접속은 [실행 가이드](docs/guide/usage.ko.md)를 참고하세요.
+[http://localhost:8080](http://localhost:8080)에 접속합니다. **PDB 준비**를 누르면 기존 6666 거리표 4개를 재사용하고 없는 표만 만듭니다. Early 33은 빈칸 보정표 6개를 더 사용합니다. 추천 PDB가 준비되지 않았으면 빠른 시작(준비된 PDB가 없으면 Linear Conflict) 또는 PDB 준비를 사용하세요. 대형 PDB 생성에는 Docker 메모리 8GB 이상을 권장합니다. 데이터 보존을 위해 `docker compose down -v`는 피하세요. 네이티브 실행 및 LAN 접속은 [실행 가이드](docs/guide/usage.ko.md)를 참고하세요.
 
 ## 네이티브 빌드
 
@@ -30,9 +30,24 @@ CLI는 0~23을 타일, 24를 빈칸으로 사용합니다. 이동 방향은 빈�
 echo '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 24 23' | ./build/puzzle24 solve --seconds 1
 ```
 
-## 현재 모델 (2026-12-14)
+## 웹 테스트 모델과 성적 (2026-12-23)
 
-웹 앱은 공개496에서 검증한 **Warm2 32M / 5초**를 기본 선택합니다. Packed32, Dense32, Reclaim20, Single20, Warm2, Pure Beam, Rank-Tie, Rank-Global, Rank v2를 선택·실행할 수 있으며 기존 모델도 유지합니다. Rank v2는 저메모리 Beam 후보입니다(DeepCubeA496 / 5초: 334/496 일치, 평균 초과 0.722수, 최대 4수, 616 MiB). 전체 기본 추천은 Warm2입니다. 6666 Zero-Aware PDB를 준비하거나 빠른 시작을 선택합니다. 모델 선택 창에서 중복 설정을 묶고 코퍼스 및 5/10/30초 제한별로 비교하며 미측정 지표를 구분합니다. 별도 모델 벤치마크 영역은 없습니다. Docker 재빌드 시 기존 PDB 볼륨은 유지합니다.
+Docker 웹의 기본 모델은 **Early 33 · 5초**입니다. 빈칸을 시작점과 목표 쪽에서 번갈아 움직여 짧은 경로를 찾습니다. 기존 모델은 **모델 변경**에서 선택할 수 있습니다.
+
+| 문제 집합 | 결과 | 기준 |
+|---|---:|---|
+| 공개 496개 | 매회 496/496 | 알려진 최적 길이와 3회 연속 일치 |
+| Korf 50개 | 매회 50/50 | 알려진 최적 길이와 3회 연속 일치 |
+| 균일 순열 240개 | 227/240 | 보관된 풀이 중 최단 길이와 일치 |
+| 80수 / 300수 섞기 | 120/120 · 119/120 | 보관된 풀이와 섞기 경로 중 최단 길이와 일치 |
+
+공개 집합의 평균 탐색은 4.422초, Korf는 4.825초입니다. 처음 거리표를 준비하고 메모리에 읽는 시간은 제외했습니다. 새 순열에서 99% 이상 일치한다는 목표는 아직 달성하지 못했습니다.
+
+[연구 과정과 실패 분석](docs/research/early33.ko.md) · [웹 업데이트 방법](docs/guide/usage.ko.md) · [33번 검증 자료](research/robust/README.md) · [로드맵](ROADMAP.md)
+
+## 이전 모델의 비교 기록
+
+아래는 12월 14일까지의 실험입니다. 실행 환경이 달라 각 표 안에서 같은 조건의 결과를 비교하세요.
 
 | 구성 | 코퍼스 / 제한 | 최적 길이 일치 | 평균 초과 | 최대 초과 | 평균 탐색 | 최대 RSS |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -43,7 +58,7 @@ echo '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 24 23' | ./buil
 
 모든 행에서 전 문제 해결에 성공했습니다. Warm2의 30초 공개 코퍼스 결과는 더 좋지만 Korf50 악화로 30초 연구 추천을 변경하지 않았습니다. 서로 다른 코퍼스나 제한 시간을 직접 paired 비교로 해석하지 않습니다. [웹 카탈로그 결과](benchmarks/grouped_open_summary.csv) · [5초 결과](benchmarks/warm2_full_5s_summary.csv) · [30초 추천](benchmarks/reclaim_full_30s_summary.csv) · [30초 Warm2 실험](benchmarks/warm2_full_stall_30s_summary.csv).
 
-정식 5초 Warm2 기준 모델을 재현하려면 [6666 Zero-Aware PDB](https://github.com/Neogr1/24-Puzzle/actions/runs/47648344624)를 준비한 후 실행합니다.
+이전 5초 Warm2 기준 모델을 재현하려면 [6666 Zero-Aware PDB](https://github.com/Neogr1/24-Puzzle/actions/runs/47648344624)를 준비한 후 실행합니다.
 
 ```sh
 ./build/puzzle24 bench --pdb 6666 --seconds 5 --nodes 32000000 --adaptive --compact --portfolio --packed-pdb --zero-aware --component-zero --lazy-partitions --fast-state --bucket-lower --fast-lines --grouped-open --post-weight 1.4 --post-weight-until 2 --reserve-records --packed-records --packed-index 2 --packed-reclaim-percent 20 --packed-reclaim-single-pass --branch-stats --corpus benchmarks/deepcubea496.txt --count 496
@@ -52,9 +67,9 @@ echo '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 24 23' | ./buil
 PDB 준비 및 웹 제약은 [실행 가이드](docs/guide/usage.ko.md)를 참고합니다. 최종 목표: 최적 길이 ≥99%, 평균 초과 ≤0.02회, 최대 ≤2회, 평균 탐색 ≤5초, 해결률 100%. [평가 프로토콜](benchmarks/PROTOCOL_V2.md). 아직 목표 미달입니다.
 
 
-### 최신 5초 연구 후보 (2026-12-14)
+### 5초 연구 이력 (2026-12-14)
 
-정식 웹 기본 모델은 Warm2로 유지한다. 연구 후보 Mix3 Wide는 기존 Mix3의 초기 Width 512/2048/8192/32768을 유지하고 다섯 번째 pass부터 65536을 사용한다. [동일 실행 비교](https://github.com/Neogr1/24-Puzzle/actions/runs/49134837310)에서 다음 결과를 얻었다.
+당시 웹 기본 모델은 Warm2였다. 연구 후보 Mix3 Wide는 기존 Mix3의 초기 Width 512/2048/8192/32768을 유지하고 다섯 번째 pass부터 65536을 사용한다. [동일 실행 비교](https://github.com/Neogr1/24-Puzzle/actions/runs/49134837310)에서 다음 결과를 얻었다.
 
 | 모델 | 코퍼스 | 최적 길이 일치 | 평균 초과 | 최대 초과 | 평균 시간 | Peak RSS MiB |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |

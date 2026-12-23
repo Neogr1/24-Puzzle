@@ -1,5 +1,21 @@
 # 개발 로드맵
 
+## 현재 단계 (2026-12-23)
+
+[33번까지의 연구와 병목](docs/research/early33.ko.md) · [정식 평가 절차](research/transfer/PROTOCOL.md)
+
+| 단계 | 상태 | 근거와 다음 작업 |
+|---|---|---|
+| 공개 496개와 Korf 50개 반복 검증 | 통과 | 32번과 33번 모두 5초 제한에서 세 번 전부 최적 길이에 도달 |
+| 웹 테스트 | 33번 연결 | 기본 5초, 누락된 거리표 생성 및 메모리 재사용 지원 |
+| 새 순열에 대한 일반화 | 미달 | 32번 독립 표본 298/320, 33번 개발 표본 227/240. 서로 다른 입력이므로 직접 비교하지 않는다. |
+| 실패 원인 분석 | 진행 중 | [50가지 설정](research/survival/README.md)으로도 남은 9개의 후보 점수와 탈락 경계를 조사한다. 새 후보를 고정한 뒤 새로운 2,000개로 평가한다. |
+| 최적 거리 110수 이상 난제 200개 | 보류 | 일반화 통과 후 시작한다. |
+
+아래는 이전 목표와 실험 당시의 판단을 보존한 기록이다. 최신 평가에는 위 절차를 적용한다.
+
+## 이전 목표와 실험 기록
+
 최종 목표: 자체 모델로 DeepCubeA의 해 품질 및 탐색 효율을 능가. 공개 참조 코퍼스 최적 길이 ≥99%, 평균 초과 ≤0.02회, 최대 ≤2회, 평균 탐색 ≤5초, 100% 해결. [평가 규격](benchmarks/PROTOCOL_V2.md).
 
 ## 연구 단계 변경 (2026-12-08)
@@ -9,9 +25,9 @@
 - 기존 5/10/20초 결과는 역사적 기준으로 보존하고, 5/10초 epoch 실험은 이미 시작했으므로 완료까지 유지. 사용자 실행 기본값 및 기존 추천 모델은 변경하지 않는다.
 - 신규 30초 고정 기준선: DeepCubeA496/Korf50/OwnUniform100 총 646회. 별도의 Korf50/Stress30에서 Direct5M, Gated5M, Gated8M, Epoch8M 총 320회 paired 측정. 30초 결과를 10초 결과와 섞어 알고리즘 개선으로 보고하지 않는다.
 
-## 현재 기준
+## 당시 기준
 
-- 5초 최신 연구 후보: Guard100, DeepCubeA496 exact365/496(73.59%), mean extra0.589, worst4, mean4.948s, max4.980s, peak RSS615.773MiB, 496/496 solved. [paired run49208710223](https://github.com/Neogr1/24-Puzzle/actions/runs/49208710223). 최종 목표 exact≥492/496, 현재127개 추가 최적 길이 일치 필요; 평균 초과 0.02까지 큰 개선 필요. Phase A 30s 중간 관문 미달, Phase B 전환 보류. 30s 전체 공개 코퍼스 최신 관측 최고 Rev8 454/496(91.53%), extra0.177, worst4, [paired run49288509047](https://github.com/Neogr1/24-Puzzle/actions/runs/49288509047); 이전 Warm2 최고442/496(89.11%), extra0.226; Seed5 441/496(88.91%), extra0.230, 전체 우위 미확인. Wide256 full496 exact438/496(88.31%), extra0.238, matched Warm2 exact437/496, extra0.246; low-memory candidate, historical best Rev8 454/496 갱신. 웹 기본값 유지.
+- 당시 5초 후보 Guard100, DeepCubeA496 exact365/496(73.59%), mean extra0.589, worst4, mean4.948s, max4.980s, peak RSS615.773MiB, 496/496 solved. [paired run49208710223](https://github.com/Neogr1/24-Puzzle/actions/runs/49208710223). 최종 목표 exact≥492/496, 현재127개 추가 최적 길이 일치 필요; 평균 초과 0.02까지 큰 개선 필요. Phase A 30s 중간 관문 미달, Phase B 전환 보류. 30s 전체 공개 코퍼스 최신 관측 최고 Rev8 454/496(91.53%), extra0.177, worst4, [paired run49288509047](https://github.com/Neogr1/24-Puzzle/actions/runs/49288509047); 이전 Warm2 최고442/496(89.11%), extra0.226; Seed5 441/496(88.91%), extra0.230, 전체 우위 미확인. Wide256 full496 exact438/496(88.31%), extra0.238, matched Warm2 exact437/496, extra0.246; low-memory candidate, historical best Rev8 454/496 갱신. 웹 기본값 유지.
 - 5초 역사적 기준: Warm2 32M, DeepCubeA496 exact360/496(72.58%), mean extra0.673387, mean error0.704371%, worst8, mean4.527656s, RSS829.648MiB. [동일 예산 비교](benchmarks/warm2_full_5s_summary.csv).
 - 연구 보고: 매회 최신 최고와 신규 후보의 동일 코퍼스/예산 비교, 평균/최악 오차, exact, 시간, RSS, 분기율, W/T/L, 목표 격차를 기록. 실행 Job은 한국 시간 종료 예상 시각을 구분해 보고하고, 미측정 후보는 추정 성능을 사실로 제시하지 않는다. 미세 최적화보다 큰 개선 가능성이 있는 탐색 구조/휴리스틱을 우선한다.
 

@@ -46,7 +46,7 @@ SOURCES=(
         "hybriddual3":("fastdual","hybrid",3000000,"Hybrid Dual · 3M"),
     }),
 )
-def catalog(beam_available=True):
+def catalog(beam_available=True,relative_available=False):
     rows=[]
     for filename,run,modes in SOURCES:
         with (ROOT/"benchmarks"/filename).open(newline="",encoding="utf-8") as f:
@@ -86,9 +86,17 @@ def catalog(beam_available=True):
                     mean=optional(r,"mean_error_pct"),p95=None,extra=optional(r,"mean_extra"),
                     mean_length=optional(r,"mean_length"),worst=optional(r,"worst_extra","worst"),
                     rss=optional(r,"peak_rss_mib"),time=float(r["mean_seconds"]),expanded=None))
+    if relative_available:
+        # Three repetitions, with exact length on every board in each run.
+        for suite,n,mean_s,rss in (("deepcubea496",496,4.421931,896.696),("korf50",50,4.824606,896.864)):
+            rows.append(dict(id="early33-"+suite,suite=suite,run=51230741429,label="Early 33",
+                kind="candidate",profile="relative",strategy="early33",nodes=0,seconds=5,cases=n,
+                solved=n,exact=n,mean=0,p95=0,extra=0,worst=0,rss=rss,time=mean_s,expanded=None,repeats=3))
     return rows
 
 def recommend(rows,suite="korf50"):
+    for r in rows:
+        if r["strategy"]=="early33" and r["suite"]=="deepcubea496":return r
     preferred=next((r for r in rows if r.get("kind")=="recommended" and r["suite"]=="deepcubea496" and r["seconds"]==5 and r["solved"]==r["cases"]),None)
     if preferred:return preferred
     eligible=[r for r in rows if r["suite"]==suite and r["solved"]==r["cases"] and r["seconds"]==10]

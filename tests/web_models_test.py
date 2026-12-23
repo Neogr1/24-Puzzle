@@ -5,6 +5,29 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"web"))
 import server
 from catalog import catalog,recommend
 class Models(unittest.TestCase):
+    def test_relative_profile(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            self.assertEqual(server.App(root/"puzzle24",root).recommended["strategy"],"warm2")
+            runner=root/"puzzle24_relative"
+            runner.touch()
+            app=server.App(root/"puzzle24",root)
+            self.assertEqual(app.recommended["strategy"],"early33")
+            self.assertEqual(len(app.missing("relative")),10)
+            with patch.object(app,"invoke") as invoke:
+                with self.assertRaises(RuntimeError):
+                    app.prepare("relative")
+                self.assertEqual(invoke.call_count,10)
+                self.assertEqual([call.args[0][2] for call in invoke.call_args_list[4:]],
+                                 list(map(str,server.PATCHES)))
+            for z in server.PATCHES:
+                (root/f"patch{z}.bin").touch()
+                (root/f"patch{z}.bin.zero.gz").touch()
+            self.assertEqual(app.missing("relative"),app.missing("component"))
+            for wrong in [{"seconds":10},{"strategy":"warm2"},{"nodes":32000000}]:
+                with self.assertRaises(ValueError):
+                    app.solve(dict(board=list(range(25)),profile="relative",**wrong))
+
     def test_catalog(self):
         rows=catalog()
         self.assertEqual(len({r["id"] for r in rows}),len(rows))

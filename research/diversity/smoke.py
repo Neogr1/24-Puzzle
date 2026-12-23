@@ -17,6 +17,9 @@ tests += [(arg,board,k,arm) for arg,arm in [('5',19),('10',20),('30',12),('5-res
 if '--diverse' in sys.argv:
     tests=[('10-diverse',g,0,27),('10-diverse',one,1,27),('5-compact',one,1,25)]
 tests+=[('10-diverse',b,k,27) for i,k,*b in corpus() if i in (143,351,420)]
+if "--route" in sys.argv:
+    tests=[("5-reserve",g,0,29),("5-route",one,1,30),("5-compact",one,1,25)]
+    tests+=[(arg,b,k,m) for i,k,*b in corpus() if i in (48,143,351,420) for arg,m in [("5-reserve",29),("5-route",30),("5-split",31)]]
 out=subprocess.run([model],input=''.join(line(a,b) for a,b,_,_ in tests),text=True,capture_output=True)
 assert out.returncode==0,out.stderr
 rows=list(csv.DictReader(io.StringIO(out.stdout)))

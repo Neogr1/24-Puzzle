@@ -2,6 +2,8 @@
 
 ## 현재 단계 (2026-12-23)
 
+[12월 16~21일의 실험과 후속 집계](docs/research/dec16-21.ko.md)
+
 [33번까지의 연구와 병목](docs/research/early33.ko.md) · [정식 평가 절차](research/transfer/PROTOCOL.md)
 
 | 단계 | 상태 | 근거와 다음 작업 |

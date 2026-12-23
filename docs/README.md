@@ -2,6 +2,8 @@
 
 **먼저 읽기** · [33번까지의 연구 흐름과 검증 결과](research/early33.ko.md) · [웹 실행과 업데이트](guide/usage.ko.md) · [실패 36개 추적](../research/survival/README.md)
 
+[12월 16~21일의 실험과 원문 36개](research/dec16-21.ko.md)
+
 [Project](../README.md) | [한국어 README](../README.ko.md) | [Current roadmap](../ROADMAP.md)
 
 | Topic / 주제 | English | 한국어 |

@@ -140,3 +140,5 @@ python3 research/scaling/holdout.py check /tmp/scale-holdout
 [5차 연구. 양방향 국소 패턴, 재학습, 공개 경로 비교](v5/README.md)
 
 [6차 연구. 우회 경로 학습과 맨해튼 거리 가지치기](v6/README.md)
+
+[7차 연구. 풀이의 한쪽을 번갈아 보존하는 탐색](v7/README.md)

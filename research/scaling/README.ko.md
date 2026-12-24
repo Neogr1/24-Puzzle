@@ -128,3 +128,7 @@ python3 research/scaling/holdout.py check /tmp/scale-holdout
 * 35/48의 전반 최적 거리 및 최적해 오차는 여전히 미확인 상태이다.
 
 원시 결과는 `holdout/`에 저장하였다.
+
+## 후속 실험
+
+[2차 연구 결과와 DeepCubeA 공개 입력 비교](v2/README.md)

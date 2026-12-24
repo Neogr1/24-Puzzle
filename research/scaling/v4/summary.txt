@@ -1,0 +1,26 @@
+6 b1 42 42 131.17 4.70364 13.9296875
+6 m1 42 42 128.17 4.70165 13.875
+6 p0 42 42 129.5 4.70739 13.875
+6 reference mean 124.64285714285714
+b1 valid 42 mean expanded 11263922
+b1 vs public 42 W/T/L 0 4 38 saved -6.524, change +5.234%, CI [-7.952,-5.143], sign p 7.276e-12
+m1 valid 42 mean expanded 8246943
+m1 vs public 42 W/T/L 1 6 35 saved -3.524, change +2.827%, CI [-4.286,-2.762], sign p 1.0768e-09
+p0 valid 42 mean expanded 11002628
+p0 vs public 42 W/T/L 0 1 41 saved -4.857, change +3.897%, CI [-5.667,-4.095], sign p 9.0949e-13
+no weights vs v3 42 W/T/L 19 12 11 saved 1.667, change -1.271%, CI [0.429,3.000], sign p 0.20049
+v4 vs v3 42 W/T/L 23 11 8 saved 3.000, change -2.287%, CI [1.524,4.524], sign p 0.010674
+v4 vs no weights 42 W/T/L 22 7 13 saved 1.333, change -1.030%, CI [0.286,2.381], sign p 0.17547
+7 b1 42 42 292.62 4.70384 17.25
+7 m1 42 42 280.95 4.76802 13.875
+7 p0 42 42 283.05 4.70034 13.875
+7 reference mean 259.8095238095238
+b1 valid 42 mean expanded 10275050
+b1 vs public 42 W/T/L 0 0 42 saved -32.810, change +12.628%, CI [-36.095,-29.571], sign p 4.5475e-13
+m1 valid 42 mean expanded 7437909
+m1 vs public 42 W/T/L 0 0 42 saved -21.143, change +8.138%, CI [-23.476,-18.952], sign p 4.5475e-13
+p0 valid 42 mean expanded 9961571
+p0 vs public 42 W/T/L 0 0 42 saved -23.238, change +8.944%, CI [-26.143,-20.524], sign p 4.5475e-13
+no weights vs v3 42 W/T/L 30 6 6 saved 9.571, change -3.271%, CI [6.000,13.095], sign p 6.9602e-05
+v4 vs v3 42 W/T/L 36 1 5 saved 11.667, change -3.987%, CI [8.714,14.619], sign p 7.8416e-07
+v4 vs no weights 42 W/T/L 20 4 18 saved 2.095, change -0.740%, CI [-0.857,5.143], sign p 0.87141

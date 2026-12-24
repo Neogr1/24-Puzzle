@@ -1,0 +1,4 @@
+6 0.045 230 runs, score/hash checks OK
+6 0.36 16 runs, score/hash checks OK
+7 0.045 266 runs, score/hash checks OK
+7 0.36 16 runs, score/hash checks OK

@@ -1,0 +1,10 @@
+6 m1 42 42 125.43 4.70359 14.078125
+Public mean 122.0952380952381
+confirm 42 W/T/L 0 9 33 saved -3.333, change +2.730%, CI [-4.095,-2.571], sign p 2.3283e-10
+6 combined 84 public 123.36904761904762 v4 126.79761904761905
+combined 84 W/T/L 1 15 68 saved -3.429, change +2.779%, CI [-4.000,-2.881], sign p 2.3717e-19
+7 m1 42 42 273.45 4.7025 14.078125
+Public mean 255.11904761904762
+confirm 42 W/T/L 0 1 41 saved -18.333, change +7.186%, CI [-20.238,-16.429], sign p 9.0949e-13
+7 combined 84 public 257.4642857142857 v4 277.20238095238096
+combined 84 W/T/L 0 1 83 saved -19.738, change +7.666%, CI [-21.262,-18.238], sign p 2.068e-25

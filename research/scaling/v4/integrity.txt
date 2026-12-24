@@ -1,0 +1,5 @@
+6 500 public inputs match result file in order
+362 123 125 4.70002
+362 123 125 4.70002
+362 123 125 4.70009
+7 500 public inputs match result file in order

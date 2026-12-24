@@ -1,0 +1,10 @@
+__pycache__/
+mean*s*_?.txt
+a[1-57]_?.txt
+b??_?.txt
+aug.cpp
+base.cpp
+extended.cpp
+fit.cpp
+search.cpp
+repair.cpp

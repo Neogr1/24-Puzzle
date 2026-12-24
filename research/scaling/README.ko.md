@@ -138,3 +138,5 @@ python3 research/scaling/holdout.py check /tmp/scale-holdout
 [4차 연구 결과와 DeepCubeA 168개 입력 비교](v4/README.md)
 
 [5차 연구. 양방향 국소 패턴, 재학습, 공개 경로 비교](v5/README.md)
+
+[6차 연구. 우회 경로 학습과 맨해튼 거리 가지치기](v6/README.md)

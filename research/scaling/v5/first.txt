@@ -1,0 +1,10 @@
+6 m1 42 42 126.79 4.72111 13.875
+6 s1 42 42 124.45 4.70047 13.875
+m1 vs public n 42 means 123.881 126.786 change +2.345% W/T/L 0 11 31 saved CI -3.762 -2.143 sign p 9.313e-10 excess median/p90/max 2.0 6 12
+s1 vs public n 42 means 123.881 124.452 change +0.461% W/T/L 2 28 12 saved CI -0.952 -0.19 sign p 0.01294 excess median/p90/max 0.0 2 4
+solver vs v4 n 42 means 126.786 124.452 change -1.840% W/T/L 29 12 1 saved CI 1.619 3.095 sign p 5.774e-08 excess median/p90/max -2.0 0 2
+7 m1 42 42 275.67 4.71699 14.0
+7 s1 42 42 262.76 4.70016 15.24609375
+m1 vs public n 42 means 255.286 275.667 change +7.984% W/T/L 0 0 42 saved CI -22.857 -18.0 sign p 4.547e-13 excess median/p90/max 21.0 30 44
+s1 vs public n 42 means 255.286 262.762 change +2.929% W/T/L 1 0 41 saved CI -8.905 -6.095 sign p 1.955e-11 excess median/p90/max 6.0 14 18
+solver vs v4 n 42 means 275.667 262.762 change -4.681% W/T/L 41 1 0 saved CI 10.667 15.333 sign p 9.095e-13 excess median/p90/max -12.0 -4 0

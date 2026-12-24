@@ -1,0 +1,6 @@
+6 500 public solutions replayed
+6 extra moves attributable to distance-increasing moves, by remaining MD fraction, from low to high [-32, -34, 118, 12] net 64
+6 backward bins [22, 54, 80, -92] net 64
+7 500 public solutions replayed
+7 extra moves attributable to distance-increasing moves, by remaining MD fraction, from low to high [-266, 76, 246, 506] net 562
+7 backward bins [90, 476, 602, -606] net 562

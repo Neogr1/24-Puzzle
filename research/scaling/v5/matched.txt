@@ -1,0 +1,10 @@
+6 n1 42 42 124.5 4.70122 15.609375
+6 m1 42 42 126.79 4.72111 13.875
+6 s1 42 42 124.45 4.70047 13.875
+vs v5 n 42 means 124.452 124.500 change +0.038% W/T/L 4 34 4 saved CI -0.381 0.238 sign p 1 excess median/p90/max 0.0 0 4
+vs public n 42 means 123.881 124.500 change +0.500% W/T/L 3 26 13 saved CI -1.048 -0.19 sign p 0.02127 excess median/p90/max 0.0 2 4
+7 n1 42 42 262.05 4.70167 17.453125
+7 m1 42 42 275.67 4.71699 14.0
+7 s1 42 42 262.76 4.70016 15.24609375
+vs v5 n 42 means 262.762 262.048 change -0.272% W/T/L 20 8 14 saved CI -0.667 2.095 sign p 0.3915 excess median/p90/max 0.0 6 8
+vs public n 42 means 255.286 262.048 change +2.649% W/T/L 0 4 38 saved CI -8.048 -5.476 sign p 7.276e-12 excess median/p90/max 6.0 14 14

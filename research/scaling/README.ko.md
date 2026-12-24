@@ -136,3 +136,5 @@ python3 research/scaling/holdout.py check /tmp/scale-holdout
 [3차 연구 결과와 증분 갱신 검증](v3/README.md)
 
 [4차 연구 결과와 DeepCubeA 168개 입력 비교](v4/README.md)
+
+[5차 연구. 양방향 국소 패턴, 재학습, 공개 경로 비교](v5/README.md)

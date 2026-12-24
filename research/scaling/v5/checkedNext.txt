@@ -1,0 +1,4 @@
+6 0.03 230 runs, score/hash checks OK 76803 expanded
+6 0.2 16 runs, score/hash checks OK 665010 expanded
+7 0.03 266 runs, score/hash checks OK 99211 expanded
+7 0.2 16 runs, score/hash checks OK 504957 expanded

@@ -1,0 +1,10 @@
+6 n1 42 42 127 4.70089 15.3671875
+next vs public n 42 means 126.143 127.000 change +0.680% W/T/L 0 27 15 saved CI -1.238 -0.476 sign p 6.104e-05 excess median/p90/max 0.0 2 4
+7 n1 42 42 260.55 4.70014 17.53515625
+next vs public n 42 means 255.500 260.548 change +1.976% W/T/L 5 7 30 saved CI -6.905 -3.238 sign p 2.236e-05 excess median/p90/max 6.0 12 20
+6 n1 42 42 126.81 4.70325 15.51171875
+extra vs public n 42 means 125.810 126.810 change +0.795% W/T/L 0 25 17 saved CI -1.429 -0.571 sign p 1.526e-05 excess median/p90/max 0.0 2 6
+7 n1 42 42 250.55 4.70654 17.90234375
+extra vs public n 42 means 244.643 250.548 change +2.414% W/T/L 2 2 38 saved CI -7.095 -4.667 sign p 1.493e-09 excess median/p90/max 6.0 12 14
+6 combined n 84 means 125.976 126.905 change +0.737% W/T/L 0 52 32 saved CI -1.214 -0.667 sign p 4.657e-10 excess median/p90/max 0.0 2 6
+7 combined n 84 means 250.071 255.548 change +2.190% W/T/L 7 9 68 saved CI -6.571 -4.357 sign p 1.167e-13 excess median/p90/max 6.0 12 20

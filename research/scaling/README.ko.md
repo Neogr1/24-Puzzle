@@ -132,3 +132,5 @@ python3 research/scaling/holdout.py check /tmp/scale-holdout
 ## 후속 실험
 
 [2차 연구 결과와 DeepCubeA 공개 입력 비교](v2/README.md)
+
+[3차 연구 결과와 증분 갱신 검증](v3/README.md)

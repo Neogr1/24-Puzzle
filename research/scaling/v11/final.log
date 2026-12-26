@@ -1,0 +1,10 @@
+v10 83 total 21031 avg 253.3855421686747 seconds max 4.71077 max KiB 14292 expanded mean 10633533
+vs public 83 means 253.072 -> 253.386 (+0.124%), delta +0.313 [-0.578,1.205] W/T/L 29 18 36 p 0.45702 P90,max 4 12
+v11 83 total 21029 avg 253.36144578313252 seconds max 4.72192 max KiB 5040 expanded mean 10713853
+vs public 83 means 253.072 -> 253.361 (+0.114%), delta +0.289 [-0.627,1.157] W/T/L 28 20 35 p 0.44996 P90,max 4 12
+vs v10 83 means 253.386 -> 253.361 (-0.010%), delta -0.024 [-0.265,0.169] W/T/L 3 76 4 p 1.00000 P90,max 0 4
+MD < 200 43 means 222.535 -> 224.395 (+0.836%), delta +1.860 [0.884,2.884] W/T/L 8 10 25 p 0.00455 P90,max 6 12
+MD >= 200 40 means 285.900 -> 284.500 (-0.490%), delta -1.400 [-2.750,-0.150] W/T/L 20 10 10 p 0.09874 P90,max 2 6
+v10 48 total 13504 avg 281.3333333333333 seconds max 4.71614 max KiB 14188 expanded mean 9913692
+v11 48 total 13508 avg 281.4166666666667 seconds max 4.70092 max KiB 4876 expanded mean 9795041
+vs v10 48 means 281.333 -> 281.417 (+0.030%), delta +0.083 [-0.208,0.375] W/T/L 3 39 6 p 0.50781 P90,max 2 2

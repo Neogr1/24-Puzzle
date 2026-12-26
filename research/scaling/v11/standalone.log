@@ -1,0 +1,4 @@
+1613472 adjacent pair entries checked, including impossible equal tile labels
+pair bytes 941192 -> 5408
+bytes per evaluator 990796 -> 30210
+60000 packed records checked including long links and reset

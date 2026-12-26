@@ -1,0 +1,5 @@
+10 mean MD, LC, forward excess, inverse excess 195.062 199.814 1.94 1.872 nonzero 312
+improves MD+LC 60
+20 mean MD, LC, forward excess, inverse excess 195.062 199.814 5.92 5.912 nonzero 449
+30 mean MD, LC, forward excess, inverse excess 195.062 199.814 7.34 6.852 nonzero 449
+40 mean MD, LC, forward excess, inverse excess 195.062 199.814 13.26 12.764 nonzero 475

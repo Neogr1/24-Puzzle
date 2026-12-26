@@ -1,0 +1,5 @@
+0 48 avg 288.333 saved 0 None 0 W/T/L 0 48 0 passes 304
+max seconds/MiB 4.74505 4.80078125
+641 48 avg 288.500 saved -0.167 None -0.167 W/T/L 14 17 17 passes 332
+vs v11 48 means 288.333 -> 288.500 (+0.058%), delta +0.167 [-0.750,1.083] W/T/L 14 17 17 p 0.72010 P90,max 4 10
+max seconds/MiB 4.75299 24.1640625

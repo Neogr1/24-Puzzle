@@ -1,0 +1,42 @@
+all entries match
+bound checked 13440
+dynamic48 96 paths ok
+0 48 avg 289.292 saved 0 None 0 W/T/L 0 48 0 passes 363
+551 48 avg 289.333 saved -0.042 None -0.042 W/T/L 12 25 11 passes 352
+adaptive32 160 paths ok
+0 32 avg 264.719 saved 0 0 0 W/T/L 0 32 0 passes 86
+551 32 avg 265.781 saved -1.062 -0.875 -1.25 W/T/L 4 18 10 passes 79
+553 32 avg 266.281 saved -1.562 -1.625 -1.5 W/T/L 6 12 14 passes 74
+651 32 avg 265.969 saved -1.25 -2 -0.5 W/T/L 9 9 14 passes 78
+653 32 avg 266.219 saved -1.5 -2.25 -0.75 W/T/L 7 9 16 passes 90
+screen 288 paths ok
+0 24 avg 272.250 saved 0 0 0 W/T/L 0 24 0 passes 51
+10 24 avg 273.167 saved -0.917 -0.5 -1.333 W/T/L 4 11 9 passes 46
+11 24 avg 273.583 saved -1.333 -0.333 -2.333 W/T/L 8 3 13 passes 46
+14 24 avg 274.250 saved -2 -1.167 -2.833 W/T/L 7 3 14 passes 43
+21 24 avg 275.083 saved -2.833 -4.167 -1.5 W/T/L 6 5 13 passes 36
+23 24 avg 276.417 saved -4.167 -3.833 -4.5 W/T/L 3 2 19 passes 35
+31 24 avg 275.000 saved -2.75 -1.667 -3.833 W/T/L 6 4 14 passes 30
+41 24 avg 276.500 saved -4.25 -3.833 -4.667 W/T/L 4 4 16 passes 27
+111 24 avg 274.917 saved -2.667 -2.333 -3 W/T/L 6 3 15 passes 43
+121 24 avg 274.833 saved -2.583 -1.833 -3.333 W/T/L 7 2 15 passes 47
+131 24 avg 273.500 saved -1.25 -1.5 -1 W/T/L 11 4 9 passes 50
+141 24 avg 275.167 saved -2.917 -2 -3.833 W/T/L 7 4 13 passes 47
+select 320 paths ok
+0 32 avg 264.844 saved 0 0 0 W/T/L 0 32 0 passes 87
+412 32 avg 265.344 saved -0.5 -0.5 -0.5 W/T/L 4 20 8 passes 80
+414 32 avg 265.719 saved -0.875 -1.125 -0.625 W/T/L 5 16 11 passes 81
+422 32 avg 265.844 saved -1 -0.625 -1.375 W/T/L 7 14 11 passes 76
+441 32 avg 266.406 saved -1.562 -2 -1.125 W/T/L 3 17 12 passes 72
+512 32 avg 265.469 saved -0.625 -0.625 -0.625 W/T/L 5 18 9 passes 78
+521 32 avg 265.719 saved -0.875 -0.375 -1.375 W/T/L 4 17 11 passes 85
+541 32 avg 266.156 saved -1.312 -1.75 -0.875 W/T/L 6 12 14 passes 79
+612 32 avg 265.594 saved -0.75 -2 0.5 W/T/L 9 10 13 passes 75
+641 32 avg 265.219 saved -0.375 -0.875 0.125 W/T/L 11 8 13 passes 77
+public41 123 paths ok
+0 41 avg 253.195 saved 0 0 None W/T/L 0 41 0 passes 306
+11 41 avg 254.463 saved -1.268 -1.268 None W/T/L 10 9 22 passes 217
+641 41 avg 253.439 saved -0.244 -0.244 None W/T/L 15 10 16 passes 299
+random48 96 paths ok
+0 48 avg 288.333 saved 0 None 0 W/T/L 0 48 0 passes 304
+641 48 avg 288.500 saved -0.167 None -0.167 W/T/L 14 17 17 passes 332

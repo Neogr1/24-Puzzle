@@ -1,0 +1,11 @@
+0 41 avg 253.195 saved 0 0 None W/T/L 0 41 0 passes 306
+vs public 41 means 253.049 -> 253.195 (+0.058%), delta +0.146 [-1.366,1.707] W/T/L 16 10 15 p 1.00000 P90,max 6 12
+max seconds/MiB 4.71009 4.77734375
+11 41 avg 254.463 saved -1.268 -1.268 None W/T/L 10 9 22 passes 217
+vs public 41 means 253.049 -> 254.463 (+0.559%), delta +1.415 [0.244,2.585] W/T/L 8 12 21 p 0.02412 P90,max 6 10
+vs v11 41 means 253.195 -> 254.463 (+0.501%), delta +1.268 [-0.098,2.585] W/T/L 10 9 22 p 0.05010 P90,max 6 10
+max seconds/MiB 4.70668 14.46484375
+641 41 avg 253.439 saved -0.244 -0.244 None W/T/L 15 10 16 passes 299
+vs public 41 means 253.049 -> 253.439 (+0.154%), delta +0.390 [-1.122,1.854] W/T/L 16 5 20 p 0.61772 P90,max 6 12
+vs v11 41 means 253.195 -> 253.439 (+0.096%), delta +0.244 [-1.024,1.512] W/T/L 15 10 16 p 1.00000 P90,max 6 10
+max seconds/MiB 4.71035 24.08984375

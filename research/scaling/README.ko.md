@@ -152,3 +152,5 @@ python3 research/scaling/holdout.py check /tmp/scale-holdout
 [11차 연구. 48퍼즐 탐색 메모리 64.7% 절감과 단일 파일 실행기](v11/README.md)
 
 [12차 연구. 48퍼즐 네 타일 PDB와 탐색 비용 비교](v12/README.md)
+
+[13차 연구. 48퍼즐의 5타일 PDB와 4타일 조합 검증](v13/README.md)

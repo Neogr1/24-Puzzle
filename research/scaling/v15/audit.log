@@ -1,0 +1,19 @@
+switch 240 paths ok
+space 408 paths ok
+momentum 360 paths ok
+gate 480 paths ok
+adapt 336 paths ok
+final 128 paths ok
+all 64 means 270.719 -> 271.500 (+0.289%), delta +0.781 [-0.250,1.844] W/T/L 20 13 31 p 0.16078 P90,max 6 14
+public 32 means 255.781 -> 257.031 (+0.489%), delta +1.250 [-0.250,2.812] W/T/L 9 7 16 p 0.22952 P90,max 6 14
+DeepCubeA 32 means 256.281 -> 257.031 (+0.293%), delta +0.750 [-0.938,2.500] W/T/L 14 3 15 p 1.00000 P90,max 8 12
+uniform 32 means 285.656 -> 285.969 (+0.109%), delta +0.312 [-1.125,1.750] W/T/L 11 6 15 p 0.55720 P90,max 6 8
+expanded 599221165 577479506
+dev/training overlap zero
+speed 128 paths ok
+all 64 means 273.250 -> 272.500 (-0.274%), delta -0.750 [-1.688,0.219] W/T/L 17 42 5 p 0.01690 P90,max 0 16
+public 32 means 263.312 -> 263.125 (-0.071%), delta -0.188 [-0.875,0.688] W/T/L 5 26 1 p 0.21875 P90,max 0 10
+DeepCubeA 32 means 263.625 -> 263.125 (-0.190%), delta -0.500 [-2.062,1.000] W/T/L 14 4 14 p 1.00000 P90,max 4 10
+uniform 32 means 283.188 -> 281.875 (-0.463%), delta -1.312 [-3.000,0.438] W/T/L 12 16 4 p 0.07681 P90,max 2 16
+expanded 478889152 538408210
+perf 144 paths identical across versions for each board

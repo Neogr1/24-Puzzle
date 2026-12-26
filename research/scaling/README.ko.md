@@ -146,3 +146,5 @@ python3 research/scaling/holdout.py check /tmp/scale-holdout
 [8차 연구. 48퍼즐 경로 선택 학습과 단계별 재탐색](v8/README.md)
 
 [9차 연구. 48퍼즐 양 끝 보존과 249개 공개 입력 재평가](v9/README.md)
+
+[10차 연구. 48퍼즐 2×2 패턴 번호의 증분 갱신과 5초 비교](v10/README.md)

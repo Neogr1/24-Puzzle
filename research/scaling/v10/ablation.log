@@ -1,0 +1,14 @@
+ablation 84 valid
+1 84 avg 254.548 saved 0 0 None W/T/L 0 84 0 passes 557
+0 84 avg 254.881 saved 0 0 None W/T/L 0 84 0 passes 463
+vs public 84 means 253.786 -> 254.881 (+0.432%), delta +1.095 [0.214,2.000] W/T/L 28 13 43 p 0.09592 P90,max 6 12
+max seconds/MiB 4.70578 13.47265625
+1 84 avg 254.548 saved 0.333 0.333 None W/T/L 16 63 5 passes 557
+vs public 84 means 253.786 -> 254.548 (+0.300%), delta +0.762 [-0.071,1.595] W/T/L 29 13 42 p 0.15391 P90,max 6 10
+vs v9 84 means 254.881 -> 254.548 (-0.131%), delta -0.333 [-0.619,-0.048] W/T/L 16 63 5 p 0.02660 P90,max 0 4
+max seconds/MiB 4.71394 14.03125
+5 84 avg 254.238 saved 0.643 0.643 None W/T/L 21 60 3 passes 290
+vs public 84 means 253.786 -> 254.238 (+0.178%), delta +0.452 [-0.381,1.286] W/T/L 31 13 40 p 0.34247 P90,max 6 10
+vs v9 84 means 254.881 -> 254.238 (-0.252%), delta -0.643 [-0.952,-0.357] W/T/L 21 60 3 p 0.00028 P90,max 0 2
+max seconds/MiB 4.70733 14.03515625
+additional polish change 84 means 254.548 -> 254.238 (-0.122%), delta -0.310 [-0.571,-0.071] W/T/L 11 70 3 p 0.05737 P90,max 0 2

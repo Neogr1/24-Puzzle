@@ -1,0 +1,60 @@
+wall 288 valid
+0 24 avg 276.167 saved 0 0 0 W/T/L 0 24 0 passes 55
+1 24 avg 275.500 saved 0.667 -0.167 1.5 W/T/L 9 6 9 passes 58
+2 24 avg 277.167 saved -1 -0.167 -1.833 W/T/L 7 5 12 passes 62
+3 24 avg 275.833 saved 0.333 1.167 -0.5 W/T/L 7 5 12 passes 53
+11 24 avg 275.500 saved 0.667 0.833 0.5 W/T/L 12 4 8 passes 60
+21 24 avg 275.750 saved 0.417 0.167 0.667 W/T/L 12 1 11 passes 61
+23 24 avg 274.417 saved 1.75 0.333 3.167 W/T/L 12 6 6 passes 56
+31 24 avg 274.167 saved 2 1.667 2.333 W/T/L 13 6 5 passes 57
+101 24 avg 276.167 saved 0 0.167 -0.167 W/T/L 2 20 2 passes 61
+121 24 avg 276.000 saved 0.167 0 0.333 W/T/L 2 19 3 passes 58
+201 24 avg 275.250 saved 0.917 -0.167 2 W/T/L 10 5 9 passes 52
+321 24 avg 275.750 saved 0.417 1.167 -0.333 W/T/L 13 1 10 passes 50
+dual 288 valid
+0 24 avg 276.750 saved 0 0 0 W/T/L 0 24 0 passes 49
+11 24 avg 279.167 saved -2.417 -2.5 -2.333 W/T/L 4 8 12 passes 43
+12 24 avg 279.083 saved -2.333 -1.5 -3.167 W/T/L 5 9 10 passes 40
+13 24 avg 276.500 saved 0.25 0 0.5 W/T/L 2 20 2 passes 60
+14 24 avg 280.000 saved -3.25 -3.5 -3 W/T/L 4 7 13 passes 42
+15 24 avg 280.667 saved -3.917 -3.5 -4.333 W/T/L 2 8 14 passes 41
+16 24 avg 277.500 saved -0.75 -0.667 -0.833 W/T/L 8 6 10 passes 43
+17 24 avg 278.583 saved -1.833 -0.833 -2.833 W/T/L 4 10 10 passes 40
+18 24 avg 276.500 saved 0.25 0 0.5 W/T/L 5 11 8 passes 52
+19 24 avg 279.917 saved -3.167 -2.5 -3.833 W/T/L 2 8 14 passes 35
+21 24 avg 279.583 saved -2.833 -2.833 -2.833 W/T/L 2 7 15 passes 38
+22 24 avg 278.333 saved -1.583 -0.667 -2.5 W/T/L 5 9 10 passes 38
+diverse 288 valid
+0 24 avg 276.250 saved 0 0 0 W/T/L 0 24 0 passes 50
+2 24 avg 275.333 saved 0.917 1.5 0.333 W/T/L 11 5 8 passes 70
+4 24 avg 279.417 saved -3.167 -4 -2.333 W/T/L 7 1 16 passes 38
+12 24 avg 275.083 saved 1.167 0.167 2.167 W/T/L 12 5 7 passes 55
+14 24 avg 278.917 saved -2.667 -3.833 -1.5 W/T/L 8 2 14 passes 38
+22 24 avg 277.250 saved -1 -1.667 -0.333 W/T/L 9 4 11 passes 45
+24 24 avg 278.833 saved -2.583 -3.167 -2 W/T/L 6 4 14 passes 50
+32 24 avg 278.667 saved -2.417 -3.167 -1.667 W/T/L 4 3 17 passes 34
+34 24 avg 279.000 saved -2.75 -2.667 -2.833 W/T/L 5 4 15 passes 34
+44 24 avg 278.000 saved -1.75 0 -3.5 W/T/L 7 4 13 passes 35
+52 24 avg 277.000 saved -0.75 -0.833 -0.667 W/T/L 12 5 7 passes 36
+54 24 avg 277.583 saved -1.333 -0.833 -1.833 W/T/L 8 5 11 passes 35
+race 384 valid
+0 32 avg 268.469 saved 0 0 0 W/T/L 0 32 0 passes 93
+2 32 avg 272.469 saved -4 -2.875 -5.125 W/T/L 11 1 20 passes 1241
+3 32 avg 273.094 saved -4.625 -8 -1.25 W/T/L 8 2 22 passes 1294
+4 32 avg 272.844 saved -4.375 -5.125 -3.625 W/T/L 8 1 23 passes 1203
+5 32 avg 273.469 saved -5 -7.375 -2.625 W/T/L 6 4 22 passes 967
+10 32 avg 269.656 saved -1.188 -2 -0.375 W/T/L 11 7 14 passes 67
+12 32 avg 272.406 saved -3.938 -4.625 -3.25 W/T/L 7 2 23 passes 1216
+13 32 avg 272.344 saved -3.875 -3.375 -4.375 W/T/L 6 2 24 passes 1306
+22 32 avg 267.281 saved 1.188 -0.125 2.5 W/T/L 17 7 8 passes 400
+23 32 avg 267.406 saved 1.062 -0.125 2.25 W/T/L 17 6 9 passes 438
+103 32 avg 275.719 saved -7.25 -8.5 -6 W/T/L 5 2 25 passes 1183
+113 32 avg 270.969 saved -2.5 -2.75 -2.25 W/T/L 8 6 18 passes 1255
+rush 112 valid
+0 16 avg 260.938 saved 0 0 0 W/T/L 0 16 0 passes 854
+1 16 avg 263.312 saved -2.375 -1 -3.75 W/T/L 3 3 10 passes 430
+3 16 avg 262.562 saved -1.625 1.25 -4.5 W/T/L 4 4 8 passes 570
+5 16 avg 262.188 saved -1.25 1.5 -4 W/T/L 5 3 8 passes 463
+7 16 avg 262.062 saved -1.125 0.25 -2.5 W/T/L 4 4 8 passes 599
+13 16 avg 262.062 saved -1.125 1.5 -3.75 W/T/L 4 4 8 passes 899
+23 16 avg 262.562 saved -1.625 0.75 -4 W/T/L 4 2 10 passes 781

@@ -1,0 +1,136 @@
+teacher 384 206.8203125
+adapt 336 paths verified
+0 24 avg 271.250 saved 0 0 0 W/T/L 0 24 0 passes 117
+1 24 avg 271.000 saved 0.25 -0.333 0.833 W/T/L 3 18 3 passes 160
+2 24 avg 271.167 saved 0.083 -0.833 1 W/T/L 7 13 4 passes 148
+3 24 avg 274.250 saved -3 -1.667 -4.333 W/T/L 6 2 16 passes 234
+4 24 avg 272.750 saved -1.5 0 -3 W/T/L 7 8 9 passes 427
+5 24 avg 270.583 saved 0.667 0.667 0.667 W/T/L 10 9 5 passes 184
+6 24 avg 272.000 saved -0.75 -0.167 -1.333 W/T/L 7 9 8 passes 194
+7 24 avg 273.833 saved -2.583 -0.667 -4.5 W/T/L 6 5 13 passes 266
+8 24 avg 272.583 saved -1.333 -0.167 -2.5 W/T/L 7 4 13 passes 195
+9 24 avg 273.333 saved -2.083 -0.667 -3.5 W/T/L 10 3 11 passes 259
+11 24 avg 272.750 saved -1.5 -0.167 -2.833 W/T/L 7 5 12 passes 86
+14 24 avg 272.667 saved -1.417 -0.333 -2.5 W/T/L 9 3 12 passes 214
+16 24 avg 271.333 saved -0.083 -0.167 0 W/T/L 12 5 7 passes 144
+17 24 avg 273.000 saved -1.75 -0.333 -3.167 W/T/L 10 3 11 passes 198
+swing 336 paths verified
+0 24 avg 270.500 saved 0 0 0 W/T/L 0 24 0 passes 122
+1 24 avg 272.667 saved -2.167 -2 -2.333 W/T/L 7 4 13 passes 130
+2 24 avg 272.333 saved -1.833 -2.667 -1 W/T/L 7 6 11 passes 144
+3 24 avg 271.833 saved -1.333 -0.667 -2 W/T/L 3 12 9 passes 138
+4 24 avg 273.250 saved -2.75 -3.167 -2.333 W/T/L 4 5 15 passes 92
+5 24 avg 271.583 saved -1.083 -0.667 -1.5 W/T/L 10 2 12 passes 129
+6 24 avg 271.500 saved -1 -1 -1 W/T/L 7 8 9 passes 85
+7 24 avg 272.583 saved -2.083 -0.5 -3.667 W/T/L 5 7 12 passes 95
+8 24 avg 271.917 saved -1.417 -0.833 -2 W/T/L 8 6 10 passes 102
+9 24 avg 273.167 saved -2.667 -2 -3.333 W/T/L 6 5 13 passes 114
+12 24 avg 271.417 saved -0.917 -0.5 -1.333 W/T/L 8 6 10 passes 171
+15 24 avg 273.167 saved -2.667 -1.5 -3.833 W/T/L 5 4 15 passes 164
+16 24 avg 271.333 saved -0.833 0.167 -1.833 W/T/L 9 2 13 passes 187
+17 24 avg 273.167 saved -2.667 -1 -4.333 W/T/L 6 4 14 passes 144
+rank 312 paths verified
+0 24 avg 273.250 saved 0 0 0 W/T/L 0 24 0 passes 103
+1 24 avg 273.333 saved -0.083 -1.167 1 W/T/L 6 5 13 passes 73
+2 24 avg 273.917 saved -0.667 -2 0.667 W/T/L 6 5 13 passes 120
+3 24 avg 272.583 saved 0.667 0.667 0.667 W/T/L 8 7 9 passes 254
+4 24 avg 273.917 saved -0.667 -1 -0.333 W/T/L 7 6 11 passes 122
+5 24 avg 272.000 saved 1.25 -0.333 2.833 W/T/L 11 4 9 passes 124
+6 24 avg 271.083 saved 2.167 0.833 3.5 W/T/L 12 6 6 passes 193
+7 24 avg 270.417 saved 2.833 0.667 5 W/T/L 12 4 8 passes 145
+8 24 avg 271.583 saved 1.667 0 3.333 W/T/L 13 3 8 passes 122
+9 24 avg 271.583 saved 1.667 0 3.333 W/T/L 12 4 8 passes 140
+11 24 avg 275.500 saved -2.25 -1.667 -2.833 W/T/L 7 4 13 passes 261
+14 24 avg 274.167 saved -0.917 -1.167 -0.667 W/T/L 7 5 12 passes 115
+17 24 avg 272.167 saved 1.083 -0.167 2.333 W/T/L 7 6 11 passes 78
+trace 312 paths verified
+0 24 avg 271.667 saved 0 0 0 W/T/L 0 24 0 passes 107
+1 24 avg 273.500 saved -1.833 0.167 -3.833 W/T/L 6 6 12 passes 116
+2 24 avg 273.000 saved -1.333 0.167 -2.833 W/T/L 9 4 11 passes 100
+3 24 avg 274.667 saved -3 -1.167 -4.833 W/T/L 7 3 14 passes 130
+4 24 avg 273.667 saved -2 -0.333 -3.667 W/T/L 6 7 11 passes 89
+5 24 avg 273.833 saved -2.167 -2 -2.333 W/T/L 5 6 13 passes 73
+6 24 avg 274.750 saved -3.083 -0.167 -6 W/T/L 6 6 12 passes 46
+7 24 avg 276.667 saved -5 -2.667 -7.333 W/T/L 2 6 16 passes 62
+8 24 avg 274.083 saved -2.417 0 -4.833 W/T/L 5 9 10 passes 81
+9 24 avg 276.333 saved -4.667 -2.667 -6.667 W/T/L 5 4 15 passes 100
+11 24 avg 276.750 saved -5.083 -2.667 -7.5 W/T/L 5 2 17 passes 87
+14 24 avg 274.083 saved -2.417 -2 -2.833 W/T/L 4 8 12 passes 96
+17 24 avg 275.667 saved -4 -2 -6 W/T/L 4 6 14 passes 104
+cascade 448 paths verified
+0 32 avg 265.031 saved 0 0 0 W/T/L 0 32 0 passes 208
+1 32 avg 266.594 saved -1.562 -1.875 -1.25 W/T/L 12 3 17 passes 235
+2 32 avg 265.031 saved 0 -0.375 0.375 W/T/L 13 10 9 passes 343
+3 32 avg 264.594 saved 0.438 0.375 0.5 W/T/L 7 20 5 passes 218
+4 32 avg 264.594 saved 0.438 0.125 0.75 W/T/L 8 15 9 passes 196
+5 32 avg 266.719 saved -1.688 -2 -1.375 W/T/L 9 6 17 passes 268
+6 32 avg 264.969 saved 0.062 -0.5 0.625 W/T/L 15 5 12 passes 525
+7 32 avg 265.344 saved -0.312 0 -0.625 W/T/L 4 21 7 passes 240
+8 32 avg 265.219 saved -0.188 -0.125 -0.25 W/T/L 2 26 4 passes 309
+9 32 avg 264.906 saved 0.125 -0.125 0.375 W/T/L 13 7 12 passes 502
+10 32 avg 265.344 saved -0.312 -1 0.375 W/T/L 7 15 10 passes 317
+11 32 avg 266.031 saved -1 -1.375 -0.625 W/T/L 7 9 16 passes 737
+15 32 avg 265.719 saved -0.688 -1.125 -0.25 W/T/L 8 10 14 passes 708
+19 32 avg 265.656 saved -0.625 -0.625 -0.625 W/T/L 11 4 17 passes 750
+memory 128 paths verified
+0 16 avg 258.562 saved 0 0 0 W/T/L 0 16 0 passes 744
+3 16 avg 259.438 saved -0.875 -1.25 -0.5 W/T/L 2 8 6 passes 979
+4 16 avg 258.938 saved -0.375 -1.5 0.75 W/T/L 3 6 7 passes 895
+23 16 avg 259.312 saved -0.75 -1 -0.5 W/T/L 3 7 6 passes 1388
+40 16 avg 258.688 saved -0.125 -0.5 0.25 W/T/L 1 14 1 passes 1200
+43 16 avg 259.188 saved -0.625 -0.5 -0.75 W/T/L 3 8 5 passes 1308
+63 16 avg 259.562 saved -1 -1.25 -0.75 W/T/L 2 8 6 passes 1192
+83 16 avg 259.438 saved -0.875 -1.25 -0.5 W/T/L 2 8 6 passes 1524
+splice 352 paths verified
+0 32 avg 265.969 saved 0 0 0 W/T/L 0 32 0 passes 144
+3 32 avg 265.281 saved 0.688 -0.125 1.5 W/T/L 7 20 5 passes 198
+13 32 avg 269.219 saved -3.25 -4.375 -2.125 W/T/L 6 4 22 passes 176
+23 32 avg 265.719 saved 0.25 0.125 0.375 W/T/L 10 13 9 passes 257
+33 32 avg 266.281 saved -0.312 -1.75 1.125 W/T/L 12 6 14 passes 233
+43 32 avg 265.156 saved 0.812 -1.125 2.75 W/T/L 15 7 10 passes 258
+53 32 avg 266.969 saved -1 -2.5 0.5 W/T/L 7 9 16 passes 204
+63 32 avg 264.906 saved 1.062 0.625 1.5 W/T/L 8 21 3 passes 211
+73 32 avg 265.969 saved 0 -0.375 0.375 W/T/L 8 15 9 passes 233
+83 32 avg 265.719 saved 0.25 -0.25 0.75 W/T/L 10 14 8 passes 170
+93 32 avg 265.719 saved 0.25 -1.25 1.75 W/T/L 13 7 12 passes 251
+escape 192 paths verified
+0 24 avg 268.417 saved 0 0 0 W/T/L 0 24 0 passes 444
+2 24 avg 268.500 saved -0.083 0.167 -0.333 W/T/L 3 16 5 passes 419
+5 24 avg 268.083 saved 0.333 -0.333 1 W/T/L 4 17 3 passes 508
+6 24 avg 268.417 saved 0 -0.333 0.333 W/T/L 3 16 5 passes 425
+8 24 avg 268.583 saved -0.167 0.5 -0.833 W/T/L 4 14 6 passes 302
+11 24 avg 268.583 saved -0.167 0.333 -0.667 W/T/L 2 16 6 passes 417
+14 24 avg 268.583 saved -0.167 0.333 -0.667 W/T/L 3 15 6 passes 543
+17 24 avg 268.917 saved -0.5 -0.667 -0.333 W/T/L 2 15 7 passes 381
+p11 82 paths verified
+0 41 avg 252.756 saved 0 0 None W/T/L 0 41 0 passes 1099
+vs public 41 means 253.049 -> 252.756 (-0.116%), delta -0.293 [-1.707,1.073] W/T/L 16 8 17 p 1.00000 P90,max 6 8
+max seconds/MiB 4.70815 13.390625
+63 41 avg 252.122 saved 0.634 0.634 None W/T/L 15 16 10 passes 1409
+vs public 41 means 253.049 -> 252.122 (-0.366%), delta -0.927 [-2.195,0.293] W/T/L 21 9 11 p 0.11018 P90,max 4 8
+vs v8 41 means 252.756 -> 252.122 (-0.251%), delta -0.634 [-1.415,0.098] W/T/L 15 16 10 p 0.42436 P90,max 2 4
+max seconds/MiB 4.70328 13.40625
+p9_10 164 paths verified
+0 82 avg 260.610 saved 0 0 None W/T/L 0 82 0 passes 1013
+vs public 82 means 260.366 -> 260.610 (+0.094%), delta +0.244 [-0.488,0.976] W/T/L 32 16 34 p 0.90216 P90,max 6 8
+max seconds/MiB 4.71579 13.3984375
+63 82 avg 260.707 saved -0.098 -0.098 None W/T/L 29 27 26 passes 1351
+vs public 82 means 260.366 -> 260.707 (+0.131%), delta +0.341 [-0.537,1.244] W/T/L 31 16 35 p 0.71223 P90,max 6 12
+vs v8 82 means 260.610 -> 260.707 (+0.037%), delta +0.098 [-0.585,0.829] W/T/L 29 27 26 p 0.78771 P90,max 4 12
+max seconds/MiB 4.70726 13.3984375
+random345681 96 paths verified
+0 48 avg 285.188 saved 0 None 0 W/T/L 0 48 0 passes 734
+max seconds/MiB 4.71809 13.51953125
+63 48 avg 285.104 saved 0.083 None 0.083 W/T/L 21 14 13 passes 1260
+vs v8 48 means 285.188 -> 285.104 (-0.029%), delta -0.083 [-1.083,1.000] W/T/L 21 14 13 p 0.22948 P90,max 6 12
+max seconds/MiB 4.70972 13.51953125
+combined
+0 123 avg 257.992 saved 0 0 None W/T/L 0 123 0 passes 1042
+vs public 123 means 257.927 -> 257.992 (+0.025%), delta +0.065 [-0.634,0.748] W/T/L 48 24 51 p 0.84082 P90,max 6 8
+max seconds/MiB 4.71579 13.3984375
+63 123 avg 257.846 saved 0.146 0.146 None W/T/L 44 43 36 passes 1370
+vs public 123 means 257.927 -> 257.846 (-0.032%), delta -0.081 [-0.813,0.650] W/T/L 52 25 46 p 0.61373 P90,max 6 12
+vs v8 123 means 257.992 -> 257.846 (-0.057%), delta -0.146 [-0.683,0.407] W/T/L 44 43 36 p 0.43404 P90,max 2 12
+max seconds/MiB 4.70726 13.40625
+0 total vs public 31733 31725 average expansions 13258659
+63 total vs public 31715 31725 average expansions 13043449

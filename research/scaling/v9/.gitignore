@@ -1,0 +1,10 @@
+__pycache__/
+teacher?_7.txt
+dist?.txt
+!dist7.txt
+!dist6.txt
+*.cpp
+!v9.cpp
+!calibrate.cpp
+!bridge.cpp
+local[89]

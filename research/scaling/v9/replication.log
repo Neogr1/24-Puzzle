@@ -1,0 +1,84 @@
+p0_1_2 252 paths verified
+0 126 avg 257.254 saved 0 0 None W/T/L 0 126 0 passes 703
+vs public 126 means 256.619 -> 257.254 (+0.247%), delta +0.635 [-0.032,1.286] W/T/L 34 32 60 p 0.00955 P90,max 6 10
+max seconds/MiB 4.70061 13.390625
+63 126 avg 257.206 saved 0.048 0.048 None W/T/L 41 52 33 passes 940
+vs public 126 means 256.619 -> 257.206 (+0.229%), delta +0.587 [-0.079,1.254] W/T/L 42 20 64 p 0.04087 P90,max 6 10
+vs v8 126 means 257.254 -> 257.206 (-0.019%), delta -0.048 [-0.619,0.556] W/T/L 41 52 33 p 0.41599 P90,max 4 14
+max seconds/MiB 4.70097 13.390625
+max seconds 9.40107 totals 32334 32414 32408 32274
+two runs vs public 126 means 256.619 -> 256.143 (-0.186%), delta -0.476 [-1.143,0.159] W/T/L 51 30 45 p 0.61007 P90,max 4 10
+two runs vs v8 126 means 257.254 -> 256.143 (-0.432%), delta -1.111 [-1.460,-0.794] W/T/L 41 85 0 p 0.00000 P90,max 0 0
+two runs vs v9 126 means 257.206 -> 256.143 (-0.413%), delta -1.063 [-1.492,-0.698] W/T/L 33 93 0 p 0.00000 P90,max 0 0
+winner v8/tie/v9 33 52 41
+paths identical 1
+all
+0 249 avg 257.618 saved 0 0 None W/T/L 0 249 0 passes 871
+vs public 249 means 257.265 -> 257.618 (+0.137%), delta +0.353 [-0.129,0.835] W/T/L 82 56 111 p 0.04357 P90,max 6 10
+max seconds/MiB 4.71579 13.3984375
+63 249 avg 257.522 saved 0.096 0.096 None W/T/L 85 95 69 passes 1152
+vs public 249 means 257.265 -> 257.522 (+0.100%), delta +0.257 [-0.241,0.771] W/T/L 94 45 110 p 0.29360 P90,max 6 12
+vs v8 249 means 257.618 -> 257.522 (-0.037%), delta -0.096 [-0.490,0.305] W/T/L 85 95 69 p 0.22665 P90,max 4 14
+max seconds/MiB 4.70726 13.40625
+max seconds 9.415939999999999 totals 64059 64147 64123 63873
+two runs vs public 249 means 257.265 -> 256.518 (-0.290%), delta -0.747 [-1.213,-0.281] W/T/L 111 58 80 p 0.02969 P90,max 4 10
+two runs vs v8 249 means 257.618 -> 256.518 (-0.427%), delta -1.100 [-1.333,-0.884] W/T/L 85 164 0 p 0.00000 P90,max 0 0
+two runs vs v9 249 means 257.522 -> 256.518 (-0.390%), delta -1.004 [-1.285,-0.755] W/T/L 69 180 0 p 0.00000 P90,max 0 0
+winner v8/tie/v9 69 95 85
+paths identical 3
+replication MD < 200
+0 63 avg 232.032 saved 0 0 None W/T/L 0 63 0 passes 733
+vs public 63 means 230.603 -> 232.032 (+0.619%), delta +1.429 [0.825,2.032] W/T/L 11 15 37 p 0.00022 P90,max 4 6
+max seconds/MiB 4.70061 13.390625
+63 63 avg 231.873 saved 0.159 0.159 None W/T/L 19 30 14 passes 935
+vs public 63 means 230.603 -> 231.873 (+0.551%), delta +1.270 [0.476,2.063] W/T/L 16 12 35 p 0.01097 P90,max 4 10
+vs v8 63 means 232.032 -> 231.873 (-0.068%), delta -0.159 [-0.762,0.476] W/T/L 19 30 14 p 0.48685 P90,max 4 6
+max seconds/MiB 4.70047 13.390625
+max seconds 9.400780000000001 totals 14528 14618 14608 14560
+two runs vs public 63 means 230.603 -> 231.111 (+0.220%), delta +0.508 [-0.159,1.175] W/T/L 19 17 27 p 0.30200 P90,max 4 6
+two runs vs v8 63 means 232.032 -> 231.111 (-0.397%), delta -0.921 [-1.333,-0.571] W/T/L 19 44 0 p 0.00000 P90,max 0 0
+two runs vs v9 63 means 231.873 -> 231.111 (-0.329%), delta -0.762 [-1.175,-0.381] W/T/L 14 49 0 p 0.00012 P90,max 0 0
+winner v8/tie/v9 14 30 19
+paths identical 1
+replication MD >= 200
+0 63 avg 282.476 saved 0 0 None W/T/L 0 63 0 passes 674
+vs public 63 means 282.635 -> 282.476 (-0.056%), delta -0.159 [-1.270,0.952] W/T/L 23 17 23 p 1.00000 P90,max 6 10
+max seconds/MiB 4.70057 13.390625
+63 63 avg 282.540 saved -0.063 -0.063 None W/T/L 22 22 19 passes 945
+vs public 63 means 282.635 -> 282.540 (-0.034%), delta -0.095 [-1.206,0.984] W/T/L 26 8 29 p 0.78771 P90,max 6 10
+vs v8 63 means 282.476 -> 282.540 (+0.022%), delta +0.063 [-0.889,1.079] W/T/L 22 22 19 p 0.75523 P90,max 4 14
+max seconds/MiB 4.70097 13.390625
+max seconds 9.40107 totals 17806 17796 17800 17714
+two runs vs public 63 means 282.635 -> 281.175 (-0.517%), delta -1.460 [-2.508,-0.444] W/T/L 32 13 18 p 0.06491 P90,max 4 10
+two runs vs v8 63 means 282.476 -> 281.175 (-0.461%), delta -1.302 [-1.873,-0.794] W/T/L 22 41 0 p 0.00000 P90,max 0 0
+two runs vs v9 63 means 282.540 -> 281.175 (-0.483%), delta -1.365 [-2.095,-0.762] W/T/L 19 44 0 p 0.00000 P90,max 0 0
+winner v8/tie/v9 19 22 22
+paths identical 0
+combined MD < 200
+0 124 avg 232.226 saved 0 0 None W/T/L 0 124 0 passes 924
+vs public 124 means 230.839 -> 232.226 (+0.601%), delta +1.387 [0.903,1.855] W/T/L 22 30 72 p 0.00000 P90,max 4 6
+max seconds/MiB 4.70815 13.3984375
+63 124 avg 232.113 saved 0.113 0.113 None W/T/L 38 56 30 passes 1177
+vs public 124 means 230.839 -> 232.113 (+0.552%), delta +1.274 [0.710,1.855] W/T/L 29 31 64 p 0.00037 P90,max 6 10
+vs v8 124 means 232.226 -> 232.113 (-0.049%), delta -0.113 [-0.565,0.339] W/T/L 38 56 30 p 0.39612 P90,max 4 8
+max seconds/MiB 4.70094 13.40625
+max seconds 9.408290000000001 totals 28624 28796 28782 28682
+two runs vs public 124 means 230.839 -> 231.306 (+0.203%), delta +0.468 [-0.032,0.952] W/T/L 36 38 50 p 0.16058 P90,max 4 6
+two runs vs v8 124 means 232.226 -> 231.306 (-0.396%), delta -0.919 [-1.210,-0.661] W/T/L 38 86 0 p 0.00000 P90,max 0 0
+two runs vs v9 124 means 232.113 -> 231.306 (-0.347%), delta -0.806 [-1.113,-0.532] W/T/L 30 94 0 p 0.00000 P90,max 0 0
+winner v8/tie/v9 30 56 38
+paths identical 3
+combined MD >= 200
+0 125 avg 282.808 saved 0 0 None W/T/L 0 125 0 passes 817
+vs public 125 means 283.480 -> 282.808 (-0.237%), delta -0.672 [-1.456,0.128] W/T/L 60 26 39 p 0.04388 P90,max 6 10
+max seconds/MiB 4.71579 13.3984375
+63 125 avg 282.728 saved 0.08 0.08 None W/T/L 47 39 39 passes 1128
+vs public 125 means 283.480 -> 282.728 (-0.265%), delta -0.752 [-1.552,0.032] W/T/L 65 14 46 p 0.08709 P90,max 6 12
+vs v8 125 means 282.808 -> 282.728 (-0.028%), delta -0.080 [-0.720,0.576] W/T/L 47 39 39 p 0.45055 P90,max 4 14
+max seconds/MiB 4.70726 13.40625
+max seconds 9.415939999999999 totals 35435 35351 35341 35191
+two runs vs public 125 means 283.480 -> 281.528 (-0.689%), delta -1.952 [-2.672,-1.232] W/T/L 75 20 30 p 0.00001 P90,max 4 10
+two runs vs v8 125 means 282.808 -> 281.528 (-0.453%), delta -1.280 [-1.664,-0.928] W/T/L 47 78 0 p 0.00000 P90,max 0 0
+two runs vs v9 125 means 282.728 -> 281.528 (-0.424%), delta -1.200 [-1.664,-0.800] W/T/L 39 86 0 p 0.00000 P90,max 0 0
+winner v8/tie/v9 39 39 47
+paths identical 0

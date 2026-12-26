@@ -1,0 +1,13 @@
+totals 31725 31733 31715 31599
+0 seconds max 4.71579 expanded mean 13258659.333333334 rss MiB 13.3984375
+63 seconds max 4.70726 expanded mean 13043449.390243903 rss MiB 13.40625
+max accumulated search without bridge 9.415939999999999
+independent vs v8 123 means 257.992 -> 256.902 (-0.422%), delta -1.089 [-1.431,-0.780] W/T/L 44 79 0 p 0.00000 P90,max 0 0
+independent vs v9 123 means 257.846 -> 256.902 (-0.366%), delta -0.943 [-1.317,-0.618] W/T/L 36 87 0 p 0.00000 P90,max 0 0
+MD extremes and division 119 199 200 239
+low v9 vs public 61 means 231.082 -> 232.361 (+0.553%), delta +1.279 [0.459,2.098] W/T/L 13 19 29 p 0.01952 P90,max 6 10
+low independent vs public 61 means 231.082 -> 231.508 (+0.184%), delta +0.426 [-0.295,1.148] W/T/L 17 21 23 p 0.42959 P90,max 4 6
+low v9 vs v8 61 means 232.426 -> 232.361 (-0.028%), delta -0.066 [-0.721,0.590] W/T/L 19 26 16 p 0.73588 P90,max 2 8
+high v9 vs public 62 means 284.339 -> 282.919 (-0.499%), delta -1.419 [-2.516,-0.323] W/T/L 39 6 17 p 0.00456 P90,max 4 12
+high independent vs public 62 means 284.339 -> 281.887 (-0.862%), delta -2.452 [-3.387,-1.484] W/T/L 43 7 12 p 0.00003 P90,max 4 6
+high v9 vs v8 62 means 283.145 -> 282.919 (-0.080%), delta -0.226 [-1.032,0.613] W/T/L 25 17 20 p 0.55148 P90,max 2 12

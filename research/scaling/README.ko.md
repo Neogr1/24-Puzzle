@@ -154,3 +154,5 @@ python3 research/scaling/holdout.py check /tmp/scale-holdout
 [12차 연구. 48퍼즐 네 타일 PDB와 탐색 비용 비교](v12/README.md)
 
 [13차 연구. 48퍼즐의 5타일 PDB와 4타일 조합 검증](v13/README.md)
+
+[14차 연구. 반복 탐색 기록의 비용과 고난도 입력 분리 검증](v14/README.md)

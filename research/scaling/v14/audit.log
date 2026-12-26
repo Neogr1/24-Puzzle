@@ -1,0 +1,19 @@
+hard 144 paths ok
+roots repeats queries hits 0 0 0 0
+screen 192 paths ok
+roots repeats queries hits 538 78 61508153 421595
+choose 384 paths ok
+roots repeats queries hits 1761 19 0 0
+fixed 192 paths ok
+roots repeats queries hits 1535 16 0 0
+all 32 means 266.281 -> 266.406 (+0.047%), delta +0.125 [0.000,0.312] W/T/L 0 30 2 p 0.50000 P90,max 0 2
+public 16 means 248.250 -> 248.500 (+0.101%), delta +0.250 [0.000,0.625] W/T/L 0 14 2 p 0.50000 P90,max 2 2
+uniform 16 means 284.312 -> 284.312 (+0.000%), delta +0.000 [0.000,0.000] W/T/L 0 16 0 p 1.00000 P90,max 0 0
+expanded 64000000 64000000
+paired 96 paths ok
+roots repeats queries hits 15395 397 0 0
+all 48 means 273.375 -> 273.083 (-0.107%), delta -0.292 [-0.833,0.208] W/T/L 9 34 5 p 0.42395 P90,max 2 4
+public 24 means 263.917 -> 263.417 (-0.189%), delta -0.500 [-1.000,-0.083] W/T/L 4 20 0 p 0.12500 P90,max 0 0
+uniform 24 means 282.833 -> 282.750 (-0.029%), delta -0.083 [-1.000,0.833] W/T/L 5 14 5 p 1.00000 P90,max 4 4
+expanded 468174220 463110658
+oracle only 295.3333333333333 31

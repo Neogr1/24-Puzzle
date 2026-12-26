@@ -1,0 +1,17 @@
+__pycache__/
+teacher?_7.txt
+mix*_7.txt
+!mix11_7.txt
+training.csv
+anneal.cpp
+collect.cpp
+cycles.cpp
+limit.cpp
+pop.cpp
+predict.cpp
+schedule.cpp
+speed.cpp
+teacher.cpp
+cycle.log
+ablate.cpp
+continue.cpp

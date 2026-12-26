@@ -142,3 +142,5 @@ python3 research/scaling/holdout.py check /tmp/scale-holdout
 [6차 연구. 우회 경로 학습과 맨해튼 거리 가지치기](v6/README.md)
 
 [7차 연구. 풀이의 한쪽을 번갈아 보존하는 탐색](v7/README.md)
+
+[8차 연구. 48퍼즐 경로 선택 학습과 단계별 재탐색](v8/README.md)

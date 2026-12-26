@@ -1,0 +1,23 @@
+0 48 avg 288.021 saved 0 None 0 W/T/L 0 48 0 passes 271
+max seconds/MiB 4.70302 13.234375
+11 48 avg 285.896 saved 2.125 None 2.125 W/T/L 25 11 12 passes 644
+vs v7 48 means 288.021 -> 285.896 (-0.738%), delta -2.125 [-3.542,-0.708] W/T/L 25 11 12 p 0.04703 P90,max 4 6
+max seconds/MiB 4.71336 13.234375
+random48
+0 48 avg 284.417 saved 0 None 0 W/T/L 0 48 0 passes 277
+max seconds/MiB 4.70453 13.29296875
+11 48 avg 282.958 saved 1.458 None 1.458 W/T/L 25 9 14 passes 712
+vs v7 48 means 284.417 -> 282.958 (-0.513%), delta -1.458 [-2.958,0.083] W/T/L 25 9 14 p 0.10813 P90,max 6 12
+max seconds/MiB 4.71596 13.41796875
+more48
+0 48 avg 288.021 saved 0 None 0 W/T/L 0 48 0 passes 271
+max seconds/MiB 4.70302 13.234375
+11 48 avg 285.896 saved 2.125 None 2.125 W/T/L 25 11 12 passes 644
+vs v7 48 means 288.021 -> 285.896 (-0.738%), delta -2.125 [-3.542,-0.708] W/T/L 25 11 12 p 0.04703 P90,max 4 6
+max seconds/MiB 4.71336 13.234375
+expanded uniform sample, exploratory
+0 96 avg 286.219 saved 0 None 0 W/T/L 0 96 0 passes 274
+max seconds/MiB 4.70453 13.29296875
+11 96 avg 284.427 saved 1.792 None 1.792 W/T/L 50 20 26 passes 678
+vs v7 96 means 286.219 -> 284.427 (-0.626%), delta -1.792 [-2.833,-0.750] W/T/L 50 20 26 p 0.00791 P90,max 4 12
+max seconds/MiB 4.71596 13.41796875

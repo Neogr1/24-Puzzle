@@ -1,0 +1,11 @@
+__pycache__/
+fixed*.cpp
+train.dat
+learn.cpp
+branch.cpp
+moves.cpp
+base.cpp
+rank.cpp
+allocate.cpp
+pairs.dat
+counter.log

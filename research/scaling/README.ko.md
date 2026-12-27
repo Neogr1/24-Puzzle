@@ -158,3 +158,5 @@ python3 research/scaling/holdout.py check /tmp/scale-holdout
 [14차 연구. 반복 탐색 기록의 비용과 고난도 입력 분리 검증](v14/README.md)
 
 [15차 연구. 48퍼즐의 경로 점수 변화와 5초 검증](v15/README.md)
+
+[16차 연구. 48퍼즐 구간 선택 학습과 연산 최적화](v16/README.md)

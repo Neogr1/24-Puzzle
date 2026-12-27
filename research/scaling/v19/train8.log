@@ -1,0 +1,9 @@
+held 0 total 78848 complete 71821 outside wins 26793 ties 7200 incomplete 3950 4022 nodes 301921674
+held 1 total 7168 complete 6401 outside wins 2456 ties 616 incomplete 430 426 nodes 27625555
+pairs 64621 train 71821 test 6401
+0 scale 0 n 6401 best 3945 regret 31970 saved 0 changed 0 wins 0 losses 0
+0 scale 0.25 n 6401 best 3963 regret 31772 saved 198 changed 144 wins 74 losses 56
+0 scale 0.5 n 6401 best 3986 regret 30948 saved 1022 changed 488 wins 245 losses 204
+0 scale 1 n 6401 best 3988 regret 30554 saved 1416 changed 1235 wins 588 losses 545
+0 scale 1.5 n 6401 best 3997 regret 29718 saved 2252 changed 1707 wins 807 losses 755
+0 scale 2 n 6401 best 3976 regret 29808 saved 2162 changed 2004 wins 931 losses 900

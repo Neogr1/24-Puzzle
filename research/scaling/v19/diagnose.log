@@ -1,0 +1,7 @@
+32 switch 129 saved 56 wins 53 losses 68 per pair 0.0087 cluster CI [-0.0497  0.0744] positive boards 16
+61 switch 104 saved 252 wins 55 losses 42 per pair 0.0394 cluster CI [-0.0276  0.1005] positive boards 21
+72 switch 163 saved 214 wins 88 losses 65 per pair 0.0334 cluster CI [-0.0431  0.1097] positive boards 19
+81 switch 144 saved 220 wins 74 losses 56 per pair 0.0344 cluster CI [-0.0379  0.1032] positive boards 19
+82 switch 493 saved 1026 wins 247 losses 208 per pair 0.1603 cluster CI [-0.0019  0.3225] positive boards 22
+84 switch 1230 saved 1354 wins 584 losses 544 per pair 0.2115 cluster CI [-0.0235  0.4445] positive boards 21
+86 switch 1709 saved 2276 wins 810 losses 754 per pair 0.3556 cluster CI [0.0834 0.6239] positive boards 23

@@ -1,0 +1,3 @@
+pairs 16384 both 10805 outside wins 4496 baseline solved 12854
+72 solved 12871 recovered 95 lost 78 changes 586 saved 304 wins 191 losses 141 per pair 0.02813512262841277 CI [-0.05683017  0.11273022]
+86 solved 12868 recovered 649 lost 635 changes 5034 saved -978 wins 1521 losses 1514 per pair -0.09051365108745951 CI [-0.32376677  0.14310042]

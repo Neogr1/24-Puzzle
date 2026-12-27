@@ -1,0 +1,11 @@
+__pycache__/
+extra.cpp
+teacher.h
+border.h
+border.cpp
+edge.cpp
+measure.cpp
+base.cpp
+fixed*.cpp
+transfer.dat
+margin.cpp

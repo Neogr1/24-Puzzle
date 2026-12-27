@@ -1,0 +1,13 @@
+pairs 942153 train 222334 test 20166
+0 scale 0 n 12057 best 10190 regret 29630 saved 0 changed 0 wins 0 losses 0
+0 scale 0.25 n 12057 best 10180 regret 29186 saved 444 changed 252 wins 109 losses 113
+0 scale 0.5 n 12057 best 10148 regret 29774 saved -144 changed 444 wins 178 losses 218
+0 scale 1 n 12057 best 10049 regret 30262 saved -632 changed 790 wins 281 losses 428
+0 scale 1.5 n 12057 best 9864 regret 31896 saved -2266 changed 1184 wins 367 losses 704
+0 scale 2 n 12057 best 9677 regret 33292 saved -3662 changed 1480 wins 411 losses 931
+1 scale 0 n 8109 best 5906 regret 29404 saved 0 changed 0 wins 0 losses 0
+1 scale 0.25 n 8109 best 5868 regret 29788 saved -384 changed 292 wins 102 losses 145
+1 scale 0.5 n 8109 best 5845 regret 30070 saved -666 changed 528 wins 184 losses 258
+1 scale 1 n 8109 best 5728 regret 31046 saved -1642 changed 942 wins 293 losses 498
+1 scale 1.5 n 8109 best 5638 regret 31546 saved -2142 changed 1219 wins 362 losses 666
+1 scale 2 n 8109 best 5539 regret 32350 saved -2946 changed 1447 wins 412 losses 819

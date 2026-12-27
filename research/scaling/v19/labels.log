@@ -1,0 +1,14 @@
+0 8df7a77798318633eeefe1f5c5049c052b5a122a9c1b462ace74a43d943ef734
+1 33576ebd1f0c9430ad992554bba9f4265c7c26ee467eecd9f2ea4c34a3b0b6aa
+2 657bdf6133d5505a61fd4b6521d88239f0d724dcb342f43c1645132f4d86e96c
+3 0820e8c847460878c4eb4b3e432c4246da3ff58ff2d258b1cb91436a89adf1e1
+4 e6d3cf6e7d673be1fe620bd3071478d169cccc42e55f8ecb0b2f554014b8f6f4
+5 cc51c6068128077496069114c13a7bf62b36c9e76c0e841de7c61182b8fb2089
+6 4f759714d3f0498e34b4214f5b68df2b0e8b71bb9ff7dfc5f74920e090a2cb5d
+7 e8507326a7ca723b41018599c67b5bb194f4771f32931a84336385a35602d7d0
+train 135168 legal 490646 solved 475694 unfinished 14952 expanded 750058508
+better than reference 281
+different move beats recorded segment 35 different beats expert-first rollout 8606
+validation 12288 legal 44254 solved 42721 unfinished 1533 expanded 67741982
+better than reference 12
+different move beats recorded segment 0 different beats expert-first rollout 939

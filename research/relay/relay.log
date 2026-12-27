@@ -1,0 +1,25 @@
+component supplement bits=2 bytes=41183345
+base group=0_1_2_5_6_7 residual_bits=3 bytes=47817001
+component supplement bits=2 bytes=41183345
+base group=3_4_8_9_13_14 residual_bits=3 bytes=47817001
+component supplement bits=2 bytes=41183345
+base group=10_11_15_16_20_21 residual_bits=3 bytes=47817001
+component supplement bits=2 bytes=41187585
+base group=12_17_18_19_22_23 residual_bits=3 bytes=47817001
+walk states 152500 edges 509389 OK
+cached reverse edges 78046 OK
+ready 88.9391
+done local 41.5229
+done oldA 44.1529
+done newA 44.1639
+done newB 44.4108
+done oldB 44.2623
+done oldF 4.93242
+done newF 4.94365
+done sync 2.22831
+done challenge 21.721
+done follow 5.1869
+done newC 9.89677
+done oldC 9.88873
+done oldD 9.8807
+done newD 9.88869

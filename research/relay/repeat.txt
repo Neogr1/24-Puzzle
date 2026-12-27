@@ -1,0 +1,4 @@
+pubC newC selected
+pubC oldC prior
+pubD oldD prior
+pubD newD selected

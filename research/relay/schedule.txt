@@ -1,0 +1,6 @@
+relayA oldA prior
+relayA newA selected
+relayB newB selected
+relayB oldB prior
+relayF oldF prior
+relayF newF selected

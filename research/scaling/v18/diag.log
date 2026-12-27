@@ -1,0 +1,61 @@
+screen 0 first 24 0 four 24 0 length 24 0 sec 0.673
+screen 1 first 24 -10.833 four 24 1.5 length 24 0.167 sec 0.646
+screen 2 first 24 -9.167 four 24 -1.25 length 24 -0.083 sec 0.662
+screen 4 first 24 -28.333 four 24 -2.75 length 24 -1.25 sec 0.706
+screen 12 first 24 4.583 four 24 -0.917 length 24 -0.833 sec 0.743
+screen 14 first 24 -9.667 four 24 0.333 length 24 0.833 sec 0.782
+screen 22 first 24 4 four 24 -1 length 24 -2.25 sec 0.788
+screen 24 first 24 0.417 four 24 -1.167 length 24 -1.5 sec 0.804
+screen 31 first 23 -3.304 four 24 2.833 length 24 -0.167 sec 0.774
+screen 32 first 23 -14.261 four 24 -2 length 24 0.667 sec 0.748
+screen 34 first 24 -17.333 four 24 -2 length 24 -1.5 sec 0.703
+screen 36 first 24 -18.833 four 24 -5.667 length 24 -3.583 sec 0.715
+screen first hindsight 24 19.167
+screen four hindsight 24 5.833
+screen length hindsight 24 4.917
+tune 0 first 32 0 four 32 0 length 32 0 sec 1.138
+tune 14 first 32 -23.375 four 32 -0.875 length 32 -1.688 sec 1.284
+tune 31 first 32 -27.812 four 32 0.062 length 32 0.25 sec 1.271
+tune 32 first 32 0.938 four 32 1.875 length 32 -0.625 sec 1.298
+tune 132 first 32 0.938 four 32 1.875 length 32 -1.25 sec 1.11
+tune 232 first 32 0 four 32 0 length 32 -0.625 sec 1.09
+tune first hindsight 32 14.312
+tune four hindsight 32 4.812
+tune length hindsight 32 3.562
+spread 0 first 24 0 four 24 0 length 24 0 sec 0.54
+spread 2 first 24 -2.333 four 24 1.5 length 24 -0.167 sec 0.558
+spread 6 first 24 -6.75 four 24 -0.333 length 24 -0.667 sec 0.561
+spread 12 first 24 -9.167 four 24 0.25 length 24 -2 sec 0.563
+spread 16 first 24 -4.75 four 24 -1.083 length 24 0.667 sec 0.552
+spread 22 first 24 -5.917 four 24 1.167 length 24 -0.083 sec 0.533
+spread 26 first 24 -18.333 four 24 -0.167 length 24 -1.417 sec 0.53
+spread 32 first 24 2.083 four 24 1 length 24 -1 sec 0.539
+spread 36 first 24 -12.833 four 24 -0.583 length 24 -1.583 sec 0.53
+spread 42 first 24 -6.083 four 24 0.667 length 24 -1 sec 0.531
+spread 46 first 24 -19.75 four 24 0.167 length 24 -2.083 sec 0.527
+spread first hindsight 24 18.333
+spread four hindsight 24 7.25
+spread length hindsight 24 5.083
+refine 0 first 32 0 four 32 0 length 32 0 sec 1.399
+refine 14 first 32 -2.188 four 32 0.375 length 32 -0.562 sec 1.812
+refine 16 first 32 -4.438 four 32 1.625 length 32 -0.562 sec 1.338
+refine 18 first 31 -12.452 four 32 1.5 length 32 0 sec 0.899
+refine 116 first 32 -4.438 four 32 0.25 length 32 -0.75 sec 0.937
+refine 216 first 32 0 four 32 1.438 length 32 -0.688 sec 1.154
+refine first hindsight 32 14.375
+refine four hindsight 32 5.5
+refine length hindsight 32 3.312
+turn 0 first 24 0 four 24 0 length 24 0 sec 0.552
+turn 3 first 24 0 four 24 0 length 24 -4.25 sec 0.55
+turn 6 first 24 0 four 24 0 length 24 -3.583 sec 0.853
+turn 9 first 24 0 four 24 0 length 24 -4 sec 1.114
+turn 12 first 24 0 four 24 0 length 24 -2.167 sec 0.957
+turn 14 first 24 0 four 24 0 length 24 -0.833 sec 0.77
+turn 18 first 24 0 four 24 0 length 24 0 sec 0.716
+turn 22 first 24 0 four 24 0 length 24 -3.417 sec 0.641
+turn 24 first 24 0 four 24 0 length 24 -2.583 sec 0.592
+turn 28 first 24 0 four 24 0 length 24 0.083 sec 0.539
+turn 34 first 24 0 four 24 0 length 24 -3.167 sec 0.538
+turn first hindsight 24 0
+turn four hindsight 24 0
+turn length hindsight 24 2.667

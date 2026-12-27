@@ -1,0 +1,29 @@
+screen 288 paths ok
+tune 192 paths ok
+spread 264 paths ok
+refine 192 paths ok
+turn 264 paths ok
+confirm 96 paths ok
+all vs 31 48 means 268.646 -> 268.438 (-0.078%), delta -0.208 [-1.583,1.125] W/T/L 20 12 16 p 0.61772 P90,max 6 10
+total saved 10 win rate 0.4166666666666667 shorter True
+public vs 31 24 means 255.792 -> 256.208 (+0.163%), delta +0.417 [-1.000,1.833] W/T/L 8 8 8 p 1.00000 P90,max 6 6
+uniform vs 31 24 means 281.500 -> 280.667 (-0.296%), delta -0.833 [-3.167,1.500] W/T/L 12 4 8 p 0.50344 P90,max 8 10
+arm 0 nodes 144000000 max sec/KiB 1.75722 12972
+arm 31 nodes 144000000 max sec/KiB 1.74604 12736
+pool 264 paths ok
+matched 128 paths ok
+all vs 31 64 means 275.438 -> 275.406 (-0.011%), delta -0.031 [-1.219,1.094] W/T/L 18 18 28 p 0.18392 P90,max 4 8
+total saved 2 win rate 0.28125 shorter True
+public vs 31 32 means 261.031 -> 261.281 (+0.096%), delta +0.250 [-1.250,1.562] W/T/L 7 11 14 p 0.18925 P90,max 4 8
+uniform vs 31 32 means 289.844 -> 289.531 (-0.108%), delta -0.312 [-2.188,1.438] W/T/L 11 7 14 p 0.69004 P90,max 6 8
+arm 0 nodes 192000000 max sec/KiB 3.78216 12944
+arm 31 nodes 192000000 max sec/KiB 4.6587 12948
+final 128 paths ok
+all vs 31 64 means 272.375 -> 272.656 (+0.103%), delta +0.281 [-0.906,1.500] W/T/L 21 20 23 p 0.88040 P90,max 6 12
+total saved -18 win rate 0.328125 shorter False
+meets timed targets False
+public vs 31 32 means 257.656 -> 257.906 (+0.097%), delta +0.250 [-1.188,1.688] W/T/L 10 10 12 p 0.83181 P90,max 6 8
+DeepCubeA vs 31 32 means 257.406 -> 257.906 (+0.194%), delta +0.500 [-0.875,1.875] W/T/L 9 10 13 p 0.52347 P90,max 4 10
+uniform vs 31 32 means 287.094 -> 287.406 (+0.109%), delta +0.312 [-1.562,2.250] W/T/L 11 10 11 p 1.00000 P90,max 6 12
+arm 0 nodes 713645726 max sec/KiB 4.7059 5316
+arm 31 nodes 656132218 max sec/KiB 4.7057 12956

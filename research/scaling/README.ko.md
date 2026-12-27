@@ -162,3 +162,5 @@ python3 research/scaling/holdout.py check /tmp/scale-holdout
 [16차 연구. 48퍼즐 구간 선택 학습과 연산 최적화](v16/README.md)
 
 [17차 연구. 구간별 탐색 폭 재배정과 채택 판정](v17/README.md)
+
+[18차 연구. 고해상도 패턴 학습과 빔 후보의 다양성 비교](v18/README.md)

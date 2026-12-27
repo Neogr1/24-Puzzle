@@ -1,0 +1,10 @@
+screen public 12 -10 -0.833
+screen uniform 12 6 0.5
+tune public 16 -28 -1.75
+tune uniform 16 36 2.25
+confirm public 24 -10 -0.417
+confirm uniform 24 20 0.833
+matched public 32 -8 -0.25
+matched uniform 32 10 0.312
+final public 32 -8 -0.25
+final uniform 32 -10 -0.312

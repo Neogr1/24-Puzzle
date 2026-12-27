@@ -1,0 +1,6 @@
+0 32 280.156 saved 0 0 0 W/T/L 0 32 0 passes 58 nodes 2500000
+14 32 280.719 saved -0.562 -0.375 -0.75 W/T/L 12 6 14 passes 61 nodes 2500000
+16 32 280.719 saved -0.562 -1.5 0.375 W/T/L 11 6 15 passes 68 nodes 2500000
+18 32 280.156 saved 0 -1.125 1.125 W/T/L 15 5 12 passes 61 nodes 2500000
+116 32 280.906 saved -0.75 -1 -0.5 W/T/L 3 24 5 passes 58 nodes 2500000
+216 32 280.844 saved -0.688 -1.125 -0.25 W/T/L 11 6 15 passes 66 nodes 2500000

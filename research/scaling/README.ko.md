@@ -160,3 +160,5 @@ python3 research/scaling/holdout.py check /tmp/scale-holdout
 [15차 연구. 48퍼즐의 경로 점수 변화와 5초 검증](v15/README.md)
 
 [16차 연구. 48퍼즐 구간 선택 학습과 연산 최적화](v16/README.md)
+
+[17차 연구. 구간별 탐색 폭 재배정과 채택 판정](v17/README.md)

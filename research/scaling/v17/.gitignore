@@ -1,0 +1,6 @@
+__pycache__/
+fixed*.cpp
+shadow.csv
+measure.cpp
+reinvest.cpp
+retry.cpp

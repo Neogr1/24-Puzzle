@@ -1,0 +1,127 @@
+gaps
+0 220 hits 19 unique 12 expanded 118126510
+rest
+0 140 hits 27 unique 9 expanded 78858416
+fit
+0 66 hits 2 unique 2 expanded 18495052
+1 66 hits 2 unique 2 expanded 18526681
+2 66 hits 2 unique 2 expanded 18504375
+3 66 hits 5 unique 5 expanded 18308238
+4 66 hits 3 unique 3 expanded 17889012
+5 66 hits 1 unique 1 expanded 18124894
+6 66 hits 5 unique 5 expanded 17765980
+7 66 hits 2 unique 2 expanded 18536406
+8 66 hits 1 unique 1 expanded 15594700
+test
+0 42 hits 3 unique 3 expanded 12230147
+1 42 hits 4 unique 3 expanded 11724644
+2 42 hits 6 unique 6 expanded 12045812
+wide
+0 216 hits 18 unique 13 expanded 119475168
+1 216 hits 43 unique 28 expanded 117904045
+0 132 hits 7 unique 7 expanded 71802614
+1 132 hits 21 unique 15 expanded 70906552
+0 84 hits 11 unique 6 expanded 47672554
+1 84 hits 22 unique 13 expanded 46997493
+0 54 hits 0 unique 0 expanded 31079852
+1 54 hits 9 unique 7 expanded 30549282
+cross
+0 192 hits 100 unique 49 expanded 51616459
+1 192 hits 101 unique 51 expanded 50938157
+wide 36 both 10 learned only 18 original only 3 neither 5 paired sign p 0.00149
+formerly unsolved now recovered [10257, 20064, 40225, 40272, 40297, 40323, 40424] still missed [10043, 20227]
+0 0 0
+0 1 2
+0 2 6
+0 3 4
+0 4 4
+0 5 2
+1 0 7
+1 1 7
+1 2 10
+1 3 7
+1 4 7
+1 5 5
+cross 64 both 43 learned only 8 original only 6 neither 7 paired sign p 0.790527
+0 0 34
+0 1 34
+0 2 32
+1 0 38
+1 1 33
+1 2 30
+all cases
+total 360 lost 330 by40 283
+loss depth median 26.0 gap median 681.0 <=512 133 <=1024 221 pdb favor/equal/against 157 48 125
+gap >4096 3
+persistent nine
+total 90 lost 90 by40 76
+loss depth median 26.0 gap median 744.5 <=512 31 <=1024 59 pdb favor/equal/against 44 11 35
+gap >4096 2
+case 10043
+total 10 lost 10 by40 10
+loss depth median 20.0 gap median 691.0 <=512 3 <=1024 9 pdb favor/equal/against 4 1 5
+gap >4096 0
+case 10257
+total 10 lost 10 by40 9
+loss depth median 24.0 gap median 820.0 <=512 3 <=1024 6 pdb favor/equal/against 6 1 3
+gap >4096 0
+case 20064
+total 10 lost 10 by40 10
+loss depth median 27.0 gap median 696.5 <=512 4 <=1024 9 pdb favor/equal/against 4 1 5
+gap >4096 0
+case 20227
+total 10 lost 10 by40 10
+loss depth median 24.0 gap median 1746.0 <=512 2 <=1024 3 pdb favor/equal/against 8 1 1
+gap >4096 1
+case 40225
+total 10 lost 10 by40 8
+loss depth median 32.0 gap median 1211.5 <=512 0 <=1024 3 pdb favor/equal/against 6 1 3
+gap >4096 0
+case 40272
+total 10 lost 10 by40 7
+loss depth median 29.0 gap median 740.5 <=512 4 <=1024 9 pdb favor/equal/against 3 2 5
+gap >4096 0
+case 40297
+total 10 lost 10 by40 10
+loss depth median 20.0 gap median 413.0 <=512 6 <=1024 9 pdb favor/equal/against 8 0 2
+gap >4096 0
+case 40323
+total 10 lost 10 by40 9
+loss depth median 23.5 gap median 1577.5 <=512 4 <=1024 4 pdb favor/equal/against 5 2 3
+gap >4096 1
+case 40424
+total 10 lost 10 by40 3
+loss depth median 48.0 gap median 486.0 <=512 5 <=1024 7 pdb favor/equal/against 0 2 8
+gap >4096 0
+base1 19572899 27.981 888144
+byte1 19572899 25.667 1604248
+byte2 19572899 26.651 1604192
+base2 19572899 35.307 888200
+baseline/byte total 1.2096791679718302 geomean 1.2094960304944866 CI [1.1614160576787262, 1.284718977657361] faster 36
+seconds mean max 4.9004582875 4.904888 max RSS 912416 late 0 passes 1306
+seconds mean max 4.898486025 4.904097 max RSS 1629428 late 0 passes 1349
+all 80 105.9 105.875 W/T/L 1 79 0 saved 2 nodes 312896672 343269739
+saved CI [0.0, 0.075] nodes geomean 1.1026667120717042 CI [1.0915186680755586, 1.113914067677844]
+public 12 107.75 107.75 W/T/L 0 12 0 saved 0 nodes 46635251 50694081
+<=ref 10 excess sum max 4 2
+<=ref 10 excess sum max 4 2
+residual32 22 108.7273 108.7273 W/T/L 0 22 0 saved 0 nodes 94903655 103072964
+<=ref 2 excess sum max 40 2
+<=ref 2 excess sum max 40 2
+residual33 14 111.3571 111.2143 W/T/L 1 13 0 saved 2 nodes 51936225 56985029
+<=ref 0 excess sum max 28 2
+<=ref 1 excess sum max 26 2
+fresh 32 100.875 100.875 W/T/L 0 32 0 saved 0 nodes 119421541 132517665
+inserted 4.903452 1629020
+all 80 means 105.9 105.875 105.675
+vs base saved 18 W/T/L 9 71 0
+vs byte saved 16 W/T/L 8 72 0
+public 12 means 107.75 107.75 107.41667
+vs base saved 4 W/T/L 2 10 0
+vs byte saved 4 W/T/L 2 10 0
+residual 36 means 109.75 109.69444 109.36111
+vs base saved 14 W/T/L 7 29 0
+vs byte saved 12 W/T/L 6 30 0
+fresh 32 means 100.875 100.875 100.875
+vs base saved 0 W/T/L 0 32 0
+vs byte saved 0 W/T/L 0 32 0

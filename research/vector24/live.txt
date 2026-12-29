@@ -1,0 +1,8 @@
+vectorA zrefA selected
+vectorA ztrialA chosen
+vectorB ztrialB chosen
+vectorB zrefB selected
+vectorC zrefC selected
+vectorC ztrialC chosen
+vectorD ztrialD chosen
+vectorD zrefD selected

@@ -1,0 +1,10 @@
+stallA plainA chosen
+stallA stalledA stall
+stallB stalledB stall
+stallB plainB chosen
+stallC stalledC stall
+stallC plainC chosen
+stallD plainD chosen
+stallD stalledD stall
+stallA priorityA priority
+stallB priorityB priority

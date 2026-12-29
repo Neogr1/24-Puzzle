@@ -1,0 +1,12 @@
+set36 kernel kernel
+set36 kernel2 kernel2
+cal labels cacheonly
+tough palette palette
+cal blend blend
+cal band band
+rdev retry retry
+cal merge merge
+spread span span
+cal mixwide mixwide
+rdev broad broad
+cal union union

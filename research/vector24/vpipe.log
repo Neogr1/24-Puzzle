@@ -1,0 +1,31 @@
+component supplement bits=2 bytes=41183345
+base group=0_1_2_5_6_7 residual_bits=3 bytes=47817001
+component supplement bits=2 bytes=41183345
+base group=3_4_8_9_13_14 residual_bits=3 bytes=47817001
+component supplement bits=2 bytes=41183345
+base group=10_11_15_16_20_21 residual_bits=3 bytes=47817001
+component supplement bits=2 bytes=41187585
+base group=12_17_18_19_22_23 residual_bits=3 bytes=47817001
+walk states 152500 edges 509389 OK
+cached reverse edges 78046 OK
+ready 47.1574
+done kernel 9.61391
+done kernel2 9.31247
+done labels 29.4931
+done palette 21.4347
+done blend 29.5227
+done band 29.5345
+done retry 28.7007
+done merge 29.494
+done span 15.7659
+done mixwide 29.517
+done broad 22.0442
+done union 29.4911
+done zrefA 73.5138
+done ztrialA 73.5755
+done ztrialB 73.5336
+done zrefB 73.5555
+done zrefC 9.93685
+done ztrialC 9.90104
+done ztrialD 9.87833
+done zrefD 9.8892

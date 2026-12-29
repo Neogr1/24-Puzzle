@@ -1,0 +1,207 @@
+vbase1 total 5188 passes 1038 limits (0, 0, 4.9017872, 1623932) miss [351, 10184, 20003, 20022, 20097, 20134, 20174, 20256, 40411]
+vsave1 total 5186 passes 1111 limits (0, 0, 4.9002853, 1629436) miss [351, 10184, 20003, 20097, 20134, 20174, 20256, 40411]
+vsave2 total 5186 passes 1090 limits (0, 0, 4.90720921, 1626608) miss [10184, 20003, 20022, 20097, 20134, 20174, 20256, 40411]
+vbase2 total 5190 passes 989 limits (0, 0, 4.91556228, 1615016) miss [351, 10043, 10184, 20003, 20022, 20097, 20134, 20174, 20256, 40411]
+labels total 5184 passes 1144 limits (0, 0, 4.90314784, 1629608) miss [10184, 20003, 20022, 20097, 20134, 20174, 40411]
+blend total 5178 passes 1206 limits (0, 0, 4.9016831, 1621800) miss [20003, 20174, 20256, 40411]
+band total 5178 passes 1202 limits (0, 0, 4.90187024, 1629228) miss [20003, 20174, 20256, 40411]
+merge total 5176 passes 1164 limits (0, 0, 4.90145875, 1619500) miss [10043, 20174, 40411]
+mixwide total 5174 passes 1211 limits (0, 0, 4.9013295, 1626192) miss [20174, 40411]
+union total 5172 passes 1098 limits (0, 0, 4.90185163, 1621932) miss [20174]
+kernel attempts 180 witnesses 50
+kernel2 attempts 180 witnesses 50
+route attempts 576 witnesses 133
+palette attempts 896 witnesses 43
+retry attempts 384 witnesses 79
+span attempts 192 witnesses 22
+broad attempts 432 witnesses 98
+lag 0 nodes/round 19272347 seconds [11.971252, 12.411805]
+lag 1 nodes/round 19272347 seconds [12.737851, 12.882452]
+lag 4 nodes/round 19272347 seconds [12.546349, 12.040568]
+lag 12 nodes/round 19272347 seconds [12.036601, 12.062498]
+lag 32 nodes/round 19272347 seconds [12.164454, 12.432404]
+active 39 budget 1 fixed (0,) 12 split (7, 82, (0,), (1,)) 16 LOO fixed vs split 12 16
+active 39 budget 2 fixed (0, 2) 19 split (3, 1, (0, 1), (2, 9)) 23 LOO fixed vs split 12 13
+active 39 budget 3 fixed (0, 1, 2) 25 split (7, 82, (0, 2, 9), (1, 2, 8)) 28 LOO fixed vs split 25 23
+after first three [351, 10043, 10184, 10283, 20003, 20022, 20097, 20134, 20163, 20174, 20227, 20256, 40200, 40411]
+route3 [351, 10184]
+route5 [10283, 20097]
+route6 [20097]
+route8 [20022, 20163]
+route9 [10283, 20097]
+route10 [10283]
+route11 [10283, 20022, 20097]
+broad0 [20134, 20227]
+broad1 [10043, 10283, 20022, 20097, 20227]
+broad2 [351, 10184, 20134, 40200, 40411]
+broad3 [20003, 20022, 20097, 20227]
+broad4 [351, 10184]
+broad5 [10184, 20022, 20163, 40200]
+broad6 [10283, 20097]
+broad7 [10283, 20134]
+broad8 [10043, 20163]
+retry0 [20256]
+retry1 [20003, 20022, 20097]
+retry2 [10043]
+retry3 [20022, 20097]
+retry4 [10283]
+retry5 [20134]
+retry6 [351]
+retry7 [10283, 20003, 20097, 20134, 20256]
+351 ['broad2', 'broad4', 'retry6', 'route3']
+10043 ['broad1', 'broad8', 'retry2']
+10184 ['broad2', 'broad4', 'broad5', 'route3']
+10283 ['broad1', 'broad6', 'broad7', 'retry4', 'retry7', 'route10', 'route11', 'route5', 'route9']
+20003 ['broad3', 'retry1', 'retry7']
+20022 ['broad1', 'broad3', 'broad5', 'retry1', 'retry3', 'route11', 'route8']
+20097 ['broad1', 'broad3', 'broad6', 'retry1', 'retry3', 'retry7', 'route11', 'route5', 'route6', 'route9']
+20134 ['broad0', 'broad2', 'broad7', 'retry5', 'retry7']
+20163 ['broad5', 'broad8', 'route8']
+20174 []
+20227 ['broad0', 'broad1', 'broad3']
+20256 ['retry0', 'retry7']
+40200 ['broad2', 'broad5']
+40411 ['broad2']
+paired AB
+limits (0, 0, 4.90209003, 1628872) nodes 1616927175
+limits (0, 0, 4.90285844, 1633332) nodes 1612354093
+public 12 107.416667 107.416667 W/T/L 0 12 0 saved 0
+match or shorter [12, 12]
+residual 36 108.25 107.972222 W/T/L 6 29 1 saved 10
+match or shorter [28, 33]
+uniform 64 100.140625 100.140625 W/T/L 1 62 1 saved 0
+walk80 32 54.75 54.75 W/T/L 0 32 0 saved 0
+walk300 32 91.125 91.125 W/T/L 0 32 0 saved 0
+md96 64 121.453125 121.421875 W/T/L 2 61 1 saved 2
+new 192 98.177083 98.166667 W/T/L 3 187 2 saved 2
+all 240 100.15 100.1 W/T/L 9 228 3 saved 12
+board 351 108 108 began 6 8 updates 2=114 2=112 7=110 12=108 / 2=114 2=112 7=110 103=108
+board 10043 123 125 began 6 4 updates 2=125 104=123 / 2=125
+board 10184 105 103 began 6 9 updates 2=107 2=105 / 2=107 2=105 103=103
+board 20003 114 112 began 6 9 updates 2=116 2=114 / 2=116 2=114 105=112
+board 20022 106 104 began 6 9 updates 2=110 2=108 2=106 / 2=110 2=108 2=106 106=104
+board 20097 111 109 began 6 9 updates 2=113 2=111 / 2=113 2=111 105=109
+board 20134 98 96 began 6 9 updates 2=100 2=98 / 2=100 2=98 103=96
+board 40411 108 106 began 6 9 updates 2=110 2=108 / 2=110 2=108 103=106
+board 101000 106 108 began 6 8 updates 2=112 2=108 16=106 / 2=112 2=108
+board 101054 104 102 began 6 9 updates 2=106 2=104 / 2=106 2=104 103=102
+board 104003 120 122 began 6 9 updates 2=124 2=122 15=120 / 2=124 2=122
+board 104012 112 110 began 6 9 updates 2=116 2=114 2=112 / 2=116 2=114 2=112 107=110
+board 104017 127 125 began 6 6 updates 2=127 / 2=127 103=125
+pass 0 started 238 improved 17
+pass 1 started 238 improved 11
+pass 2 started 238 improved 9
+pass 3 started 238 improved 1
+pass 4 started 238 improved 2
+pass 5 started 238 improved 2
+pass 0 started 238 improved 17
+pass 1 started 238 improved 11
+pass 2 started 238 improved 9
+pass 3 started 238 improved 7
+pass 4 started 237 improved 1
+pass 5 started 237 improved 3
+pass 6 started 225 improved 1
+pass 7 started 217 improved 2
+pass 8 started 197 improved 0
+paired C
+limits (0, 0, 4.90072631, 1618356) nodes 105326892
+limits (0, 0, 4.90057755, 1619124) nodes 124971770
+public 12 107.583333 107.416667 W/T/L 1 11 0 saved 2
+match or shorter [11, 12]
+residual 3 115.333333 114.666667 W/T/L 1 2 0 saved 2
+match or shorter [1, 2]
+all 16 109 108.625 W/T/L 3 13 0 saved 6
+board 351 110 108 began 6 9 updates 2=114 2=112 7=110 / 2=114 2=112 7=110 103=108
+board 40411 108 106 began 6 9 updates 2=110 2=108 / 2=110 2=108 103=106
+board 71019 107 105 began 6 9 updates 2=109 2=107 / 2=109 2=107 103=105
+paired D
+limits (0, 0, 4.90131444, 1623992) nodes 127187542
+limits (0, 0, 4.90065597, 1619124) nodes 120513275
+public 12 107.416667 107.416667 W/T/L 0 12 0 saved 0
+match or shorter [12, 12]
+residual 3 115.333333 114.666667 W/T/L 1 2 0 saved 2
+match or shorter [1, 2]
+all 16 108.875 108.625 W/T/L 2 14 0 saved 4
+board 351 108 108 began 6 9 updates 2=114 2=112 7=110 12=108 / 2=114 2=112 7=110 103=108
+board 40411 108 106 began 6 7 updates 2=110 2=108 / 2=110 2=108 103=106
+board 71019 107 105 began 6 9 updates 2=109 2=107 / 2=109 2=107 103=105
+research screen [[3897, 0, 18850], [3887, 0, 18848]] True
+verify attempts 576 witnesses 0
+strict improvements []
+uniform 64 hits 63 Wilson95 (91.67, 99.72) average excess 0.03125 max 2 proved 0
+uniform 64 hits 63 Wilson95 (91.67, 99.72) average excess 0.03125 max 2 proved 0
+walk80 32 hits 32 Wilson95 (89.28, 100.0) average excess 0 max 0 proved 2
+walk80 32 hits 32 Wilson95 (89.28, 100.0) average excess 0 max 0 proved 2
+walk300 32 hits 32 Wilson95 (89.28, 100.0) average excess 0 max 0 proved 0
+walk300 32 hits 32 Wilson95 (89.28, 100.0) average excess 0 max 0 proved 0
+md96 64 hits 62 Wilson95 (89.3, 99.14) average excess 0.0625 max 2 proved 0
+md96 64 hits 63 Wilson95 (91.67, 99.72) average excess 0.03125 max 2 proved 0
+new 192 hits 189 Wilson95 (95.51, 99.47) average excess 0.03125 max 2 proved 2
+new 192 hits 190 Wilson95 (96.28, 99.71) average excess 0.020833 max 2 proved 2
+deepcubea496 496 hits 491 miss {41: 2, 48: 2, 143: 2, 364: 2, 420: 2} mean seconds 4.681678 limits (0, 0, 4.90933378, 1631368)
+korf50 50 hits 46 miss {12: 2, 14: 2, 18: 2, 48: 2} mean seconds 4.898544 limits (0, 0, 4.91178313, 1630416)
+post 128 limits (0, 0, 4.90431517, 1624096) (0, 0, 4.90079353, 1633464) initial (0, 0, 4.90317124, 1624480)
+initial48 48 5180 5190 W/T/L 0 43 5
+public12 12 1289 1289 W/T/L 0 12 0
+additional 16 1733 1721 W/T/L 8 6 2
+public misses 9 947 935 W/T/L 6 3 0
+previous differences 5 567 567 W/T/L 2 1 2
+fresh32 32 3282 3280 W/T/L 1 31 0
+stress32 32 3911 3909 W/T/L 1 31 0
+fresh64 64 7193 7189 W/T/L 2 62 0
+post 41 99 101 99 99 2=107 2=103 2=101 0=99
+post 48 105 107 107 105 2=107
+post 143 97 99 97 97 2=99 13=97
+post 364 95 95 95 95 2=101 2=99 2=97 0=95
+post 420 98 100 98 98 2=100 11=98
+post 10043 123 123 125 None 2=125
+post 10283 104 104 106 None 2=106
+post 20134 96 96 98 None 2=100 2=98
+post 20163 98 98 100 None 2=102 2=100
+post 40200 113 113 115 None 2=115
+post 71019 105 105 105 107 2=109 2=107 103=105
+post 101000 106 108 106 106 2=112 2=108 16=106
+post 101054 102 102 102 104 2=106 2=104 103=102
+post 104003 120 122 120 120 2=124 2=122 15=120
+post 104012 110 110 112 112 2=116 2=114 2=112
+post 104017 125 125 127 127 2=127
+post 200010 114 114 114 114 2=116 2=114
+post 200012 109 111 111 109 2=117 2=113 2=111
+post 200014 111 113 111 111 2=115 2=113 15=111
+post 200018 110 112 110 110 2=116 2=114 2=112 105=110
+post 200048 107 109 107 107 2=115 2=109 16=107
+post 301022 None 108 106 None 2=116 2=108 16=106
+post 302031 None 121 119 None 2=125 2=123 2=121 10=119
+advance False
+legacy attempts 80 witnesses 15
+local rank 20174 [6]
+local rank 40411 [0, 4, 6, 8]
+local rank 10043 [7]
+local rank 20003 []
+local rank 20227 []
+local rank 20256 [2, 6]
+local rank 351 [7]
+local rank 20134 [1, 2, 5, 6, 7, 9]
+stalled AB (0, 0, 4.90127095, 1619608) (0, 0, 4.90062273, 1638168)
+eligible 26 W/T/L 2 21 3 moves saved -2
+padding 6 W/T/L 0 6 0 moves saved 0
+stall 10043 125 123 2=125 101=123
+stall 20174 115 115 2=115
+stall 40225 113 115 2=115
+stall 101016 114 116 2=116
+stall 104017 127 125 2=127 102=125
+stall 104051 113 115 2=117 102=115
+stalled CD (0, 0, 4.90041641, 1619584) (0, 0, 4.90111732, 1635584)
+eligible 26 W/T/L 0 23 3 moves saved -6
+padding 6 W/T/L 0 6 0 moves saved 0
+stall 20174 115 115 2=115
+stall 40225 113 115 2=115
+stall 101016 114 116 2=116
+stall 104051 113 115 2=117 102=115
+priority AB (0, 0, 4.90127095, 1619608) (0, 0, 4.90043895, 1637760)
+eligible 26 W/T/L 1 22 3 moves saved -4
+padding 6 W/T/L 0 6 0 moves saved 0
+stall 20174 115 113 2=115 101=113
+stall 40200 113 115 2=115
+stall 40225 113 115 2=115
+stall 302017 121 123 2=123

@@ -1,0 +1,114 @@
+351 successful variants [15]
+earlier candidate on 351 108 2=114 2=112 7=110 12=108
+keep public 12 1289 late or memory breach (all) 0
+keep residual 19 3915 late or memory breach (all) 0
+lean public 12 1289 late or memory breach (all) 0
+lean residual 19 3915 late or memory breach (all) 0
+front public 11 1291 late or memory breach (all) 0
+front residual 20 3913 late or memory breach (all) 0
+selected keep
+witness 351 lost/gap [(23, 1875), (23, 1875), (29, 1068), (37, 1285), (41, 2394), (23, 1875), (18, 382), (18, 382), (29, 1856)] successful []
+witness 71019 lost/gap [(19, 895), (19, 895), (32, 1032), (0, 0), (22, 608), (19, 895), (18, 1770), (18, 1770), (27, 1415)] successful [3]
+modes [0, 1, 2, 3] nodes 78521487 seconds 118.0529 recovered 19
+modes [4, 5, 6, 7] nodes 72613131 seconds 104.6479 recovered 19
+modes [8, 9, 10, 11] nodes 67444398 seconds 105.9986 recovered 16
+0 19272347 [10123, 10310, 20147, 20283, 20312, 40009, 40339, 40406, 40424, 40467]
+1 20097715 [10192, 20054, 20185, 20211, 40009, 40272, 40295]
+2 20057401 [10123, 20147, 20185, 40283, 40406]
+3 19094024 [10283, 20097, 20283, 40009, 40339, 40406, 40424]
+4 19272347 [10123, 10310, 20147, 20283, 20312, 40009, 40339, 40406, 40424, 40467]
+5 15975283 [10192, 20054, 20185, 20211, 40009, 40272, 40295]
+6 20034613 [10123, 20147, 20185, 40283, 40406]
+7 17330888 [10283, 20097, 20283, 40009, 40339, 40406, 40424]
+8 19272347 [10123, 10310, 20147, 20283, 20312, 40009, 40339, 40406, 40424, 40467]
+9 15937103 [10192, 20185, 40009, 40272, 40295]
+10 15034932 [10310, 20147, 20283, 40339, 40406, 40424]
+11 17200016 [10283, 20283, 40009, 40283, 40339, 40406, 40424]
+ref 144 max seconds, KiB 4.90749826 1615664 late 0 nodes 515400577
+trial 144 max seconds, KiB 4.90812872 1618252 late 0 nodes 519313590
+residual 36 109.08333 109.19444 W/T/L 3 28 5 saved -4
+match or shorter 14 max excess 2
+match or shorter 12 max excess 2
+public 12 107.58333 107.41667 W/T/L 1 11 0 saved 2
+match or shorter 11 max excess 2
+match or shorter 12 max excess 0
+uniform 32 102.28125 102.28125 W/T/L 0 32 0 saved 0
+walk80 16 57.625 57.625 W/T/L 0 16 0 saved 0
+walk300 16 88.5 88.5 W/T/L 0 16 0 saved 0
+md90 32 117.21875 117.21875 W/T/L 0 32 0 saved 0
+new 96 97.52083 97.52083 W/T/L 0 96 0 saved 0
+all 144 101.25 101.26389 W/T/L 4 135 5 saved -2
+351 110 108 3 4 2=114 2=112 7=110 100=108
+10184 105 103 6 8 2=107 2=105 100=103
+10310 106 108 3 2 2=110 2=108
+20147 116 118 2 2 2=124 2=120 4=118
+20163 98 100 6 7 2=102 2=100
+40009 106 108 2 2 2=110 2=108
+40283 121 119 2 3 2=123 2=121 100=119
+40295 98 96 2 4 2=104 2=98 102=96
+40339 115 117 2 2 2=119 2=117
+ref 2 max seconds, KiB 4.90008131 1610604 late 0 nodes 10983209
+trial 2 max seconds, KiB 4.90150631 1612396 late 0 nodes 10383095
+public 1 110 108 W/T/L 1 0 0 saved 2
+match or shorter 0 max excess 2
+match or shorter 1 max excess 0
+all 2 108.5 106.5 W/T/L 2 0 0 saved 4
+351 110 108 6 8 2=114 2=112 7=110 100=108
+71019 107 105 6 7 2=109 2=107 104=105
+shorter references []
+uniform ref 32 matched 32 mean excess 0 max 0 lower bound hits 0
+uniform trial 32 matched 32 mean excess 0 max 0 lower bound hits 0
+walk80 ref 16 matched 16 mean excess 0 max 0 lower bound hits 0
+walk80 trial 16 matched 16 mean excess 0 max 0 lower bound hits 0
+walk300 ref 16 matched 16 mean excess 0 max 0 lower bound hits 0
+walk300 trial 16 matched 16 mean excess 0 max 0 lower bound hits 0
+md90 ref 32 matched 32 mean excess 0 max 0 lower bound hits 0
+md90 trial 32 matched 32 mean excess 0 max 0 lower bound hits 0
+all ref 96 matched 96 mean excess 0 max 0 lower bound hits 0
+all trial 96 matched 96 mean excess 0 max 0 lower bound hits 0
+ref 0 started 144 improved 13
+ref 1 started 138 improved 2
+ref 2 started 106 improved 1
+ref 3 started 82 improved 0
+ref 4 started 76 improved 1
+ref 5 started 63 improved 0
+trial 0 started 143 improved 4
+trial 1 started 142 improved 8
+trial 2 started 128 improved 3
+trial 3 started 104 improved 1
+trial 4 started 79 improved 0
+trial 5 started 69 improved 0
+trial 6 started 62 improved 0
+trial 7 started 54 improved 0
+refC missed public [(351, 110)] 351/71019 110 107 max seconds 4.91993732 peak KiB 1611952
+trialC missed public [] 351/71019 108 107 max seconds 4.90203552 peak KiB 1612848
+refD missed public [(351, 110)] 351/71019 110 107 max seconds 4.90125976 peak KiB 1612464
+trialD missed public [] 351/71019 108 105 max seconds 4.90030534 peak KiB 1612848
+posthoc control 64 peak sec 4.9072767 max KiB 1613616
+public 12 1293 matches or better 10
+residual 36 3923 matches or better 16
+focus 2 215 matches or better 1
+md90 14 1655 matches or better NA
+351 and 71019 110 107
+posthoc late 64 peak sec 4.91074064 max KiB 1614768
+public 12 1291 matches or better 11
+residual 36 3925 matches or better 15
+focus 2 213 matches or better 2
+md90 14 1655 matches or better NA
+351 and 71019 110 105
+late wins, ties, losses 4 57 3 saved 2 [(424, 2), (10184, 2), (10310, -2), (40009, 2), (40200, -2), (40275, -2), (71019, 2)]
+posthoc leanlate 64 peak sec 4.94179846 max KiB 1614256
+public 12 1289 matches or better 12
+residual 36 3917 matches or better 18
+focus 2 213 matches or better 2
+md90 14 1657 matches or better NA
+351 and 71019 108 105
+leanlate wins, ties, losses 6 56 2 saved 10 [(351, 2), (424, 2), (10184, 2), (40009, 2), (40200, -2), (40272, 4), (71019, 2), (74011, -2)]
+new second test
+ref 64 max seconds, KiB 4.91186671 1616760 late 0 nodes 252623107
+trial 64 max seconds, KiB 4.91286545 1617612 late 0 nodes 248319020
+uniform 32 100.5625 100.625 W/T/L 0 31 1 saved -2
+md90 32 116.125 116.125 W/T/L 0 32 0 saved 0
+new 64 108.34375 108.375 W/T/L 0 63 1 saved -2
+all 64 108.34375 108.375 W/T/L 0 63 1 saved -2
+91005 100 102 5 6 2=102

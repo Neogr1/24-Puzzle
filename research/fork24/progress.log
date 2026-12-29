@@ -1,0 +1,39 @@
+component supplement bits=2 bytes=41183345
+base group=0_1_2_5_6_7 residual_bits=3 bytes=47817001
+component supplement bits=2 bytes=41183345
+base group=3_4_8_9_13_14 residual_bits=3 bytes=47817001
+component supplement bits=2 bytes=41183345
+base group=10_11_15_16_20_21 residual_bits=3 bytes=47817001
+component supplement bits=2 bytes=41187585
+base group=12_17_18_19_22_23 residual_bits=3 bytes=47817001
+walk states 152500 edges 509389 OK
+cached reverse edges 78046 OK
+ready 80.5897
+done loss 10.7182
+done screen 54.2314
+done rescue 11.9929
+done before 4.95617
+done keep 29.6523
+done lean 29.6048
+done front 29.5877
+done refX 4.96266
+done trialX 4.97006
+done refA 44.2048
+done trialA 44.2534
+done trialB 44.3285
+done refB 44.3187
+done trialC 10.0263
+done refC 9.94929
+done refD 9.97487
+done trialD 9.98599
+done extra 29.9531
+done controlE 19.8681
+done lateE 19.8289
+done leanlateE 19.7778
+done leanlateF 19.8402
+done lateF 19.7801
+done controlF 19.7771
+done controlG 19.8095
+done leanlateG 19.7852
+done leanlateH 19.7791
+done controlH 19.7464

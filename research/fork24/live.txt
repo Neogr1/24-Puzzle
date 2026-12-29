@@ -1,0 +1,6 @@
+batchX refX selected
+batchX trialX candidate
+batchA refA selected
+batchA trialA candidate
+batchB trialB candidate
+batchB refB selected

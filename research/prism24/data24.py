@@ -32,9 +32,9 @@ def develop():
     return d,old,used
 def md(b):
     return sum(abs(i//5-t//5)+abs(i%5-t%5)for i,t in enumerate(b)if t!=24)
-def sample():
+def sample(seed=1300187129):
     d,_,used=develop()
-    rng=random.Random(1300187129)
+    rng=random.Random(seed)
     for kind,start,n,w in [('uniform',601000,48,0),('walk80',602000,16,80),('walk300',603000,16,300),('md96',604000,48,0)]:
         for k in range(start,start+n):
             while True:

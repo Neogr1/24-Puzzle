@@ -22,3 +22,7 @@ if __name__=='__main__':
     pair()
     from webcheck import check
     check()
+    from uncertainty import distribution
+    distribution()
+    from retest import evaluate
+    evaluate()

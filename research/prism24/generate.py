@@ -4,7 +4,9 @@ q=Path("experiment/research/relay")
 p=q.parent/"phase/duel.cpp"
 # The old A* configuration is unused. Some checkouts omit its initial_path field.
 if 'initial_path' not in Path("experiment/src/search.hpp").read_text():
-    p.write_text(p.read_text().replace("o.initial_path=witness;","(void)witness;"))
+    # Match the generic search header used by the measured standalone beam executable.
+    p.write_text(p.read_text().replace('#include "search.hpp"', '#include "../../src/search.hpp"')
+                 .replace("o.initial_path=witness;","(void)witness;"))
 def sub(a,b):
     global s
     assert s.count(a)==1,a

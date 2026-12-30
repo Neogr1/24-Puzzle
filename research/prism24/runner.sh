@@ -42,6 +42,10 @@ send_batch "$R/compare.txt"
 python3 "$R/validate.py" prep combine
 send_batch "$R/end.txt"
 send_batch "$R/web.txt"
+python3 "$R/retest.py" prep
+send_batch "$R/second.txt"
+python3 "$R/retest.py" bounds combine
+send_batch "$R/check2.txt"
 echo 'stop stop stop' >&3
 wait "$pid"
 python3 "$R/audit.py" combine | tee new-report.log

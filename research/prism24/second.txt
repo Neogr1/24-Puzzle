@@ -1,0 +1,4 @@
+nextA afterA guarded
+nextA beforeA chosen
+nextB beforeB chosen
+nextB afterB guarded

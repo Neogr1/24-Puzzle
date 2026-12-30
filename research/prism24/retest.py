@@ -56,6 +56,16 @@ def evaluate():
         x,y=len(a[k]['path']),len(b[k]['path'])
         if x!=y or (k in dev and y>d[k][1]):
             print('second delta',k,d[k][2],x,y,a[k]['lower'],a[k]['updates'],'vs',b[k]['updates'])
+    # Reusing a schedule does not guarantee reaching all three attempts within a wall-time cap.
+    def record(r):
+        return [t.split('=')[1]for t in r['track'].split()[:3]]
+    for label,ids in [('high',[k for k in fresh if int(a[k]['lower'])>=94]),
+                      ('other',[k for k in fresh if int(a[k]['lower'])<94])]:
+        compare('second '+label,ids,a,b)
+        if label=='high':
+            for v in [a,b]:print('started >=3',sum(len(record(v[k]))==3 for k in ids),'/',len(ids))
+            identical=sum(len(record(a[k]))==3 and record(a[k])==record(b[k])for k in ids)
+            print('first three matching lengths and expansion counts',identical,'/',len(ids))
     def cap(k):return min(len(a[k]['path']),len(b[k]['path']),d[k][1])
     if 'bounds' in sys.argv:
         with open('secondcheck.in','w') as f:

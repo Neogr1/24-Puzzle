@@ -1,0 +1,4 @@
+repeat orig1 chosen
+repeat test1 guarded
+repeat test2 guarded
+repeat orig2 chosen

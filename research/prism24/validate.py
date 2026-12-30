@@ -9,7 +9,7 @@ def dev_eval(tag):
     for k in sorted(d):
         r=u[k]
         if len(r['path'])>d[k][1]:
-            print('miss',k,d[k][1],len(r['path']),route(r),r['lower'],r['opening'],r['track'])
+            print('miss',k,d[k][1],len(r['path']),route(r),r['lower'],r['opening'],r['track'] or 'none')
 def pair(prep=False):
     d,g=sample()
     dev,_,_=develop()

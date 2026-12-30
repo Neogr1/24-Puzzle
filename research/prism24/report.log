@@ -1,0 +1,381 @@
+identical 112 nonempty 17
+separate1 nodes 58125374 seconds 64.993581
+reused1 nodes 51834366 seconds 62.103332
+reused2 nodes 51834366 seconds 60.648490
+separate2 nodes 58125374 seconds 75.528443
+faster 14 saved seconds 2.890249
+faster 16 saved seconds 14.879953
+option 0 hits 15 expansions 33775405
+option 1 hits 13 expansions 27716479
+option 2 hits 13 expansions 35235165
+option 3 hits 21 expansions 69293033
+option 4 hits 5 expansions 18087501
+option 5 hits 20 expansions 66228436
+option 6 hits 9 expansions 18041719
+option 7 hits 11 expansions 34064968
+option 8 hits 10 expansions 38400138
+option 9 hits 14 expansions 30536832
+option 10 hits 14 expansions 22593350
+option 11 hits 9 expansions 35281232
+option 12 hits 10 expansions 35270904
+option 13 hits 14 expansions 31975568
+option 14 hits 22 expansions 66017059
+option 15 hits 18 expansions 130739670
+option 16 hits 9 expansions 17934846
+option 17 hits 13 expansions 65668213
+option 18 hits 16 expansions 60490606
+option 19 hits 22 expansions 52993302
+option 20 hits 9 expansions 67618521
+option 21 hits 21 expansions 46253470
+opening misses 54
+class 0 size 6 target 6 chosen [10, 6, 12, 17] uncovered []
+class 1 size 2 target 2 chosen [] uncovered [143, 420]
+miss 143 99 97
+miss 420 100 98
+class 2 size 21 target 15 chosen [1, 6, 8, 3, 20] uncovered [200048]
+miss 200048 109 107
+class 3 size 8 target 6 chosen [2, 9] uncovered [48]
+miss 48 107 105
+class 4 size 19 target 17 chosen [16, 5, 7, 2] uncovered [104003, 200012, 200014]
+miss 104003 122 120
+miss 200012 111 109
+miss 200014 113 111
+class 5 size 8 target 8 chosen [12, 4, 10, 2, 15] uncovered []
+fixed-cost proxy 2500000 original/leave-one-out/fitted 29 27 41
+fixed-cost proxy 4000000 original/leave-one-out/fitted 37 33 46
+fixed-cost proxy 6000000 original/leave-one-out/fitted 43 41 47
+width 4096 hits [] expansions 2387843
+width 8192 hits [] expansions 4747611
+width 12288 hits [] expansions 7035604
+width 16384 hits [] expansions 9308285
+width 20480 hits [10123, 20174] expansions 11580931
+width 24576 hits [10123, 20174] expansions 13803865
+width 28672 hits [10123, 20174] expansions 16063436
+width 32768 hits [10123, 20174] expansions 18298062
+uncovered [48, 143, 420, 104003, 200012, 200014, 200048]
+recovery 48 class 3 [(549560, 7), (885251, 2)]
+recovery 143 class 1 []
+recovery 420 class 1 []
+recovery 104003 class 4 [(1312644, 12), (2474415, 34)]
+recovery 200012 class 4 []
+recovery 200014 class 4 [(1113729, 30), (1135978, 24)]
+recovery 200048 class 2 [(2188595, 35)]
+tail 48 3 [(413875, 6), (885251, 13)]
+tail 143 1 [(385109, 4)]
+tail 420 1 [(810025, 5)]
+tail 104003 4 [(168772, 0), (1295381, 18)]
+tail 200012 4 [(147679, 1), (2097718, 16)]
+tail 200014 4 [(163032, 0), (2161389, 17), (2297042, 16)]
+tail 200048 2 [(558071, 7)]
+earlyDev 64 mean s 4.899699 max s 4.90993832 max KiB 1616300 late 0 nodes 256641994
+same opening class 64
+earlyDev target hits 24
+earlyDev total 6965 public hits 21
+miss 143 97 99 1 77 99 none
+miss 10043 123 125 5 99 125 none
+miss 10123 106 108 5 84 108 none
+miss 10184 103 105 2 87 105 none
+miss 10192 99 101 0 81 101 none
+miss 10257 105 107 3 85 107 none
+miss 10283 104 106 3 84 106 none
+miss 10310 106 108 2 88 108 none
+miss 20003 112 114 4 94 114 none
+miss 20054 102 104 2 76 104 none
+miss 20064 115 117 4 89 117 none
+miss 20097 109 111 4 87 111 none
+miss 20134 96 98 0 78 98 none
+miss 20147 116 118 4 90 118 none
+miss 20163 98 100 0 80 100 none
+miss 20174 113 115 5 91 115 none
+miss 20185 123 125 5 101 125 none
+miss 20211 104 106 2 80 106 none
+miss 20227 101 103 2 73 103 none
+miss 20256 108 110 4 84 110 none
+miss 20283 105 107 2 85 107 none
+miss 20312 100 102 2 82 102 none
+miss 40009 106 108 2 88 108 none
+miss 40200 113 115 5 89 115 none
+miss 40225 113 115 5 87 115 none
+miss 40272 112 114 4 92 114 none
+miss 40275 103 105 3 81 105 none
+miss 40283 119 121 4 89 121 none
+miss 40295 96 98 0 72 98 none
+miss 40297 101 103 3 81 103 none
+miss 40323 112 114 4 92 114 none
+miss 40339 115 117 4 89 117 none
+miss 40406 113 115 4 91 115 none
+miss 40411 106 108 2 82 108 none
+miss 40424 106 108 3 86 108 none
+miss 40467 116 118 4 90 118 none
+miss 71019 105 107 2 87 107 none
+miss 101054 102 104 2 84 104 none
+miss 104012 110 112 4 98 112 none
+miss 104017 125 127 5 103 127 none
+picked 64 mean s 4.899511 max s 4.91100825 max KiB 1627244 late 0 nodes 253969614
+same opening class 64
+picked target hits 43
+picked total 6929 public hits 15
+miss 41 99 101 0 75 101 1=0/545107 2=0/247601 3=0/487103 4=0/885760
+miss 48 105 107 3 83 107 54=0/523566 55=0/578694 56=0/501624 57=0/331374 58=0/347136
+miss 143 97 99 1 77 99 19=0/409255 20=0/274801 21=0/501169 22=0/375526 23=0/245588 24=0/493948 25=0/444416
+miss 420 98 100 1 78 100 19=0/502453 20=0/347846 21=0/421297 22=0/444542 23=0/336293 24=0/422952
+miss 10123 106 110 5 84 110 none
+miss 20064 115 117 4 89 117 71=0/324702 72=0/1248969 73=0/604075 74=0/223232
+miss 20147 116 118 4 90 118 71=0/342758 72=0/1216080 73=0/585728
+miss 20174 113 115 5 91 115 89=0/657924 90=0/301506 91=0/544017 92=0/243456
+miss 20312 100 102 2 82 102 36=0/438839 37=0/239129 38=0/562374 39=0/45568
+miss 40225 113 115 5 87 115 89=0/565027 90=0/292185 91=0/557652 92=0/453632
+miss 40272 112 114 4 92 114 71=0/301463 72=0/1056256
+miss 40323 112 114 4 92 114 71=0/301636 72=0/1098600 73=0/586015 74=0/90112
+miss 40339 115 117 4 89 117 71=0/361966 72=0/1054208
+miss 40411 106 108 2 82 108 36=0/554104 37=0/309397 38=0/509952
+miss 71019 105 107 2 87 107 36=0/444959 37=0/290110 38=0/581943 39=0/268288
+miss 101000 106 108 2 90 108 36=0/554916 37=0/288673 38=0/577435 39=0/83968
+miss 101054 102 104 2 84 104 36=0/533745 37=0/247911 38=0/578871 39=0/92672
+miss 104003 120 122 4 98 122 71=0/323057 72=0/1251599 73=0/272640
+miss 200012 109 111 4 91 111 71=0/262541 72=0/896631 73=0/442781
+miss 200014 111 113 4 89 113 71=0/305587 72=0/1160476 73=0/552302 74=0/227328
+miss 200048 107 109 2 89 109 36=0/576804 37=0/264987 38=0/602886 39=0/53504
+tuned 64 mean s 4.900108 max s 4.90482492 max KiB 1628820 late 0 nodes 266954936
+same opening class 64
+tuned target hits 52
+tuned total 6909 public hits 21
+miss 424 108 110 5 88 110 79=0/1439429 80=0/594327 81=0/396800
+miss 10310 106 108 2 88 108 32=0/556465 33=0/573488 34=0/675072
+miss 20022 104 106 2 80 106 32=0/480600 33=0/483944 34=0/711168
+miss 20064 115 117 4 89 117 63=0/150324 64=0/163501 65=0/1248969 66=0/196608
+miss 20147 116 118 4 90 118 63=0/166278 64=0/162735 65=0/1160192
+miss 20227 101 103 2 73 103 32=0/462160 33=0/498252 34=0/936662 35=0/425984
+miss 20283 105 107 2 85 107 32=0/488045 33=0/510705 34=0/944402 35=0/328192
+miss 40200 113 115 5 89 115 79=0/1341671 80=0/626576 81=0/396288
+miss 40323 112 114 4 92 114 63=0/158765 64=0/167387 65=0/1098600 66=0/178944
+miss 40339 115 117 4 89 117 63=0/185237 64=0/187610 65=0/754688
+miss 40411 106 108 2 82 108 32=0/536189 33=0/554104 34=0/611840
+miss 104017 125 127 5 103 127 93=0/172288 94=0/653566 95=0/356549
+slim 64 mean s 4.900451 max s 4.90643233 max KiB 1632864 late 0 nodes 240934344
+same opening class 59
+slim target hits 48
+slim total 6919 public hits 19
+miss 292 106 108 2 82 108 32=0/465633 33=0/188416
+miss 424 108 110 5 88 110 79=0/675840
+miss 10043 123 125 5 99 125 79=0/1459484 80=0/666719 81=0/203264
+miss 10310 106 108 2 88 108 32=0/556465 33=0/573488 34=0/946657 35=0/149760
+miss 20022 104 106 2 80 106 32=0/480600 33=0/483944 34=0/1130516 35=0/240640
+miss 20134 96 98 0 78 98 none
+miss 20147 116 118 4 90 118 63=0/166278 64=0/162735 65=0/1216080 66=0/342758 67=0/221696
+miss 20185 123 125 5 101 125 79=0/1516825 80=0/664590 81=0/74240
+miss 20211 104 106 3 80 106 49=0/401967 50=0/512898 51=0/504938 52=0/465109 53=0/314368
+miss 20227 101 103 2 73 103 32=0/462160 33=0/498252 34=0/936662 35=0/348928
+miss 40200 113 115 5 89 115 79=0/1341671 80=0/626576 81=0/519424
+miss 40339 115 117 4 89 117 63=0/185237 64=0/187610 65=0/1229824
+miss 40411 106 108 2 82 108 32=0/536189 33=0/554104 34=0/669696
+miss 101054 102 106 3 84 106 none
+miss 104017 125 127 5 103 127 79=0/1577918 80=0/480768
+miss 200010 114 116 5 90 116 79=0/1573358 80=0/631447 81=0/677993 82=0/205568
+tuned 64 mean s 4.900108 max s 4.90482492 max KiB 1628820 late 0 nodes 266954936
+slim 64 mean s 4.900451 max s 4.90643233 max KiB 1632864 late 0 nodes 240934344
+development selection balanced public 21 total 6909
+controlA 96 mean s 4.516571 max s 4.90262485 max KiB 1619788 late 0 nodes 397825643
+controlB 96 mean s 4.541038 max s 4.93373974 max KiB 1624828 late 0 nodes 391346607
+modelA 96 mean s 4.521996 max s 4.90462666 max KiB 1632436 late 0 nodes 386375898
+modelB 96 mean s 4.555259 max s 4.90457129 max KiB 1633724 late 0 nodes 405866506
+control 192 mean s 4.528805 max s 4.93373974 max KiB 1624828 late 0 nodes 789172250
+model 192 mean s 4.538627 max s 4.90462666 max KiB 1633724 late 0 nodes 792242404
+development 64 6935 6909 W/T/L 21 35 8 saved 26
+target hits development 38 52
+optimal22 22 2354 2336 W/T/L 10 11 1 saved 18
+target hits optimal22 12 21
+fresh 128 12962 12972 W/T/L 0 123 5 saved -10
+deepcubea496 17 1795 1785 W/T/L 6 10 1 saved 10
+target hits deepcubea496 11 16
+korf50 5 559 551 W/T/L 4 1 0 saved 8
+target hits korf50 1 5
+md96 48 5754 5760 W/T/L 0 45 3 saved -6
+past 36 3901 3903 W/T/L 6 23 7 saved -2
+target hits past 26 26
+previous 6 680 670 W/T/L 5 1 0 saved 10
+target hits previous 0 5
+uniform 48 4882 4886 W/T/L 0 46 2 saved -4
+walk300 16 1428 1428 W/T/L 0 16 0 saved 0
+walk80 16 898 898 W/T/L 0 16 0 saved 0
+candidate screen False [26, -10, 9]
+delta 41 deepcubea496 99 101 99 75 0 2=107 2=103 2=101 vs 2=107 2=103 2=101 100=99
+delta 48 deepcubea496 105 107 105 83 3 2=107 vs 2=107 100=105
+delta 143 deepcubea496 97 99 97 77 1 2=99 vs 2=99 100=97
+delta 351 deepcubea496 108 110 108 82 4 2=114 2=112 7=110 vs 2=114 2=112 7=110 103=108
+delta 364 deepcubea496 95 97 95 73 0 2=101 2=99 2=97 vs 2=101 2=99 2=97 100=95
+delta 420 deepcubea496 98 100 98 78 1 2=100 vs 2=100 101=98
+delta 424 deepcubea496 108 108 110 88 5 2=110 100=108 vs 2=110
+delta 10043 past 123 125 123 99 5 2=125 vs 2=125 102=123
+delta 10283 past 104 106 104 84 3 2=106 vs 2=106 102=104
+delta 10310 past 106 106 108 88 2 2=110 2=108 100=106 vs 2=110 2=108
+delta 20003 past 112 114 114 94 4 2=116 2=114 vs 2=116 2=114
+delta 20022 past 104 106 106 80 2 2=110 2=108 2=106 vs 2=110 2=108 2=106
+delta 20064 past 115 115 117 89 4 2=119 2=117 102=115 vs 2=119 2=117
+delta 20097 past 109 111 109 87 4 2=113 2=111 vs 2=113 2=111 102=109
+delta 20147 past 116 116 118 90 4 2=124 2=120 4=118 100=116 vs 2=124 2=120 4=118
+delta 20163 past 98 100 98 80 0 2=102 2=100 vs 2=102 2=100 102=98
+delta 20174 past 113 115 113 91 5 2=115 vs 2=115 100=113
+delta 20256 past 108 110 108 84 4 2=112 2=110 vs 2=112 2=110 102=108
+delta 20283 past 105 105 107 85 2 2=109 2=107 100=105 vs 2=109 2=107
+delta 40200 past 113 115 115 89 5 2=115 vs 2=115
+delta 40272 past 112 110 112 92 4 2=124 2=114 101=110 vs 2=124 2=114 102=112
+delta 40323 past 112 112 114 92 4 2=116 2=114 102=112 vs 2=116 2=114
+delta 40339 past 115 115 117 89 4 2=119 2=117 100=115 vs 2=119 2=117
+delta 40411 past 106 108 108 82 2 2=110 2=108 vs 2=110 2=108
+delta 71019 previous 105 107 105 87 2 2=109 2=107 vs 2=109 2=107 102=105
+delta 101000 previous 106 108 106 90 2 2=112 2=108 vs 2=112 2=108 100=106
+delta 101054 previous 102 104 102 84 2 2=106 2=104 vs 2=106 2=104 102=102
+delta 104003 previous 120 122 120 98 4 2=124 2=122 vs 2=124 2=122 100=120
+delta 104012 previous 110 112 110 98 4 2=116 2=114 2=112 vs 2=116 2=114 2=112 103=110
+delta 104017 previous 125 127 127 103 5 2=127 vs 2=127
+delta 200012 korf50 109 111 109 91 4 2=117 2=113 2=111 vs 2=117 2=113 2=111 101=109
+delta 200014 korf50 111 113 111 89 4 2=115 2=113 vs 2=115 2=113 100=111
+delta 200018 korf50 110 112 110 86 4 2=116 2=114 2=112 vs 2=116 2=114 2=112 102=110
+delta 200048 korf50 107 109 107 89 2 2=115 2=109 vs 2=115 2=109 100=107
+delta 601009 uniform - 112 114 90 5 2=114 101=112 vs 2=114
+delta 601027 uniform - 116 118 94 4 2=122 2=118 100=116 vs 2=122 2=118
+delta 604003 md96 - 120 122 98 4 2=130 2=122 102=120 vs 2=130 2=122
+delta 604035 md96 - 116 118 98 4 2=120 2=118 102=116 vs 2=120 2=118
+delta 604038 md96 - 122 124 98 4 2=126 2=124 100=122 vs 2=126 2=124
+extra shorter [(601004, 114, 112), (604005, 124, 122)]
+pool all control 128 126 mean 0.03125 max 2 certified 1
+pool all model 128 121 mean 0.109375 max 2 certified 1
+pool uniform control 48 47 mean 0.041667 max 2 certified 0
+pool uniform model 48 45 mean 0.125 max 2 certified 0
+pool walk80 control 16 16 mean 0.0 max 0 certified 1
+pool walk80 model 16 16 mean 0.0 max 0 certified 1
+pool walk300 control 16 16 mean 0.0 max 0 certified 0
+pool walk300 model 16 16 mean 0.0 max 0 certified 0
+pool md96 control 48 47 mean 0.041667 max 2 certified 0
+pool md96 model 48 44 mean 0.166667 max 2 certified 0
+webA 96 mean s 4.502446 max s 4.90087597 max KiB 1622840 late 0 nodes 379742200
+webB 96 mean s 4.480320 max s 4.90238595 max KiB 1630968 late 0 nodes 382409187
+controlA 96 mean s 4.516571 max s 4.90262485 max KiB 1619788 late 0 nodes 397825643
+controlB 96 mean s 4.541038 max s 4.93373974 max KiB 1624828 late 0 nodes 391346607
+modelA 96 mean s 4.521996 max s 4.90462666 max KiB 1632436 late 0 nodes 386375898
+modelB 96 mean s 4.555259 max s 4.90457129 max KiB 1633724 late 0 nodes 405866506
+web schedule 192 mean s 4.491383 max s 4.90238595 max KiB 1630968 late 0 nodes 762151387
+vs early dev64 64 6965 6909 W/T/L 29 34 1 saved 56
+dev target hits 24 38 52
+vs early new128 128 12972 12972 W/T/L 2 124 2 saved 0
+three runs new128 early ties best 121 total extra 14 max 2
+three runs new128 control ties best 126 total extra 4 max 2
+three runs new128 model ties best 121 total extra 14 max 2
+vs early uniform 48 4890 4886 W/T/L 2 46 0 saved 4
+three runs uniform early ties best 44 total extra 8 max 2
+three runs uniform control ties best 48 total extra 0 max 0
+three runs uniform model ties best 46 total extra 4 max 2
+vs early walk80 16 898 898 W/T/L 0 16 0 saved 0
+three runs walk80 early ties best 16 total extra 0 max 0
+three runs walk80 control ties best 16 total extra 0 max 0
+three runs walk80 model ties best 16 total extra 0 max 0
+vs early walk300 16 1426 1428 W/T/L 0 15 1 saved -2
+three runs walk300 early ties best 16 total extra 0 max 0
+three runs walk300 control ties best 15 total extra 2 max 2
+three runs walk300 model ties best 15 total extra 2 max 2
+vs early md96 48 5758 5760 W/T/L 0 47 1 saved -2
+three runs md96 early ties best 45 total extra 6 max 2
+three runs md96 control ties best 47 total extra 2 max 2
+three runs md96 model ties best 44 total extra 8 max 2
+paired sign control all 0 123 5 p 0.062500
+paired sign control uniform 0 46 2 p 0.500000
+paired sign control walk80 0 16 0 p 1.000000
+paired sign control walk300 0 16 0 p 1.000000
+paired sign control md96 0 45 3 p 0.250000
+paired sign early all 2 124 2 p 1.000000
+paired sign early uniform 2 46 0 p 0.500000
+paired sign early walk80 0 16 0 p 1.000000
+paired sign early walk300 0 15 1 p 1.000000
+paired sign early md96 0 47 1 p 1.000000
+beforeA 96 mean s 4.593187 max s 4.90095578 max KiB 1620472 late 0 nodes 419437798
+beforeB 96 mean s 4.591621 max s 4.90504087 max KiB 1621764 late 0 nodes 400919930
+afterA 96 mean s 4.586403 max s 4.93595007 max KiB 1631332 late 0 nodes 419650971
+afterB 96 mean s 4.597060 max s 4.90321943 max KiB 1634476 late 0 nodes 401439596
+before 192 mean s 4.592404 max s 4.90504087 max KiB 1621764 late 0 nodes 820357728
+after 192 mean s 4.591732 max s 4.93595007 max KiB 1634476 late 0 nodes 821090567
+second development 64 6937 6913 W/T/L 17 42 5 saved 24
+target hits development 37 50
+second optimal22 22 2352 2336 W/T/L 8 14 0 saved 16
+target hits optimal22 13 21
+second fresh 128 12984 12986 W/T/L 1 125 2 saved -2
+second deepcubea496 17 1795 1785 W/T/L 5 12 0 saved 10
+target hits deepcubea496 11 16
+second korf50 5 557 551 W/T/L 3 2 0 saved 6
+target hits korf50 2 5
+second md96 48 5825 5827 W/T/L 0 47 1 saved -2
+second past 36 3907 3905 W/T/L 6 25 5 saved 2
+target hits past 23 25
+second previous 6 678 672 W/T/L 3 3 0 saved 6
+target hits previous 1 4
+second uniform 48 4857 4859 W/T/L 0 47 1 saved -2
+second walk300 16 1408 1406 W/T/L 1 15 0 saved 2
+second walk80 16 894 894 W/T/L 0 16 0 saved 0
+second screen False [24, -2, 8]
+second paired sign p 1.0
+second delta 41 deepcubea496 101 99 75 2=107 2=103 2=101 vs 2=107 2=103 2=101 100=99
+second delta 48 deepcubea496 107 105 83 2=107 vs 2=107 100=105
+second delta 143 deepcubea496 99 97 77 2=99 vs 2=99 100=97
+second delta 351 deepcubea496 110 110 82 2=114 2=112 7=110 vs 2=114 2=112 7=110
+second delta 364 deepcubea496 97 95 73 2=101 2=99 2=97 vs 2=101 2=99 2=97 100=95
+second delta 420 deepcubea496 100 98 78 2=100 vs 2=100 101=98
+second delta 10043 past 125 125 99 2=125 vs 2=125
+second delta 10184 past 105 103 87 2=107 2=105 vs 2=107 2=105 103=103
+second delta 10283 past 106 104 84 2=106 vs 2=106 102=104
+second delta 20003 past 114 114 94 2=116 2=114 vs 2=116 2=114
+second delta 20022 past 106 106 80 2=110 2=108 2=106 vs 2=110 2=108 2=106
+second delta 20097 past 111 109 87 2=113 2=111 vs 2=113 2=111 102=109
+second delta 20147 past 116 118 90 2=124 2=120 4=118 100=116 vs 2=124 2=120 4=118
+second delta 20163 past 100 98 80 2=102 2=100 vs 2=102 2=100 102=98
+second delta 20174 past 115 113 91 2=115 vs 2=115 101=113
+second delta 20227 past 103 103 73 2=105 2=103 vs 2=105 2=103
+second delta 20256 past 110 108 84 2=112 2=110 vs 2=112 2=110 102=108
+second delta 40200 past 115 115 89 2=115 vs 2=115
+second delta 40225 past 113 115 87 2=115 102=113 vs 2=115
+second delta 40272 past 110 112 92 2=124 2=114 101=110 vs 2=124 2=114 102=112
+second delta 40283 past 121 121 89 2=123 2=121 vs 2=123 2=121
+second delta 40323 past 112 114 92 2=116 2=114 102=112 vs 2=116 2=114
+second delta 40406 past 113 115 91 2=119 2=115 100=113 vs 2=119 2=115
+second delta 40411 past 108 108 82 2=110 2=108 vs 2=110 2=108
+second delta 101000 previous 108 106 90 2=112 2=108 vs 2=112 2=108 100=106
+second delta 101054 previous 104 104 84 2=106 2=104 vs 2=106 2=104
+second delta 104003 previous 122 120 98 2=124 2=122 vs 2=124 2=122 103=120
+second delta 104012 previous 112 110 98 2=116 2=114 2=112 vs 2=116 2=114 2=112 105=110
+second delta 104017 previous 127 127 103 2=127 vs 2=127
+second delta 200014 korf50 113 111 89 2=115 2=113 vs 2=115 2=113 100=111
+second delta 200018 korf50 112 110 86 2=116 2=114 2=112 vs 2=116 2=114 2=112 102=110
+second delta 200048 korf50 109 107 89 2=115 2=109 vs 2=115 2=109 100=107
+second delta 701030 uniform 84 86 66 2=86 103=84 vs 2=86
+second delta 703009 walk300 106 104 82 2=108 2=106 vs 2=108 2=106 100=104
+second delta 704017 md96 127 129 99 2=133 2=129 100=127 vs 2=133 2=129
+second high 48 5825 5827 W/T/L 0 47 1 saved -2
+started >=3 47 / 48
+started >=3 47 / 48
+first three matching lengths and expansion counts 38 / 48
+second other 80 7159 7159 W/T/L 1 78 1 saved 0
+second extra shorter [(704026, 129, 127)]
+second pool all before 128 126 mean 0.03125 max 2 certified 0
+second pool all after 128 125 mean 0.046875 max 2 certified 0
+second pool uniform before 48 48 mean 0.0 max 0 certified 0
+second pool uniform after 48 47 mean 0.041667 max 2 certified 0
+second pool walk80 before 16 16 mean 0.0 max 0 certified 0
+second pool walk80 after 16 16 mean 0.0 max 0 certified 0
+second pool walk300 before 16 15 mean 0.125 max 2 certified 0
+second pool walk300 after 16 16 mean 0.0 max 0 certified 0
+second pool md96 before 48 47 mean 0.041667 max 2 certified 0
+second pool md96 after 48 46 mean 0.083333 max 2 certified 0
+orig1 8 mean s 4.900300 max s 4.90079235 max KiB 1611696 late 0 nodes 29417366
+test1 8 mean s 4.900485 max s 4.90117753 max KiB 1622372 late 0 nodes 29924608
+test2 8 mean s 4.900070 max s 4.90058863 max KiB 1623780 late 0 nodes 33788758
+orig2 8 mean s 4.900340 max s 4.90059196 max KiB 1613856 late 0 nodes 33948836
+repeat 351 lengths 110 110 110 110 opening s 2.4327235 2.51248175 2.28279703 2.19762864
+repeat 424 lengths 108 108 108 108 opening s 2.46470474 2.51073166 2.23558788 2.18063931
+repeat 10043 lengths 125 125 125 125 opening s 2.84336015 2.84256493 2.55213413 2.47139995
+repeat 20174 lengths 115 115 113 115 opening s 2.6399267 2.67590596 2.37357841 2.29589184
+repeat 71019 lengths 107 107 107 107 opening s 2.85578926 2.80606741 2.42342012 2.37970247
+repeat 701030 lengths 86 86 86 84 opening s 2.42375971 2.06830089 1.84406378 1.79143692
+repeat 703009 lengths 106 104 104 106 opening s 2.46614348 2.4490699 2.21512144 2.15031781
+repeat 704017 lengths 127 127 127 127 opening s 3.2605179 3.18570705 2.81687122 2.79665949
+bounded 3073 returned paths 406
+all timed 1248 mean s 4.629681 max s 4.93595007 max KiB 1634476 late 0 nodes 5130594792
+all timed within limits True

@@ -1,0 +1,4 @@
+blindA controlA chosen
+blindA modelA candidate
+blindB modelB candidate
+blindB controlB chosen

@@ -1,0 +1,5 @@
+spot separate1 solo
+spot reused1 share
+spot reused2 share
+spot separate2 solo
+grid gridres pool

@@ -7,7 +7,7 @@ def read(tag):
     for p in paths:
         with p.open() as f:
             c=csv.DictReader(f)
-            rows.extend(c)
+            rows.extend({k:v.strip() for k,v in r.items()} for r in c)
     rows.sort(key=lambda r:(int(r['id']),int(r.get('arm',0))))
     if not archived and 'combine' in sys.argv:
         with open(tag+'.csv','w')as f:

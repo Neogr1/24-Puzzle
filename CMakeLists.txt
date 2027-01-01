@@ -23,6 +23,10 @@ if(BUILD_TESTING)
 enable_testing()
 add_test(NAME puzzle24_selftest COMMAND puzzle24 test)
 
+add_executable(blank_access_test research/survival/test_access.cpp)
+target_include_directories(blank_access_test PRIVATE src)
+add_test(NAME blank_access_test COMMAND blank_access_test)
+
 add_executable(dual_pdb_test tests/dual_pdb_test.cpp)
 target_include_directories(dual_pdb_test PRIVATE src)
 if(NOT MSVC)

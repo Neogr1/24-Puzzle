@@ -27,7 +27,11 @@ def test(binary):
                 queue.append((t,d+1))
     cases=list(samples.items())
     lines=[' '.join(map(str,(i,d+2,*b))) for i,((d,_),b) in enumerate(cases)]
-    result=subprocess.run([binary,'1024'],input='\n'.join(lines)+'\n',text=True,capture_output=True,check=True)
+    for args,modes in [([],5),(['access'],5),(['confirm'],4),(['light'],1)]:
+        check(binary,args,modes,cases,lines)
+
+def check(binary,args,modes,cases,lines):
+    result=subprocess.run([binary,'1024',*args],input='\n'.join(lines)+'\n',text=True,capture_output=True,check=True)
     done=set()
     for r in csv.DictReader(io.StringIO(result.stdout)):
         i,j=int(r['case']),int(r['mode'])
@@ -36,8 +40,8 @@ def test(binary):
         (d,_),b=cases[i]
         assert len(r['path'])==d,(i,j,d)
         replay(list(b),r['path'])
-    assert done=={(i,j) for i in range(len(cases)) for j in range(5)}
-    print('BFS states',len(seen),'boards',len(cases),'verified',len(done))
+    assert done=={(i,j) for i in range(len(cases)) for j in range(modes)}
+    print('mode',args or ['original'],'boards',len(cases),'verified',len(done))
 
 if __name__=='__main__':
     if not __debug__: raise RuntimeError('assertions required')

@@ -3,6 +3,7 @@
 #define RELATIVE_BEAM_LIBRARY
 #include "../relative_beam.cpp"
 #include "../neighbors/edge.hpp"
+#include "access.hpp"
 struct PairNode {
     Board board[2];
     int z[2],last[2],score;
@@ -21,7 +22,8 @@ struct PairNode {
         return 4*down+n;
     }
 };
-Answer solve(const Board& start,int width,int policy,const FastEdge& rank,int upper){
+Answer solve(const Board& start,int width,int policy,const FastEdge& rank,int upper,
+             int md_weight=0,int access_weight=0){
     PairNode root{{start,inverse(start)},{blank(start),24},{255,255},0,UINT32_MAX,0,0};
     std::vector<PairNode> layer{root},next;
     std::vector<Link> history;
@@ -64,6 +66,17 @@ Answer solve(const Board& start,int width,int policy,const FastEdge& rank,int up
                     i=(i+1)%slots.size();
                 if(slots[i]!=-1)continue;
                 b.score=rank(b.board[0],b.z[0],0,0);
+                if(md_weight){
+                    int distance=0;
+                    for(int p=0;p<N;++p)if(p!=b.z[0])distance+=md(p,b.board[0][p]);
+                    b.score+=md_weight*distance;
+                }
+                if(access_weight){
+                    for(int end=0;end<2;++end){
+                        auto price=access_rank::measure(b.board[end],b.z[end]);
+                        b.score+=access_weight*(price.sum+4*price.peak);
+                    }
+                }
                 slots[i]=next.size();next.push_back(b);
             }
         }
@@ -83,19 +96,45 @@ Answer solve(const Board& start,int width,int policy,const FastEdge& rank,int up
     return result;
 }
 int main(int argc,char**argv){
-    int width=argc==2?std::stoi(argv[1]):2048;
-    if(width<1||width>65536)return 2;
+    bool access=argc==3&&std::string(argv[2])=="access";
+    bool confirm=argc==3&&std::string(argv[2])=="confirm";
+    bool light=argc==3&&std::string(argv[2])=="light";
+    if(argc>2&&!access&&!confirm&&!light)return 2;
+    int width=argc>=2?std::stoi(argv[1]):2048;
+    if(width<1||width>(confirm?32768:65536))return 2;
     FastEdge rank(mix_edge(EdgeRank(),EdgeRank("research/neighbors/easy.txt"),1));
     int i,u;
     Board b;
     std::string rest;
-    std::cout<<"case,mode,width,expanded,path\n";
+    std::cout<<"case,mode,width,expanded,path"<<(confirm?",seconds":"")<<'\n';
+    unsigned trial=0;
     while(std::cin>>i>>u){
         for(auto& t:b){int x;if(!(std::cin>>x)||x<0||x>=25)return 2;t=x;}
         std::getline(std::cin,rest);
         if(!solvable(b)||b==goal()||u<2||u>181)return 2;
+        if(light){
+            auto r=solve(b,width,0,rank,u,rank.high+rank.low,100);
+            std::cout<<i<<",0,"<<width<<','<<r.expanded<<','<<r.moves<<std::endl;
+            continue;
+        }
+        if(confirm){
+            // Rotate execution order. All four runs on a board use the same CPU.
+            for(unsigned offset=0;offset<4;++offset){
+                unsigned mode=(trial+offset)%4;
+                int w=mode==3?2*width:width;
+                auto start=Clock::now();
+                auto r=solve(b,w,0,rank,u,mode?rank.high+rank.low:0,mode==2?100:0);
+                double elapsed=std::chrono::duration<double>(Clock::now()-start).count();
+                std::cout<<i<<','<<mode<<','<<w<<','<<r.expanded<<','<<r.moves<<','<<elapsed<<std::endl;
+            }
+            ++trial;
+            continue;
+        }
         for(int mode=0;mode<5;mode++){
-            auto r=solve(b,width,mode,rank,u);
+            // Isolate the missing distance term from the new access score.
+            constexpr int weights[]={0,0,40,100,200};
+            auto r=access?solve(b,width,0,rank,u,mode?rank.high+rank.low:0,weights[mode])
+                         :solve(b,width,mode,rank,u);
             std::cout<<i<<','<<mode<<','<<width<<','<<r.expanded<<','<<r.moves<<std::endl;
         }
     }

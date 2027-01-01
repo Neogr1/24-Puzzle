@@ -1,6 +1,6 @@
 # Documentation / 문서 목차
 
-**먼저 읽기** · [33번까지의 연구 흐름과 검증 결과](research/early33.ko.md) · [웹 실행과 업데이트](guide/usage.ko.md) · [실패 36개 추적](../research/survival/README.md) · [빈칸 첫 방문 비용](../research/survival/access.ko.md)
+**먼저 읽기** · [33번까지의 연구 흐름과 검증 결과](research/early33.ko.md) · [웹 실행과 업데이트](guide/usage.ko.md) · [실패 36개 추적](../research/survival/README.md) · [빈칸 첫 방문 비용](../research/survival/access.ko.md) · [경로 학습 모델 34](../research/trajectory/README.md)
 
 [12월 16~21일의 실험과 원문 36개](research/dec16-21.ko.md)
 

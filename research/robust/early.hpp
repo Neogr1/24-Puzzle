@@ -6,7 +6,9 @@ namespace moving {
 #include "../taper/window.hpp"
 #include "group.hpp"
 }
-inline std::string early_search(const Input& c,const Heuristic& h,int arm,Result* answer=nullptr,Trace* stats=nullptr){
+inline std::string early_search(const Input& c,const Heuristic& h,int arm,Result* answer=nullptr,Trace* stats=nullptr,
+                                const FastEdge* opening_rank=nullptr){
+    if(arm!=(opening_rank?34:33))throw std::invalid_argument("arm");
     const auto start=Clock::now(),end=start+std::chrono::milliseconds(4900);
     Result r;Trace t;
     r.lower=std::max(h(c.b),reverse_corner::lower(c.b,h));
@@ -19,7 +21,8 @@ inline std::string early_search(const Input& c,const Heuristic& h,int arm,Result
             return moving::run<true>(*atlas,c.b,p.w,p.f,p.p,upper,end,score);
         };
         moving::LocalWindow window{{{edge_models[p.m==13?0:(p.m==14||p.m==16)?2:1],p.m==12?3:p.m==14?2:1,p.m==16?10800:p.m==12||p.m==15?1400:3200},cutoff,ratio}};
-        auto a=p.m>=11?search(&window):p.m==9?search(&neutral):p.m==10?search(&both):p.m<3?search(&edge_models[p.m]):
+        // Only the four opening passes may use the experimental table.
+        auto a=opening_rank&&t.passes<4?search(opening_rank):p.m>=11?search(&window):p.m==9?search(&neutral):p.m==10?search(&both):p.m<3?search(&edge_models[p.m]):
               p.m<6?search(p.m==3?&combined:p.m==4?&challenger:&ranker):
               search(p.m==6?&second_score:p.m==7?&smooth1:&smooth3);
         ++t.passes;t.beam_e+=a.expanded;
@@ -34,7 +37,6 @@ inline std::string early_search(const Input& c,const Heuristic& h,int arm,Result
         return true;
     };
     for(auto p:opening)if(!step(p))break;
-    if(arm!=33)throw std::invalid_argument("arm");
     int prefix=t.relative>=110?6:9;
     for(int j=0;j<prefix;++j)if(!step(compact[j]))break;
     // Use only progress observed in the opening passes. The initial length and

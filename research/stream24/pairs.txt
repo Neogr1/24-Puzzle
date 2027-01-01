@@ -1,4 +1,8 @@
 holdA oldA base
+holdA fasterA faster
+holdA orderA order
 holdA newA selected
 holdB newB selected
+holdB orderB order
+holdB fasterB faster
 holdB oldB base

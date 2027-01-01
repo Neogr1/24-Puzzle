@@ -96,6 +96,8 @@ def fixed(mode):
     print('selected',setting,mode)
     put('base','chosen',0,0)
     put('selected',setting,mode,0)
+    put('faster','chosen',mode,0)
+    put('order',setting,0,0)
     return setting
 def paired(mode):
     d,g=fresh()

@@ -27,5 +27,7 @@ batch "$R/curves.txt"
 python3 "$R/study.py" curves combine > curves.log
 batch "$R/pairs.txt"
 python3 "$R/study.py" combine | tee paired.log
+python3 "$R/factor.py" combine | tee factor.log
+python3 "$R/probe.py" | tee progress.log
 echo 'stop stop stop' >&3
 wait "$pid"

@@ -21,6 +21,15 @@ batch(){
         sleep 1
     done
 }
+if [[ ${FROZEN:-0} = 1 ]];then
+    cp "$R"/{base,selected,faster,order}.cfg .
+    batch "$R/pairs.txt"
+    python3 "$R/study.py" frozen combine | tee frozen.log
+    python3 "$R/factor.py" combine | tee factor.log
+    echo 'stop stop stop' >&3
+    wait "$pid"
+    exit
+fi
 batch "$R/pilot.txt"
 python3 "$R/study.py" pilot combine > pilot.log
 batch "$R/curves.txt"

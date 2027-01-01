@@ -124,6 +124,9 @@ def paired(mode):
     return a,b
 if __name__=='__main__':
     if not __debug__:raise RuntimeError('enable assertions')
+    if 'frozen' in sys.argv:
+        paired(int(Path('selected.cfg').read_text().split()[1]))
+        sys.exit(0)
     setup()
     m=pilot()
     if 'pilot' not in sys.argv:

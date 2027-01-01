@@ -7,6 +7,8 @@
 #include "../phase/duel.cpp"
 #include "../robust/early.hpp"
 int main(int argc,char** argv){
+    const bool split=argc>1&&std::string(argv[argc-1])=="--split";
+    if(split)--argc;
     const bool solve=argc==2&&std::string(argv[1])=="--solve";
     if(!solve&&argc!=4)return 2;
     int workers=solve?1:std::stoi(argv[1]);
@@ -40,7 +42,7 @@ int main(int argc,char** argv){
             if(item.b==goal()){
                 result.lower=0;
             }else{
-                early_search(item,h,34,&result,&stats,&candidate);
+                early_search(item,h,split?35:34,&result,&stats,&candidate);
             }
             if(!replay(item.b,result.path))throw std::logic_error("invalid solution");
             std::cout<<item.id<<','<<result.path.size()<<','<<result.lower<<','<<stats.beam_e
@@ -57,9 +59,10 @@ int main(int argc,char** argv){
         std::ofstream out(std::string(argv[3])+"_"+std::to_string(j)+".csv");
         out<<"case,mode,opt,beam,corner,relative,rev,length,lower,beam_s,rev_s,tail_s,seconds,beam_e,rev_e,tail_e,passes,rss_kib,path"<<std::endl;
         for(int i=j;i<int(data.size());i+=workers){
-            for(int turn=0;turn<2;++turn){
-                bool use=(i/workers+j+turn)%2;
-                out<<early_search(data[i],h,use?34:33,nullptr,nullptr,use?&candidate:nullptr)<<std::endl;
+            const int count=split?3:2;
+            for(int turn=0;turn<count;++turn){
+                int arm=33+(i/workers+j+turn)%count;
+                out<<early_search(data[i],h,arm,nullptr,nullptr,arm==33?nullptr:&candidate)<<std::endl;
             }
             if(!out)_exit(3);
         }

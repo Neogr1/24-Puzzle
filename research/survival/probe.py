@@ -7,16 +7,18 @@ from test32 import random_boards,replay
 old=ROOT/'benchmarks/relative_robust'
 dest=ROOT/'benchmarks/relative_survival'
 def residual():
-    rev=next(csv.DictReader(open(old/'holdout_env.csv')))['revision']
+    with (old/'holdout_env.csv').open() as stream:
+        rev=next(csv.DictReader(stream))['revision']
     for m,rows,files in [
         (32,sample(rev),sorted(old.glob('screen_*.csv'))),
         (33,random_boards(),[old/'early_4.csv']+list((ROOT/'benchmarks/relative_transfer').glob('pilot_*.csv')))]:
         d={}
         for f in files:
             if f.name=='pilot_env.csv':continue
-            for r in csv.DictReader(open(f)):
-                i=int(r['case'])%40000
-                d.setdefault(i,{})[int(r['mode'])]=r['path']
+            with f.open() as stream:
+                for r in csv.DictReader(stream):
+                    i=int(r['case'])%40000
+                    d.setdefault(i,{})[int(r['mode'])]=r['path']
         for i,u,*b in rows:
             g=d[i];assert set(g)=={12,23,25,m}
             path=min(g.values(),key=lambda p:(len(p),p))

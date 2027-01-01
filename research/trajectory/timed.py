@@ -16,13 +16,13 @@ def inputs():
     return rows
 
 
-def audit(files,cases):
+def audit(files,cases,modes=(33,34)):
     results={}
     for file in files:
         with open(file) as stream:
             for r in csv.DictReader(stream):
                 i,m=int(r['case']),int(r['mode'])
-                assert 0<=i<len(cases) and m in (33,34) and (i,m) not in results
+                assert 0<=i<len(cases) and m in modes and (i,m) not in results
                 group,_,reference,board=cases[i]
                 n=len(r['path'])
                 replay(board,r['path'])
@@ -31,11 +31,11 @@ def audit(files,cases):
                 if group=='public':assert int(r['lower'])<=reference<=n
                 if reference is not None:assert (n-reference)%2==0
                 results[i,m]=r
-    assert len(results)==2*len(cases)
+    assert len(results)==len(modes)*len(cases)
     for group in ('uniform','residual','public'):
         ids=[i for i,c in enumerate(cases) if c[0]==group]
         print(group,len(ids))
-        for m in (33,34):
+        for m in modes:
             rows=[results[i,m] for i in ids]
             avg=lambda field:round(mean(float(r[field]) for r in rows),5)
             print(m,'seed',avg('beam'),'opening',avg('relative'),'length',avg('length'),
@@ -45,11 +45,17 @@ def audit(files,cases):
             if group!='uniform':
                 print('matched or shorter', [cases[i][1] for i in ids
                       if int(results[i,m]['length'])<=cases[i][2]])
-        for field in ('relative','length'):
-            diff=[int(results[i,34][field])-int(results[i,33][field]) for i in ids]
-            assert all(d%2==0 for d in diff)
-            w,l=sum(d<0 for d in diff),sum(d>0 for d in diff)
-            print(field,'W/T/L',w,diff.count(0),l,'saved',-sum(diff),'p',round(sign(w,l),5))
+        for ref in modes[:-1]:
+            candidate=modes[-1]
+            for field in ('relative','length'):
+                diff=[int(results[i,candidate][field])-int(results[i,ref][field]) for i in ids]
+                assert all(d%2==0 for d in diff)
+                w,l=sum(d<0 for d in diff),sum(d>0 for d in diff)
+                print(candidate,'vs',ref,field,'W/T/L',w,diff.count(0),l,'saved',-sum(diff),'p',round(sign(w,l),5))
+                if field=='length' and l:
+                    print('regressions (id, before, after)', [
+                        (cases[i][1],results[i,ref][field],results[i,candidate][field])
+                        for i,delta in zip(ids,diff) if delta>0])
     return results
 
 if __name__=='__main__':

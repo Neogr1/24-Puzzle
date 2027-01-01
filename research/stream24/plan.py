@@ -71,11 +71,11 @@ def confirm():
 def setup():
     d,ids,pilot,_,_=cases()
     for m in modes:put('k'+str(m),'guarded',m,4200000)
+    ds,g=fresh()
+    print('diagnostic',len(d),'pilot',len(pilot),'validation',len(ds))
     if 'saved' in sys.argv:return
     dump('pilot',d,pilot)
     for t,k in confirm().items():dump('kernel'+t,d,k)
     dump('dev80',d,ids)
-    ds,g=fresh()
     for t,group in g.items():dump('hold'+t,ds,group)
-    print('diagnostic',len(d),'pilot',len(pilot),'validation',len(ds))
 if __name__=='__main__':setup()

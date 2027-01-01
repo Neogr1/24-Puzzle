@@ -1,0 +1,5 @@
+kernelA checkA verifyCap
+dev80 classic chosenCap
+kernelB checkB verifyCap
+dev80 guard guardedCap
+dev80 mixed spliceCap

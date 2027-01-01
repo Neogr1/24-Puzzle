@@ -33,11 +33,13 @@ struct Watch: Diverse {
         lost=depth+1;
     }
 };
+#include "margin.hpp"
 struct Data{int i,upper;Board b;int type,f,p,w;std::string seq;};
 int main(int argc,char**argv){
     if(argc!=3&&argc!=4)return 2;
-    bool offsets=argc==4;
-    if(offsets&&std::string(argv[3])!="offsets")return 2;
+    std::string mode=argc==4?argv[3]:"original";
+    bool offsets=mode=="offsets", margins=mode=="margins";
+    if(!offsets&&!margins&&mode!="original")return 2;
     int workers=std::stoi(argv[1]);
     std::vector<Data> all;
     Data d;
@@ -62,7 +64,9 @@ int main(int argc,char**argv){
         cpu_set_t mask;CPU_ZERO(&mask);CPU_SET(cpus[j],&mask);
         if(sched_setaffinity(0,sizeof(mask),&mask))_exit(2);
         std::ofstream out(std::string(argv[2])+"_"+std::to_string(j)+".csv");
-        out<<"case,schedule,profile,lost,expanded,path"<<std::endl;
+        out<<"case,schedule,profile,lost,expanded,path";
+        if(margins)out<<",gap,pdb,tile,block,edge,access";
+        out<<std::endl;
         int fs[]={181,0,0,0,0,-5,5,0,0,12};
         int ps[]={0,0,24,16,32,0,0,4,8,24};
         if(offsets){
@@ -72,9 +76,20 @@ int main(int argc,char**argv){
             std::copy_n(start,10,fs);
             std::copy_n(period,10,ps);
         }
-        for(int k=j;k<int(all.size())*(offsets?10:40);k+=workers){
+        constexpr int weights[]={0,40,100};
+        int passes=offsets?10:margins?10*int(std::size(weights)):40;
+        for(int k=j;k<int(all.size())*passes;k+=workers){
             const auto& x=all[k%all.size()];
             int v=k/all.size(),p=offsets?4:v/10,s=v%10;
+            if(margins){
+                Watch watch{{scores[1],1,0},{x.b,uint8_t(blank(x.b))},x.seq,0,int(x.seq.size()),0,0};
+                Margin rank{watch,atlas,weights[p]};
+                auto a=run<true>(atlas,x.b,16384,fs[s],ps[s],x.upper,Clock::time_point::max(),&rank);
+                out<<x.i<<','<<s<<','<<rank.weight<<','<<rank.lost<<','<<a.expanded<<','<<a.moves
+                   <<','<<rank.gap<<','<<rank.pdb<<','<<rank.tile<<','<<rank.block<<','<<rank.edge
+                   <<','<<rank.access<<std::endl;
+                continue;
+            }
             Watch rank{{scores[1],1,p==3?3200:0},{x.b,uint8_t(blank(x.b))},x.seq,0,int(x.seq.size()),0,p};
             auto a=run<true>(atlas,x.b,16384,fs[s],ps[s],x.upper,Clock::time_point::max(),&rank);
             out<<x.i<<','<<s<<','<<p<<','<<rank.lost<<','<<a.expanded<<','<<a.moves<<std::endl;

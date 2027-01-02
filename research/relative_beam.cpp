@@ -235,8 +235,15 @@ template<bool Cache=false,typename Ranking=std::nullptr_t> Answer run(const Atla
     next.reserve(width*4);layer.reserve(width*4);history.reserve(width*110);
     int size=1;while(size<8*width)size*=2;
     std::vector<int> slot(size);
-    int side=0;
-    for(int depth=0;depth<upper-1&&!layer.empty();depth++){
+    int side=0,start_depth=0;
+    // A paired search can resume at the boundary just before a reversal.
+    // The saved layer must carry its parent links and the orientation in
+    // which its cached groups were computed.
+    if constexpr(requires{ranker->resume(layer,history,side);})
+        start_depth=ranker->resume(layer,history,side);
+    for(int depth=start_depth;depth<upper-1&&!layer.empty();depth++){
+        if constexpr(requires{ranker->save(layer,history,side,depth);})
+            ranker->save(layer,history,side,depth);
         bool flip=first<0 ? (depth==0||depth==-first) :
             (depth==first||(period>0&&depth>first&&(depth-first)%period==0));
         if(flip)side^=1;

@@ -45,7 +45,7 @@ Docker 웹의 기본 모델은 **Early 33 · 5초**입니다. 빈칸을 시작�
 
 [연구 과정과 실패 분석](docs/research/early33.ko.md) · [웹 업데이트 방법](docs/guide/usage.ko.md) · [33번 검증 자료](research/robust/README.md) · [실험 34](research/trajectory/README.md) · [실험 35와 실패 기록](research/feedback/README.md) · [로드맵](ROADMAP.md)
 
-[실험 36·37과 탐색 구간 공유](research/relay/README.md) · [실험 38·39와 재시도 순서 및 후보 선택](research/consensus/README.md)
+[실험 36·37과 탐색 구간 공유](research/relay/README.md) · [실험 38~40과 재시도 순서 및 후보 선택](research/consensus/README.md)
 
 ## 이전 모델의 비교 기록
 

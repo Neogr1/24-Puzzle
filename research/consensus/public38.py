@@ -1,21 +1,23 @@
-"""Evaluate one frozen run of 38 on the 496 public and 50 Korf instances."""
+"""Evaluate one frozen run of 38 or 40 on the 496 public and 50 Korf instances."""
+import argparse
 import csv
 import random
 import sys
+from contextlib import redirect_stdout
 from pathlib import Path
 from statistics import mean
 from consensus_cases import ARCHIVE, all_inputs, replay
 
 
-def public_cases():
+def public_cases(seed=2027010203):
     boards = [(i, k, b) for i, k, *b in all_inputs() if i <= 1050]
     assert {i for i, _, _ in boards} == set(range(1, 497)) | set(range(1001, 1051))
     assert len(boards) == 546
-    random.Random(2027010203).shuffle(boards)
+    random.Random(seed).shuffle(boards)
     return boards
 
 
-def audit(files, boards, partial=False):
+def audit(files, boards, partial=False, mode=38):
     runs = {}
     for path in files:
         with path.open() as f:
@@ -23,7 +25,7 @@ def audit(files, boards, partial=False):
                 j = int(row['case'])
                 assert 0 <= j < len(boards) and j not in runs
                 i, target, board = boards[j]
-                assert int(row['mode']) == 38 and int(row['opt']) == -1
+                assert int(row['mode']) == mode and int(row['opt']) == -1
                 replay(board, row['path'])
                 n = len(row['path'])
                 assert n == int(row['length']) and 0 < int(row['lower']) <= target <= n
@@ -51,26 +53,34 @@ def audit(files, boards, partial=False):
 if __name__ == '__main__':
     if not __debug__:
         raise RuntimeError('assertions required')
-    cases = public_cases()
-    if len(sys.argv) == 1:
-        for _, _, board in cases:
-            print(*board)
-    elif sys.argv[1] in ('--archive', '--misses'):
-        from contextlib import redirect_stdout
-        with redirect_stdout(sys.stderr if sys.argv[1] == '--misses' else sys.stdout):
-            runs = audit([ARCHIVE / 'public38.csv'], cases)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--mode', choices=(38, 40), type=int, default=38)
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument('--archive', action='store_true', help='replay the archived run')
+    action.add_argument('--misses', action='store_true', help='write missed boards to stdout')
+    parser.add_argument('path', nargs='?', type=Path, help='worker directory or retry log with --archive')
+    args = parser.parse_args()
+    if args.path and (args.misses or (args.archive and args.mode != 38)):
+        parser.error('retry logs require --archive with mode 38')
+    cases = public_cases(2027010203 if args.mode == 38 else 2027010204)
+    filename = f'public{args.mode}.csv'
+    if args.archive or args.misses:
+        with redirect_stdout(sys.stderr if args.misses else sys.stdout):
+            runs = audit([ARCHIVE / filename], cases, mode=args.mode)
         missed = [('retry', i, k, b) for j, (i, k, b) in enumerate(cases)
                   if int(runs[j]['length']) > k]
-        if sys.argv[1] == '--misses':
+        if args.misses:
             for _, _, _, board in missed:
                 print(*board)
-        elif len(sys.argv) > 2:
+        elif args.path:
             from verify_consensus import check_passes
-            check_passes(Path(sys.argv[2]), missed, (38, 39))
-    else:
-        directory = Path(sys.argv[1])
-        results = audit(sorted(directory.glob('run_*.csv')), cases)
-        with (directory / 'public38.csv').open('w') as stream:
+            check_passes(args.path, missed, (38, 39))
+    elif args.path:
+        results = audit(sorted(args.path.glob('run_*.csv')), cases, mode=args.mode)
+        with (args.path / filename).open('w') as stream:
             writer = csv.DictWriter(stream, list(results[0]), lineterminator='\n')
             writer.writeheader()
             writer.writerows(results[i] for i in sorted(results))
+    else:
+        for _, _, board in cases:
+            print(*board)

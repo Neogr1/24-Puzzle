@@ -19,7 +19,7 @@ struct PassRecord {
 };
 inline std::string early_search(const Input& c,const Heuristic& h,int arm,Result* answer=nullptr,Trace* stats=nullptr,
                                 const FastEdge* opening_rank=nullptr,std::vector<PassRecord>* log=nullptr){
-    if(opening_rank ? (arm<34 || arm>39) : arm!=33)throw std::invalid_argument("arm");
+    if(opening_rank ? (arm<34 || arm>40) : arm!=33)throw std::invalid_argument("arm");
     const auto start=Clock::now(),end=log?Clock::time_point::max():start+std::chrono::milliseconds(4900);
     Result r;Trace t;int narrow=-1;
     r.lower=std::max(h(c.b),reverse_corner::lower(c.b,h));
@@ -67,7 +67,7 @@ inline std::string early_search(const Input& c,const Heuristic& h,int arm,Result
         if(!step(p))break;
     }
     if(arm>=38){
-        schedule_rescues(t.seed,narrow,t.relative,step);
+        schedule_rescues(t.seed,narrow,t.relative,step,arm==40);
     }else{
         // Complement the hard3 branches with a pure trace reverse pass.
         if(arm==36)step({17,0,0,8192});

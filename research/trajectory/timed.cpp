@@ -12,9 +12,11 @@ int main(int argc,char** argv){
     const bool full=argc>1&&std::string(argv[argc-1])=="--fork";
     const bool rescue=argc>1&&std::string(argv[argc-1])=="--rescue";
     const bool quota=argc>1&&std::string(argv[argc-1])=="--quota";
-    const bool single=argc>1&&std::string(argv[argc-1])=="--only38";
-    if(split||relay||full||rescue||quota||single)--argc;
-    const int candidate_arm=quota?39:(rescue||single)?38:full?37:relay?36:split?35:34;
+    const bool only40=argc>1&&std::string(argv[argc-1])=="--only40";
+    const bool single=only40||(argc>1&&std::string(argv[argc-1])=="--only38");
+    const bool wide=argc>1&&std::string(argv[argc-1])=="--wide";
+    if(wide||split||relay||full||rescue||quota||single)--argc;
+    const int candidate_arm=(wide||only40)?40:quota?39:(rescue||single)?38:full?37:relay?36:split?35:34;
     const bool solve=argc==2&&std::string(argv[1])=="--solve";
     if(!solve&&argc!=4)return 2;
     int workers=solve?1:std::stoi(argv[1]);
@@ -70,7 +72,7 @@ int main(int argc,char** argv){
                 // Rotate the starting arm on each worker, and across workers.
                 constexpr int arms[]={33,37,38,39};
                 int index=(i/workers+j+turn)%count;
-                int arm=single?candidate_arm:quota?arms[index]:split?33+index:index?candidate_arm:33;
+                int arm=single?candidate_arm:quota?arms[index]:split?33+index:index?candidate_arm:wide?38:33;
                 out<<early_search(data[i],h,arm,nullptr,nullptr,arm==33?nullptr:&candidate)<<std::endl;
             }
             if(!out)_exit(3);

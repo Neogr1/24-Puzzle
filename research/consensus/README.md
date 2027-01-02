@@ -76,6 +76,14 @@ CSV의 row는 [입력 순서](consensus_cases.py)이며 pass는 1부터 센다. 
 
 [시간 제한을 해제한 추가 진단](../../benchmarks/consensus/retry.csv)에서는 38과 39 모두 공개 300번을 22번째 역방향 탐색에서 95수로, Korf 41번을 20번째 정방향 탐색에서 106수로 풀었다. 두 탐색 모두 폭 32,768이다. 각 단계의 개선 경로를 재생했고, 이 결과는 위 5초 성적에 포함하지 않았다.
 
+## 6. 모델 40은 넓게 탐색할 방향을 먼저 정한다
+
+38의 첫 네 번에서 초깃값을 줄이지 못했다면 역방향을, 줄였다면 정방향을 택한다. 선택한 폭 32,768 탐색은 compact의 앞 아홉 단계 직후로 옮기고 원래 자리에서는 건너뛴다. 38과 후보 점수, 전체 탐색 목록, 시간 제한이 같다. 초반 개선이 방향 선택의 단서라는 가설은 두 실패 사례를 보고 세웠다.
+
+전체 실행에서 38이 네 번째까지 최적 길이를 찾지 못했던 27개를 전부 뽑았다. 9개 워커가 각각 세 문제씩 같은 논리 CPU에서 38과 40의 실행 순서를 번갈아 바꿨다. [54개 경로](../../benchmarks/consensus/wide.csv)를 재생하고 두 모델의 첫 탐색과 네 번째까지의 최단 길이가 문제별로 동일한지 확인했다.
+
+38은 25/27, 40은 27/27로 공개 300번과 Korf 41번만 2수씩 줄었다. 최대 4.909849초, 최대 워커 RSS 919,504 KiB였다. 초기 준비는 37.894초다. 이 표본은 실패 사례에 맞춰 선택했으므로 전체 검증과 분리한다.
+
 ## 재현 방법
 
 Python 3.12로 보관된 경로를 확인할 때 PDB가 필요 없다. 첫 명령은 두 예비 실험과 5초 비교를 모두 검산한다.
@@ -116,4 +124,23 @@ python3 research/consensus/public38.py --misses >build/consensus/miss.in
 OMP_NUM_THREADS=6 OMP_PROC_BIND=true build/consensus/diagnose --retry <build/consensus/miss.in >build/consensus/retry.csv
 python3 research/consensus/public38.py --archive build/consensus/retry.csv
 python3 research/consensus/public38.py --archive benchmarks/consensus/retry.csv
+~~~
+
+40번의 재시도 순서를 38번과 비교할 때는 38번의 전체 실행 기록에서 고른 27개를 쓴다. 단일 보드는 `--solve --wide`로 실행한다.
+
+~~~sh
+mkdir -p build/consensus/wide
+python3 research/consensus/wide.py >build/consensus/wide.in
+build/consensus/duel 9 research/trajectory/trace.txt build/consensus/wide/run --wide <build/consensus/wide.in
+python3 research/consensus/wide.py build/consensus/wide
+python3 research/consensus/wide.py --archive
+~~~
+
+40번 전체 회차는 별도의 순서로 546개를 실행한다.
+
+~~~sh
+mkdir -p build/consensus/full40
+python3 research/consensus/public38.py --mode 40 >build/consensus/full40.in
+build/consensus/duel 9 research/trajectory/trace.txt build/consensus/full40/run --only40 <build/consensus/full40.in
+python3 research/consensus/public38.py --mode 40 build/consensus/full40
 ~~~

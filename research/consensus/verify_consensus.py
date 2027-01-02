@@ -13,9 +13,10 @@ def rows(path):
         yield from csv.DictReader(stream)
 
 
-def check_passes(path):
-    cases = diagnostics()
-    logs = {(i, m): [] for i in range(len(cases)) for m in (33, 37)}
+def check_passes(path, cases=None, modes=(33, 37)):
+    if cases is None:
+        cases = diagnostics()
+    logs = {(i, m): [] for i in range(len(cases)) for m in modes}
     for r in rows(path):
         logs[int(r['row']), int(r['arm'])].append(r)
     for (i, m), log in logs.items():
@@ -34,7 +35,9 @@ def check_passes(path):
                 upper = n
                 improvements.append((j, n))
         assert improvements and improvements[0][0] == 1
-        print(cases[i][1], m, 'pass, length', improvements)
+        if cases[i][-2] is not None:
+            assert upper >= cases[i][-2]
+        print(cases[i][1], m, 'pass, length', improvements, 'of', len(log))
     print('completed passes', sum(map(len, logs.values())))
 
 

@@ -61,6 +61,21 @@ CSV의 row는 [입력 순서](consensus_cases.py)이며 pass는 1부터 센다. 
 
 39는 새 순열 20개에서 38과 다른 경로를 찾았으나 모두 같은 길이였다. 기존 실패 40283번에서 121→119수로 개선하고 20003번에서 112→114수로 악화됐다. 예비 실험에서 기대한 순이득이 남지 않아 다음 검증 후보는 38로 정했다. 38은 재시도 순서 변경만 포함한다.
 
+## 5. 모델 38의 공개 문제 전체 검증
+
+모델과 점수표를 고정하고 공개 496개와 Korf 50개를 시드 2027010203으로 섞었다. 정답 길이와 문제 번호를 제외하고 4절과 같은 환경에서 한 차례 실행했다. PDB 등 초기 준비에 37.133초가 걸렸다. [546개 경로](../../benchmarks/consensus/public38.csv)를 모두 재생했고 5초 초과는 없었다. 워커 최대 RSS는 919,848 KiB다.
+
+| 집합 | 첫 탐색에서 일치 | 네 번째까지 일치 | 최종 일치 | 평균 탐색 시간 | 최대 탐색 시간 |
+|---|---:|---:|---:|---:|---:|
+| 공개 496개 | 218 | 477 | 495 | 4.2243초 | 4.913643초 |
+| Korf 50개 | 12 | 42 | 49 | 4.7631초 | 4.905785초 |
+
+첫 네 번 이후에 추가로 25개가 최적 길이에 도달했다. 공개 300번은 97수에서 시작해 21번째 탐색까지도 95수를 얻지 못했다. Korf 41번은 110수에서 네 번째까지 108수로 줄였지만 20번째까지도 106수를 얻지 못했다. 마지막 탐색은 시한으로 중단될 수 있다. CSV의 case는 섞은 순서에서 0부터 센 번호로, 두 문제는 각각 228과 304다.
+
+공개 496개 전부 일치와 Korf 49개 이상 일치를 세 회차 연속 요구하는 [기준](../transfer/PROTOCOL.md)을 충족하지 못했다. 두 집합 모두 개발에 쓰였고 새 보드 2,000개 평가도 남아 있다. 웹 기본 모델은 33으로 유지한다.
+
+[시간 제한을 해제한 추가 진단](../../benchmarks/consensus/retry.csv)에서는 38과 39 모두 공개 300번을 22번째 역방향 탐색에서 95수로, Korf 41번을 20번째 정방향 탐색에서 106수로 풀었다. 두 탐색 모두 폭 32,768이다. 각 단계의 개선 경로를 재생했고, 이 결과는 위 5초 성적에 포함하지 않았다.
+
 ## 재현 방법
 
 Python 3.12로 보관된 경로를 확인할 때 PDB가 필요 없다. 첫 명령은 두 예비 실험과 5초 비교를 모두 검산한다.
@@ -88,4 +103,17 @@ build/consensus/duel 9 research/trajectory/trace.txt build/consensus/timed/run -
 python3 research/consensus/verify_consensus.py build/consensus
 head -1 build/consensus/dev.in | build/consensus/duel --solve --rescue
 head -1 build/consensus/dev.in | build/consensus/duel --solve --quota
+~~~
+
+전체 공개 문제를 다시 실행하는 명령이다. 보관된 결과의 독립 검산은 마지막 명령만 실행하면 된다. 시한에 따라 결과가 달라질 수 있다. 추가 진단 입력은 보관된 5초 실행에서 놓친 문제로 고정했다.
+
+~~~sh
+mkdir -p build/consensus/public
+python3 research/consensus/public38.py >build/consensus/public.in
+build/consensus/duel 9 research/trajectory/trace.txt build/consensus/public/run --only38 <build/consensus/public.in
+python3 research/consensus/public38.py build/consensus/public
+python3 research/consensus/public38.py --misses >build/consensus/miss.in
+OMP_NUM_THREADS=6 OMP_PROC_BIND=true build/consensus/diagnose --retry <build/consensus/miss.in >build/consensus/retry.csv
+python3 research/consensus/public38.py --archive build/consensus/retry.csv
+python3 research/consensus/public38.py --archive benchmarks/consensus/retry.csv
 ~~~

@@ -38,6 +38,9 @@ def audit(files, boards, partial=False):
             continue
         diff = {boards[j][0]: int(runs[j]['length']) - boards[j][1] for j in ids}
         secs = [float(runs[j]['seconds']) for j in ids]
+        print(suite, 'matched after seed and opening',
+              *(sum(int(runs[j][field]) == boards[j][1] for j in ids)
+                for field in ('beam', 'relative')))
         print(suite, 'matched', sum(x == 0 for x in diff.values()), '/', len(ids),
               'extra', sum(diff.values()), 'missed', sorted((i, n) for i, n in diff.items() if n),
               'average seconds', round(mean(secs), 4), 'max', max(secs),
@@ -52,8 +55,18 @@ if __name__ == '__main__':
     if len(sys.argv) == 1:
         for _, _, board in cases:
             print(*board)
-    elif sys.argv[1] == '--archive':
-        audit([ARCHIVE / 'public38.csv'], cases)
+    elif sys.argv[1] in ('--archive', '--misses'):
+        from contextlib import redirect_stdout
+        with redirect_stdout(sys.stderr if sys.argv[1] == '--misses' else sys.stdout):
+            runs = audit([ARCHIVE / 'public38.csv'], cases)
+        missed = [('retry', i, k, b) for j, (i, k, b) in enumerate(cases)
+                  if int(runs[j]['length']) > k]
+        if sys.argv[1] == '--misses':
+            for _, _, _, board in missed:
+                print(*board)
+        elif len(sys.argv) > 2:
+            from verify_consensus import check_passes
+            check_passes(Path(sys.argv[2]), missed, (38, 39))
     else:
         directory = Path(sys.argv[1])
         results = audit(sorted(directory.glob('run_*.csv')), cases)

@@ -6,7 +6,9 @@
 #include "../phase/duel.cpp"
 #include "../robust/early.hpp"
 #include <omp.h>
-int main(){
+int main(int argc,char** argv){
+    const bool retry=argc==2 && std::string(argv[1])=="--retry";
+    if(argc!=1 && !retry)return 2;
     std::vector<Input> boards;
     for(std::string line;std::getline(std::cin,line);){
         Input c{int(boards.size()),-1,{}};
@@ -25,7 +27,7 @@ int main(){
     std::cout<<"row,arm,pass,model,first,period,width,cutoff,ratio,upper,expanded,improvement"<<std::endl;
     #pragma omp parallel for schedule(dynamic)
     for(int j=0;j<int(boards.size())*2;++j){
-        int arm=j%2?37:33;
+        int arm=retry ? 38+j%2 : (j%2?37:33);
         const Input& c=boards[j/2];
         std::vector<PassRecord> log;
         early_search(c,h,arm,nullptr,nullptr,arm==33?nullptr:&trace,&log);

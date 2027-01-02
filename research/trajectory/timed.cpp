@@ -8,7 +8,10 @@
 #include "../robust/early.hpp"
 int main(int argc,char** argv){
     const bool split=argc>1&&std::string(argv[argc-1])=="--split";
-    if(split)--argc;
+    const bool relay=argc>1&&std::string(argv[argc-1])=="--relay";
+    const bool full=argc>1&&std::string(argv[argc-1])=="--fork";
+    if(split||relay||full)--argc;
+    const int candidate_arm=full?37:relay?36:split?35:34;
     const bool solve=argc==2&&std::string(argv[1])=="--solve";
     if(!solve&&argc!=4)return 2;
     int workers=solve?1:std::stoi(argv[1]);
@@ -42,7 +45,7 @@ int main(int argc,char** argv){
             if(item.b==goal()){
                 result.lower=0;
             }else{
-                early_search(item,h,split?35:34,&result,&stats,&candidate);
+                early_search(item,h,candidate_arm,&result,&stats,&candidate);
             }
             if(!replay(item.b,result.path))throw std::logic_error("invalid solution");
             std::cout<<item.id<<','<<result.path.size()<<','<<result.lower<<','<<stats.beam_e
@@ -62,6 +65,7 @@ int main(int argc,char** argv){
             const int count=split?3:2;
             for(int turn=0;turn<count;++turn){
                 int arm=33+(i/workers+j+turn)%count;
+                if(!split && arm==34)arm=candidate_arm;
                 out<<early_search(data[i],h,arm,nullptr,nullptr,arm==33?nullptr:&candidate)<<std::endl;
             }
             if(!out)_exit(3);

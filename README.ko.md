@@ -43,7 +43,7 @@ Docker 웹의 기본 모델은 **Early 33 · 5초**입니다. 빈칸을 시작�
 
 공개 집합의 평균 탐색은 4.422초, Korf는 4.825초입니다. 처음 거리표를 준비하고 메모리에 읽는 시간은 제외했습니다. 새 순열에서 99% 이상 일치한다는 목표는 아직 달성하지 못했습니다.
 
-[연구 과정과 실패 분석](docs/research/early33.ko.md) · [웹 업데이트 방법](docs/guide/usage.ko.md) · [33번 검증 자료](research/robust/README.md) · [실험 34](research/trajectory/README.md) · [실험 35와 실패 기록](research/feedback/README.md) · [로드맵](ROADMAP.md)
+[연구 과정과 실패 분석](docs/research/early33.ko.md) · [웹 업데이트 방법](docs/guide/usage.ko.md) · [33번 검증 자료](research/robust/README.md) · [실험 34](research/trajectory/README.md) · [실험 35와 실패 기록](research/feedback/README.md) · [실험 36·37과 탐색 구간 공유](research/relay/README.md) · [로드맵](ROADMAP.md)
 
 ## 이전 모델의 비교 기록
 

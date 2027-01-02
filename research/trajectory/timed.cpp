@@ -10,8 +10,11 @@ int main(int argc,char** argv){
     const bool split=argc>1&&std::string(argv[argc-1])=="--split";
     const bool relay=argc>1&&std::string(argv[argc-1])=="--relay";
     const bool full=argc>1&&std::string(argv[argc-1])=="--fork";
-    if(split||relay||full)--argc;
-    const int candidate_arm=full?37:relay?36:split?35:34;
+    const bool rescue=argc>1&&std::string(argv[argc-1])=="--rescue";
+    const bool quota=argc>1&&std::string(argv[argc-1])=="--quota";
+    const bool single=argc>1&&std::string(argv[argc-1])=="--only38";
+    if(split||relay||full||rescue||quota||single)--argc;
+    const int candidate_arm=quota?39:(rescue||single)?38:full?37:relay?36:split?35:34;
     const bool solve=argc==2&&std::string(argv[1])=="--solve";
     if(!solve&&argc!=4)return 2;
     int workers=solve?1:std::stoi(argv[1]);
@@ -62,10 +65,12 @@ int main(int argc,char** argv){
         std::ofstream out(std::string(argv[3])+"_"+std::to_string(j)+".csv");
         out<<"case,mode,opt,beam,corner,relative,rev,length,lower,beam_s,rev_s,tail_s,seconds,beam_e,rev_e,tail_e,passes,rss_kib,path"<<std::endl;
         for(int i=j;i<int(data.size());i+=workers){
-            const int count=split?3:2;
+            const int count=single?1:quota?4:split?3:2;
             for(int turn=0;turn<count;++turn){
-                int arm=33+(i/workers+j+turn)%count;
-                if(!split && arm==34)arm=candidate_arm;
+                // Rotate the starting arm on each worker, and across workers.
+                constexpr int arms[]={33,37,38,39};
+                int index=(i/workers+j+turn)%count;
+                int arm=single?candidate_arm:quota?arms[index]:split?33+index:index?candidate_arm:33;
                 out<<early_search(data[i],h,arm,nullptr,nullptr,arm==33?nullptr:&candidate)<<std::endl;
             }
             if(!out)_exit(3);

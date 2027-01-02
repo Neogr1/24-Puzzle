@@ -23,6 +23,9 @@ if(BUILD_TESTING)
 enable_testing()
 add_test(NAME puzzle24_selftest COMMAND puzzle24 test)
 
+add_executable(consensus_test tests/consensus_test.cpp)
+add_test(NAME consensus_test COMMAND consensus_test)
+
 add_executable(blank_access_test research/survival/test_access.cpp)
 target_include_directories(blank_access_test PRIVATE src)
 add_test(NAME blank_access_test COMMAND blank_access_test)
